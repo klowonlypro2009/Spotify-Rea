@@ -6,9 +6,11 @@ import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -629,10 +631,20 @@ class MainActivity : Activity() {
         button.setPadding(dp(10), dp(8), dp(10), dp(8))
         button.setTextColor(if (primary) Color.rgb(8, 22, 13) else Color.WHITE)
         button.backgroundTintList = null
-        button.background = GradientDrawable().apply {
+        val shape = GradientDrawable().apply {
             setColor(if (primary) Color.rgb(30, 215, 96) else Color.rgb(48, 48, 48))
             cornerRadius = dp(12).toFloat()
         }
+        val rippleColor = if (primary) {
+            Color.argb(48, 0, 0, 0)
+        } else {
+            Color.argb(64, 255, 255, 255)
+        }
+        button.background = RippleDrawable(
+            ColorStateList.valueOf(rippleColor),
+            shape,
+            null
+        )
     }
 
     private fun buttonLayout(): LinearLayout.LayoutParams =
