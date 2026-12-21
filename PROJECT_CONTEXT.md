@@ -97,7 +97,7 @@ Streaming, playlists, a browseable media library, retry/recovery policy, playbac
 
 ### Build verification status
 
-`gradle/wrapper/gradle-wrapper.properties` pins Gradle 9.6.0, but `gradlew`, `gradlew.bat`, and `gradle-wrapper.jar` have not yet been generated/committed. The new GitHub Actions workflow provisions Gradle 9.6.0 directly and runs the unit tests and debug assembly without a wrapper. The first passing workflow run has not yet been confirmed. API 37 preview was removed from the CI target because the preview package naming was not resolved reliably; the app now compiles and targets stable API 36. On a local machine, generate the standard wrapper files as described in `docs/ANDROID_BUILD_SETUP.md`, then run the documented commands with Android SDK platform 36 and Build Tools 37.0.0 installed.
+`gradle/wrapper/gradle-wrapper.properties` pins Gradle 9.6.0, but `gradlew`, `gradlew.bat`, and `gradle-wrapper.jar` have not yet been generated/committed. The new GitHub Actions workflow provisions Gradle 9.6.0 directly and runs the unit tests and debug assembly without a wrapper. The first passing workflow run has not yet been confirmed. API 37 preview was removed from the CI target because the preview package naming was not resolved reliably; the app now compiles and targets stable API 36. On a local machine, generate the standard wrapper files as described in `docs/ANDROID_BUILD_SETUP.md`, then run the documented commands with Android SDK platform 36 and Build Tools 36.0.0 installed.
 
 ## Important unresolved research questions
 
