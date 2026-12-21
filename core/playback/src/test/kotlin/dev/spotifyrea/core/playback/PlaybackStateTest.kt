@@ -1,6 +1,7 @@
 package dev.spotifyrea.core.playback
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PlaybackStateTest {
@@ -15,7 +16,7 @@ class PlaybackStateTest {
     fun playingAllowsUnknownDuration() {
         val state = PlaybackState.Playing(positionMs = 0L, durationMs = null)
         assertEquals(0L, state.positionMs)
-        assertEquals(null, state.durationMs)
+        assertNull(state.durationMs)
     }
 
     @Test(expected = IllegalArgumentException::class)
