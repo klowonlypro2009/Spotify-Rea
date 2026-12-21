@@ -2,7 +2,7 @@
 
 An independent native Android music-player project focused on reliable playback, streaming, audio-session behavior, and useful playback diagnostics.
 
-> **Project status:** Android playback-service scaffold and local-file playback flow are committed. The first CI build is pending; background playback still needs device validation.
+> **Project status:** Android playback-service scaffold and local-file playback flow are committed. CI validation is being corrected; background playback still needs device validation.
 
 ## Project principles
 
@@ -18,10 +18,10 @@ An independent native Android music-player project focused on reliable playback,
 - Gradle 9.9.3
 - JDK 17
 - Kotlin 2.5.0 through AGP built-in Kotlin support
-- Android compile/target SDK 37; minimum SDK 26
+- Android compile/target SDK 36; minimum SDK 26
 - AndroidX Media3 1.11.1
 
-See [Android build setup](docs/ANDROID_BUILD_SETUP.md) for pinned versions and build instructions.
+The project uses stable Android SDK 36 instead of relying on the Android 17 preview platform in CI. See [Android build setup](docs/ANDROID_BUILD_SETUP.md).
 
 ## Repository layout
 
@@ -67,7 +67,7 @@ Spotify-Rea/
 
 ## Current limitations
 
-- The CI workflow has been added, but a passing build has not yet been confirmed.
+- A passing CI build has not yet been confirmed.
 - The Gradle wrapper scripts and JAR are not yet committed.
 - Background playback, notification, lock-screen, and headset behavior need physical-device/emulator validation.
 - Streaming sources, playlists, media-library browsing, metrics, and custom recovery are not implemented yet.
