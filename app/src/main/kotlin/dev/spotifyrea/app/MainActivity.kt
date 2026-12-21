@@ -1309,7 +1309,7 @@ class MainActivity : Activity() {
 
         addShelfHeading("Popular albums and singles", "See all") { openLibraryMode("Albums") }
         if (albums.isEmpty()) {
-            addLibraryEmptyMessage("Album shelves are built from embedded album tags in your local music.")
+            addHomeEmptyMessage("Album shelves are built from embedded album tags in your local music.")
         } else {
             val scroller = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
             val shelf = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -1500,8 +1500,46 @@ class MainActivity : Activity() {
 
         if (artists.isNotEmpty()) {
             addShelfHeading("Artists", "See all") { openLibraryMode("Artists") }
-            artists.take(5).forEach { addLibraryGroupRow(it, true) }
+            artists.take(5).forEach { group ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(6), 0, dp(6))
+                    setOnClickListener {
+                        selectedArtistFilter = group.name
+                        selectedAlbumFilter = null
+                        libraryMode = "Artists"
+                        renderLibraryFilterChips()
+                        renderLibrary()
+                        showPage("library")
+                    }
+                }
+                val art = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    setBackgroundColor(Color.rgb(43, 43, 43))
+                    setImageResource(android.R.drawable.ic_menu_gallery)
+                    contentDescription = group.name
+                }
+                group.tracks.firstOrNull()?.let { loadLibraryArtwork(it, art) }
+                row.addView(art, LinearLayout.LayoutParams(dp(44), dp(44)))
+                row.addView(TextView(this).apply {
+                    text = group.name + "  •  " + group.tracks.size + " tracks"
+                    textSize = 13f
+                    setTextColor(Color.WHITE)
+                    setPadding(dp(10), 0, 0, 0)
+                })
+                homeRows.addView(row)
+            }
         }
+    }
+
+    private fun addHomeEmptyMessage(message: String) {
+        homeRows.addView(TextView(this).apply {
+            text = message
+            textSize = 12f
+            setTextColor(Color.rgb(170, 170, 170))
+            setPadding(0, dp(4), 0, dp(12))
+        })
     }
 
     private fun styleControlButton(button: Button, primary: Boolean = false) {
