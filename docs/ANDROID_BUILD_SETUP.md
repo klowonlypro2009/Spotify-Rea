@@ -10,8 +10,8 @@ This file records the initial toolchain chosen for the native Spotify REA projec
 | Gradle distribution | 9.9.3 |
 | JDK | 17 |
 | Kotlin | 2.5.0 through AGP 9.6 built-in Kotlin support |
-| Android compile SDK | 37 |
-| Android target SDK | 37 |
+| Android compile SDK | 36 |
+| Android target SDK | 36 |
 | Minimum Android SDK | 26 |
 | AndroidX Media3 ExoPlayer and Session | 1.11.1 |
 
