@@ -7,18 +7,15 @@ class PlaybackStateTest {
 
     @Test
     fun bufferingRetainsPlaybackPosition() {
-        assertEquals(
-            PlaybackState.Buffering(positionMs = 1250L),
-            PlaybackState.Buffering(positionMs = 1250L)
-        )
+        val state = PlaybackState.Buffering(positionMs = 1250L)
+        assertEquals(1250L, state.positionMs)
     }
 
     @Test
     fun playingAllowsUnknownDuration() {
-        assertEquals(
-            PlaybackState.Playing(positionMs = 0L, durationMs = null),
-            PlaybackState.Playing(positionMs = 0L, durationMs = null)
-        )
+        val state = PlaybackState.Playing(positionMs = 0L, durationMs = null)
+        assertEquals(0L, state.positionMs)
+        assertEquals(null, state.durationMs)
     }
 
     @Test(expected = IllegalArgumentException::class)
