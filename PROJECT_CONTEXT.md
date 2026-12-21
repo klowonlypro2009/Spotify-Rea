@@ -18,6 +18,7 @@ Build an independent native Android music player. The project is informed by fun
 5. When a new APK export or source dump is supplied, analyze the actual supplied material, add its evidence to the relevant document, and update the findings index. Do not invent file contents or reuse unverified citations.
 6. Before creating files, inspect the repository so existing work is updated rather than duplicated.
 7. Do not claim the Android app builds until a Gradle project exists and a build has actually passed.
+8. Before changing the playback adapter, read its current implementation and preserve the distinction between the state model and Media3-specific code.
 
 The user commonly uses `@Thinking` to signal continuation with careful, detailed analysis. It is a continuation cue, not a request to skip evidence checks.
 
@@ -64,9 +65,38 @@ The observed average throughput calculation is:
 
 First qualifying response latency, startup buffering, rebuffering, and seek request-to-completion must remain distinct. Preload traffic should not silently be mixed with playback transfer metrics.
 
-## Important unresolved questions
+## Native Android scaffold
 
-- Exact Media3 LoadErrorPolicy and retry configuration.
+### Pinned toolchain
+
+- Android Gradle Plugin: 9.6.0
+- Gradle distribution: 9.9.3
+- JDK: 17
+- Kotlin: 2.5.0 through AGP 9.6 built-in Kotlin support
+- compileSdk/targetSdk: 37
+- minSdk: 26
+- AndroidX Media3 ExoPlayer: 1.11.1
+
+Version source notes and wrapper setup are in `docs/ANDROID_BUILD_SETUP.md`. The project uses AGP built-in Kotlin; do not add the legacy `org.jetbrains.kotlin.android` plugin without revisiting AGP migration guidance.
+
+### Modules and files added
+
+- `:app`: Android application module with launcher `MainActivity`.
+- `:core:playback`: Android library module.
+- `PlaybackState.kt`: app-facing states (Idle, Buffering, Playing, Paused, Ended, Failed) and listener contract.
+- `Media3PlaybackEngine.kt`: initial ExoPlayer adapter with set-media, play, pause, seek, stop, state callbacks, and idempotent release.
+- `PlaybackStateTest.kt`: basic state-value/invariant tests.
+- `gradle/libs.versions.toml`: central versions for AGP, Media3, and JUnit.
+
+The app shell does not yet expose a media picker or playback controls. The playback engine is not yet owned by a `MediaSessionService`, so background playback is not implemented. Streaming, audio-focus coordination, retries, and telemetry are still future tasks.
+
+### Build verification status
+
+`gradle/wrapper/gradle-wrapper.properties` pins Gradle 9.9.3, but `gradlew`, `gradlew.bat`, and `gradle-wrapper.jar` have not yet been generated/committed. A clean-machine Gradle build and test run have therefore **not** been verified. Follow `docs/ANDROID_BUILD_SETUP.md` to generate the standard wrapper files, then run the documented test and assemble commands on a machine with Android SDK platform 37 installed.
+
+## Important unresolved research questions
+
+- Exact Media3 LoadErrorPolicy and retry configuration in the analyzed application.
 - Retry counts and delays after the custom loader exhausts its CDN endpoints.
 - Whether another application-level consumer reloads a source after a terminal player error.
 - Exact event-suppression counter semantics under overlapping operations.
@@ -74,19 +104,15 @@ First qualifying response latency, startup buffering, rebuffering, and seek requ
 
 These are unresolved, not confirmed absent. Do not guess. A targeted code inspection is required before closing them.
 
-## Repository state at foundation stage
-
-The initial documentation and folder placeholders have been committed. The repository currently has the research/documentation foundation only. The Android Gradle application, Kotlin source, Media3 dependency setup, and CI workflow are still to be created.
-
 ## Directory plan
 
 ```text
-app/src/
+app/
 core/playback/
-core/streaming/
-core/audio/
-data/
-tests/
+core/streaming/     (planned)
+core/audio/         (planned)
+data/               (planned)
+tests/              (planned)
 docs/architecture/
 docs/research/
 ```
