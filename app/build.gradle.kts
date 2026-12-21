@@ -17,4 +17,5 @@ android {
 
 dependencies {
     implementation(project(":core:playback"))
+    implementation(libs.androidx.media3.session)
 }
