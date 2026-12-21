@@ -3,8 +3,11 @@ package dev.spotifyrea.app
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -13,6 +16,7 @@ import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.ScrollView
@@ -28,6 +32,7 @@ import dev.spotifyrea.core.playback.QueueEditPolicy
 import dev.spotifyrea.core.playback.QueueSummary
 import java.util.Locale
 import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 
 /**
  * First interactive Spotify REA screen.
@@ -43,7 +48,9 @@ class MainActivity : Activity() {
     private var pendingUris: List<Uri> = emptyList()
     private var pendingAppend = false
 
+    private lateinit var artworkView: ImageView
     private lateinit var selectedAudioText: TextView
+    private lateinit var trackDetailsText: TextView
     private lateinit var statusText: TextView
     private lateinit var playPauseButton: Button
     private lateinit var stopButton: Button
@@ -62,7 +69,11 @@ class MainActivity : Activity() {
     private lateinit var durationTimeText: TextView
 
     private var userSeeking = false
+    private var metadataRequestId = 0L
     private val mainExecutor = Executor { command -> runOnUiThread(command) }
+    private val metadataExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "track-metadata").apply { isDaemon = true }
+    }
     private val progressHandler = Handler(Looper.getMainLooper())
 
     private val progressUpdater = object : Runnable {
@@ -90,10 +101,7 @@ class MainActivity : Activity() {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            val title = mediaItem?.mediaMetadata?.title
-            if (title != null) {
-                selectedAudioText.text = title
-            }
+            loadTrackPresentation(mediaItem)
             mediaController?.let(::renderPlayerState)
         }
 
@@ -126,6 +134,12 @@ class MainActivity : Activity() {
         super.onStop()
     }
 
+    override fun onDestroy() {
+        metadataRequestId++
+        metadataExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
     private fun buildScreen() {
         val spacing = (24 * resources.displayMetrics.density).toInt()
 
@@ -155,12 +169,31 @@ class MainActivity : Activity() {
             setPadding(0, spacing / 3, 0, spacing)
         }
 
+        artworkView = ImageView(this).apply {
+            contentDescription = "Album artwork"
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(Color.rgb(32, 32, 32))
+            setPadding(dp(24), dp(24), dp(24), dp(24))
+            setImageResource(android.R.drawable.ic_media_play)
+        }
+
         selectedAudioText = TextView(this).apply {
             text = "No audio selected"
-            textSize = 18f
+            textSize = 20f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, spacing / 2, 0, spacing / 3)
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, spacing / 2, 0, dp(4))
+        }
+
+        trackDetailsText = TextView(this).apply {
+            text = "Choose an audio file to see its details"
+            textSize = 14f
+            setTextColor(Color.rgb(175, 175, 175))
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, 0, 0, spacing / 2)
         }
 
         queueText = TextView(this).apply {
@@ -389,7 +422,15 @@ class MainActivity : Activity() {
 
         content.addView(title)
         content.addView(subtitle)
+        content.addView(
+            artworkView,
+            LinearLayout.LayoutParams(dp(208), dp(208)).apply {
+                gravity = Gravity.CENTER
+                bottomMargin = dp(12)
+            }
+        )
         content.addView(selectedAudioText)
+        content.addView(trackDetailsText)
         content.addView(queueText)
         content.addView(queueToggleButton, buttonLayout())
         content.addView(queuePanel, buttonLayout())
@@ -436,6 +477,7 @@ class MainActivity : Activity() {
                     startQueue(pendingUris, append = pendingAppend)
                 } else {
                     renderPlayerState(connectedController)
+                    loadTrackPresentation(connectedController.currentMediaItem)
                 }
             } catch (error: Exception) {
                 statusText.text =
@@ -559,6 +601,7 @@ class MainActivity : Activity() {
 
         selectedAudioText.text = controller.mediaMetadata.title
             ?: displayName(uris.first())
+        loadTrackPresentation(controller.currentMediaItem)
         renderPlayerState(controller)
     }
 
@@ -584,7 +627,7 @@ class MainActivity : Activity() {
         pendingUris = emptyList()
         pendingAppend = false
         playbackErrorMessage = null
-        selectedAudioText.text = "No audio selected"
+        loadTrackPresentation(null)
         queueText.text = "Queue empty"
         statusText.text = "Stopped"
         renderPlayerState(controller)
@@ -634,10 +677,123 @@ class MainActivity : Activity() {
             else -> "Playback state unavailable"
         }
 
-        player.mediaMetadata.title?.let {
-            selectedAudioText.text = it
+    }
+
+    private data class TrackPresentation(
+        val title: String? = null,
+        val artist: String? = null,
+        val album: String? = null,
+        val artwork: Bitmap? = null
+    )
+
+    /**
+     * Read tags and embedded cover art off the main thread. The player remains
+     * authoritative; this is presentation-only metadata for the active item.
+     */
+    private fun loadTrackPresentation(mediaItem: MediaItem?) {
+        val uri = mediaItem?.localConfiguration?.uri
+        if (mediaItem == null || uri == null) {
+            metadataRequestId++
+            selectedAudioText.text = "No audio selected"
+            trackDetailsText.text = "Choose an audio file to see its details"
+            artworkView.setImageResource(android.R.drawable.ic_media_play)
+            return
+        }
+
+        val requestId = ++metadataRequestId
+        val mediaId = mediaItem.mediaId
+        val fallbackTitle = mediaItem.mediaMetadata.title?.toString()
+            ?.takeIf { it.isNotBlank() } ?: displayName(uri)
+
+        selectedAudioText.text = fallbackTitle
+        trackDetailsText.text = "Reading track details…"
+        artworkView.setImageResource(android.R.drawable.ic_media_play)
+
+        metadataExecutor.execute {
+            val presentation = readTrackPresentation(uri)
+            runOnUiThread {
+                if (
+                    isFinishing ||
+                    isDestroyed ||
+                    requestId != metadataRequestId ||
+                    mediaController?.currentMediaItem?.mediaId != mediaId
+                ) {
+                    return@runOnUiThread
+                }
+
+                selectedAudioText.text = presentation.title ?: fallbackTitle
+                trackDetailsText.text = listOfNotNull(
+                    presentation.artist,
+                    presentation.album
+                ).joinToString(" • ").ifBlank { "Local audio" }
+
+                if (presentation.artwork != null) {
+                    artworkView.setImageBitmap(presentation.artwork)
+                } else {
+                    artworkView.setImageResource(android.R.drawable.ic_media_play)
+                }
+            }
         }
     }
+
+    private fun readTrackPresentation(uri: Uri): TrackPresentation {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(applicationContext, uri)
+            val title = readMetadataValue(retriever, MediaMetadataRetriever.METADATA_KEY_TITLE)
+            val artist = readMetadataValue(retriever, MediaMetadataRetriever.METADATA_KEY_ARTIST)
+                ?: readMetadataValue(
+                    retriever,
+                    MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST
+                )
+            val album = readMetadataValue(retriever, MediaMetadataRetriever.METADATA_KEY_ALBUM)
+            val artworkBytes = runCatching { retriever.embeddedPicture }
+                .getOrNull()
+                ?.takeIf { it.isNotEmpty() && it.size <= MAX_ARTWORK_BYTES }
+            TrackPresentation(
+                title = title,
+                artist = artist,
+                album = album,
+                artwork = artworkBytes?.let(::decodeArtwork)
+            )
+        } catch (_: Exception) {
+            TrackPresentation()
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
+    private fun readMetadataValue(
+        retriever: MediaMetadataRetriever,
+        key: Int
+    ): String? = runCatching {
+        retriever.extractMetadata(key)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() && !it.equals("<unknown>", ignoreCase = true) }
+    }.getOrNull()
+
+    private fun decodeArtwork(bytes: ByteArray): Bitmap? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+
+        var sampleSize = 1
+        while (
+            bounds.outWidth / sampleSize > MAX_ARTWORK_DIMENSION ||
+            bounds.outHeight / sampleSize > MAX_ARTWORK_DIMENSION
+        ) {
+            sampleSize *= 2
+        }
+        BitmapFactory.decodeByteArray(
+            bytes,
+            0,
+            bytes.size,
+            BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.RGB_565
+            }
+        )
+    }.getOrNull()
 
     private fun updateQueueToggleLabel(player: Player) {
         val count = player.mediaItemCount
@@ -871,5 +1027,7 @@ class MainActivity : Activity() {
     private companion object {
         const val REQUEST_OPEN_AUDIO = 4101
         const val REQUEST_ADD_TO_QUEUE = 4102
+        const val MAX_ARTWORK_BYTES = 8 * 1024 * 1024
+        const val MAX_ARTWORK_DIMENSION = 512
     }
 }

@@ -19,7 +19,10 @@ Record the following before testing:
 
 - [ ] Launch Spotify REA without a crash.
 - [ ] Choose an audio file through the system document picker.
-- [ ] Confirm the selected filename is displayed.
+- [ ] Confirm a file with embedded tags displays its embedded title, artist, and album.
+- [ ] Confirm a file with embedded cover art displays the artwork.
+- [ ] Confirm files without tags/artwork fall back to the filename and placeholder artwork without a crash.
+- [ ] Confirm rapid track skipping does not display stale metadata or cover art from the previous track.
 - [ ] Confirm the player reaches Ready/Playing.
 - [ ] Confirm elapsed time advances.
 - [ ] Confirm total duration is shown for a finite local file.

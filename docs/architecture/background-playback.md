@@ -1,6 +1,6 @@
 # Background playback and media session
 
-**Status:** service/session, local multi-item queue, append, shuffle, repeat, and append-after-ended handling implemented; CI passed through run #45; device validation remains outstanding.
+**Status:** service/session, local multi-item queue, append, shuffle, repeat, queue editing, and Activity-side Now Playing metadata/artwork implemented; CI and physical-device validation status are tracked separately.
 
 ## Ownership model
 
@@ -25,7 +25,7 @@ The first screen supports:
 - Play/pause, stop, previous, next, shuffle, and repeat actions through the session player.
 - Appending selected audio files to the current queue without replacing or restarting the current item. If the current queue had already ended, the newly appended range is explicitly selected and started.
 - A queue-position label that reflects the active media-item index.
-- Basic selected-track and playback-state status.
+- A Now Playing presentation that reads embedded title, artist, album, and cover art from the active local audio URI on a background executor, with filename/placeholder fallbacks.
 
 The app attempts to persist read permission for document URIs when the provider supports it. It does not scan the user's library or request broad storage permissions.
 
@@ -63,7 +63,7 @@ The service is exported to allow system/external media controllers to connect. T
 - Lock-screen and notification presentation on multiple Android versions.
 - Playback resumption after the service is killed.
 - A persistent or editable playlist library. The current queue exists only in the active Media3 player session.
-- Custom metadata artwork and notification actions.
+- Enriched MediaSession/notification metadata. The current artwork and tags are Activity presentation only; the MediaItem sent to the session still carries its filename fallback.
 - Audio-focus edge-case tests and headset unplug instrumentation tests.
 
 The implementation is committed but should not be called device-verified until tested on a physical Android device or emulator with an audio file.

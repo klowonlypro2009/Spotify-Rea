@@ -87,7 +87,7 @@ Version source notes and wrapper setup are in `docs/ANDROID_BUILD_SETUP.md`. The
 - `Media3PlaybackEngine.kt`: initial ExoPlayer adapter with set-media, play, pause, seek, stop, state callbacks, and idempotent release.
 - `PlaybackStateTest.kt`: basic state-value/invariant tests.
 - `PlaybackService.kt`: service-owned Media3 `MediaSessionService` that owns the engine and session.
-- `MainActivity.kt`: multi-select local audio document picker and a `MediaController` client with play/pause/stop, previous/next, append-to-queue, shuffle/repeat, queue position label, a player-backed queue panel with highlighting/select/remove/reorder controls, seek bar, elapsed/total time, and visible-screen progress polling.
+- `MainActivity.kt`: multi-select local audio document picker and a `MediaController` client with play/pause/stop, previous/next, append-to-queue, shuffle/repeat, queue editing, seek/progress UI, and a Now Playing metadata panel. Embedded title, artist, album, and artwork are read from the active local URI on a background executor; this presentation does not yet enrich MediaSession/notification metadata.
 - `QueueSummary.kt`: pure Kotlin queue-position presentation model, covered by local unit tests.
 - `QueueSummaryTest.kt`: empty, valid, unresolved, and invalid queue-position test cases.
 - `QueueEditPolicy.kt` and `QueueEditPolicyTest.kt`: one-step queue move/remove boundary rules for the queue UI.
