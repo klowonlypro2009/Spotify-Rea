@@ -376,7 +376,7 @@ class MainActivity : Activity() {
 
         librarySearchInput = EditText(this).apply {
             hint = "Search tracks and playlists"
-            singleLine = true
+            isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
