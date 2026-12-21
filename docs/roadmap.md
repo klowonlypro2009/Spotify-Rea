@@ -15,27 +15,31 @@ This roadmap separates research closure from implementation. A phase is complete
 
 ## Phase 1 — Android project scaffold
 
-**Status:** source/configuration scaffold committed; Gradle wrapper and first build verification remain.
+**Status:** source/configuration scaffold committed; wrapper and first successful CI build remain.
 
 - [x] Create the Android Gradle project using Kotlin.
-- [x] Select compatible Android Gradle Plugin, Kotlin, Gradle, and Media3 versions.
-- [x] Add the app module and the first core playback module.
-- [x] Add a minimal launcher activity.
-- [x] Add the playback state model and initial Media3 adapter.
-- [x] Add basic playback-state unit tests.
+- [x] Select Android Gradle Plugin, Gradle, Kotlin, and Media3 versions.
+- [x] Add the app and playback-core modules.
+- [x] Add a launcher activity and playback-state model.
+- [x] Add initial Media3 adapter and state tests.
+- [x] Add GitHub Actions workflow for unit tests and debug APK assembly.
+- [ ] Confirm first CI build and test run passes.
 - [ ] Generate and commit `gradlew`, `gradlew.bat`, and `gradle-wrapper.jar`.
-- [ ] Run unit tests and build the debug APK on an Android SDK-equipped machine.
-- [ ] Add CI build and test workflow.
 
-**Exit criteria:** clean checkout can sync, build, test, and run a placeholder application.
+**Exit criteria:** clean checkout can sync, build, test, and install the placeholder application.
 
 ## Phase 2 — Playback lifecycle and session
 
-- [ ] Add a Media3 `MediaSessionService` as the owner of the playback engine.
-- [ ] Connect media-session controls and notification/system media controls.
-- [ ] Add audio-focus and noisy-route handling.
-- [ ] Define source replacement and release behavior.
-- [ ] Add lifecycle and state-mapping tests.
+**Status:** initial architecture implemented; device testing and hardening remain.
+
+- [x] Add a Media3 `MediaSessionService` as the owner of the playback engine.
+- [x] Connect activity controls through `MediaController`.
+- [x] Configure built-in audio-focus handling.
+- [x] Configure automatic pause when audio is rerouted from a headset to device speaker.
+- [x] Add a local audio document picker and basic playback controls.
+- [ ] Validate background playback, notification, and lock-screen controls on a device.
+- [ ] Add audio-focus, service recreation, and lifecycle tests.
+- [ ] Add metadata artwork and playlist queue support.
 
 **Exit criteria:** a local test media item plays, remains controllable outside the activity, and releases resources deterministically.
 
