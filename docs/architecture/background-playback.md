@@ -1,0 +1,65 @@
+# Background playback and media session
+
+**Status:** initial implementation committed; device validation remains outstanding.
+
+## Ownership model
+
+Spotify REA uses one playback engine owned by the Android `PlaybackService`.
+
+- `PlaybackService` extends Media3 `MediaSessionService`.
+- The service creates `Media3PlaybackEngine` and builds a `MediaSession` around the engine's `Player` interface.
+- `MainActivity` is a client. It connects to the service with a `SessionToken` and `MediaController`.
+- The activity sends commands through the controller; it does not create or release the player.
+- On activity stop, the activity releases its controller connection. If playback is ongoing, the service can remain alive and continue playback.
+- When the service is destroyed, it releases the player engine and media session.
+
+This follows the Media3 service/session ownership model. See the official [background playback guide](https://developer.android.com/media/media3/session/background-playback) and [MediaController API reference](https://developer.android.com/reference/androidx/media3/session/MediaController).
+
+## Current app interaction
+
+The first screen supports:
+- Opening an audio document from device storage using the Android document picker.
+- Loading the selected content URI into the media controller.
+- Play/pause and stop actions.
+- Basic selected-track and playback-state status.
+
+The app attempts to persist read permission for document URIs when the provider supports it. It does not scan the user's library or request broad storage permissions.
+
+## Audio focus and route changes
+
+The ExoPlayer builder is configured with:
+- Media usage and music content type audio attributes.
+- Built-in audio-focus handling enabled.
+- Automatic pause when audio is rerouted from a headset to the device speaker.
+
+The implementation relies on Media3's supported player behavior rather than adding a second competing Android audio-focus manager.
+
+## Manifest requirements
+
+The app declares:
+- `FOREGROUND_SERVICE`
+- `FOREGROUND_SERVICE_MEDIA_PLAYBACK`
+- A service with `foregroundServiceType="mediaPlayback"`
+- The Media3 `MediaSessionService` intent action
+
+The service is exported to allow system/external media controllers to connect. The session currently uses Media3's default controller connection behavior; any future custom commands or stricter controller policy must be designed without blocking legitimate system media controls.
+
+## Lifecycle rules
+
+1. The service creates the player before creating the session.
+2. The session receives the same player instance owned by the playback engine.
+3. The activity connects/disconnects only a controller, never the player itself.
+4. Service destruction closes the playback engine and releases the session.
+5. A source change is sent through the controller to the service-owned player.
+6. The player handles audio focus and noisy-route pause behavior.
+
+## Not yet implemented or verified
+
+- Device-tested playback while the app is in the background.
+- Lock-screen and notification presentation on multiple Android versions.
+- Playback resumption after the service is killed.
+- A browseable media library or playlist queue.
+- Custom metadata artwork and notification actions.
+- Audio-focus edge-case tests and headset unplug instrumentation tests.
+
+The implementation is committed but should not be called device-verified until tested on a physical Android device or emulator with an audio file.
