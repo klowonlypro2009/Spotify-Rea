@@ -29,6 +29,11 @@ Record the following before testing:
 - [ ] Resume and confirm elapsed time advances again.
 - [ ] Stop and confirm the selected item and progress are cleared.
 - [ ] Select a second file and confirm the first item is replaced.
+- [ ] Select multiple audio files in one picker session and confirm all are queued.
+- [ ] Confirm the queue label shows the current track position (for example, Track 2 of 3).
+- [ ] Use Next and Previous to move through the selected tracks.
+- [ ] Confirm playback automatically advances to the next selected item when a track ends.
+- [ ] Confirm Next is disabled at the end of the queue and Previous is disabled at its beginning.
 
 ## Activity and background lifecycle
 
@@ -37,6 +42,7 @@ Record the following before testing:
 - [ ] Lock the device while playing. Confirm audio continues.
 - [ ] Confirm Android's media controls show the current track and play/pause controls.
 - [ ] Pause and resume from the system media controls.
+- [ ] Use the system media controls to skip to the next and previous queued items.
 - [ ] Swipe the activity away from Recents while playing. Record whether audio continues as expected.
 - [ ] Reopen the app and confirm it reconnects to the existing session.
 

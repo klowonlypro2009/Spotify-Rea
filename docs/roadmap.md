@@ -31,7 +31,7 @@ This roadmap separates research closure from implementation. A phase is complete
 
 ## Phase 2 — Playback lifecycle and session
 
-**Status:** service/controller architecture and seek UI implemented; CI passed; device validation remains.
+**Status:** service/controller architecture, seek UI, and local multi-file queue implemented; queue revision CI and device validation remain.
 
 - [x] Add a Media3 `MediaSessionService` as the owner of the playback engine.
 - [x] Connect activity controls through `MediaController`.
@@ -40,11 +40,12 @@ This roadmap separates research closure from implementation. A phase is complete
 - [x] Add a local audio document picker and basic playback controls.
 - [x] Add a seekable progress bar and elapsed/total time display.
 - [x] Confirm CI passes for the seek UI revision (workflow run #24).
+- [x] Add multi-file local selection and an in-session Media3 queue with previous/next controls (source committed; CI pending).
 - [ ] Validate background playback, notification, and lock-screen controls on a device.
 - [ ] Add audio-focus, service recreation, and lifecycle tests.
-- [ ] Add metadata artwork and playlist queue support.
+- [ ] Add metadata artwork and persistent playlist/library browsing support.
 
-**Exit criteria:** a local test media item plays, remains controllable outside the activity, can be seeked, and releases resources deterministically.
+**Exit criteria:** multiple local test media items can be queued, skipped, seeked, controlled outside the activity, and released deterministically.
 
 ## Phase 3 — Streaming and data
 

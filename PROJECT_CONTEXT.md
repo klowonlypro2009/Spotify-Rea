@@ -87,13 +87,14 @@ Version source notes and wrapper setup are in `docs/ANDROID_BUILD_SETUP.md`. The
 - `Media3PlaybackEngine.kt`: initial ExoPlayer adapter with set-media, play, pause, seek, stop, state callbacks, and idempotent release.
 - `PlaybackStateTest.kt`: basic state-value/invariant tests.
 - `PlaybackService.kt`: service-owned Media3 `MediaSessionService` that owns the engine and session.
-- `MainActivity.kt`: local audio document picker and a `MediaController` client with play/pause/stop controls, seek bar, elapsed/total time, and visible-screen progress polling.
+- `MainActivity.kt`: multi-select local audio document picker and a `MediaController` client with play/pause/stop, previous/next queue controls, queue position label, seek bar, elapsed/total time, and visible-screen progress polling.
+- `QueueSummary.kt`: pure Kotlin queue-position presentation model, covered by local unit tests.
 - `gradle/libs.versions.toml`: central versions for AGP, Media3, Media3 Session, and JUnit.
 - `.github/workflows/android-ci.yml`: CI workflow that installs Android SDK platform 36 and Build Tools 36.0.0, runs playback-core unit tests, and assembles a debug APK. It uses concurrency cancellation to prevent redundant main-branch builds.
 
 The app now has an initial service/controller background-playback architecture. The service owns the player; the activity owns only its controller connection. The ExoPlayer builder enables Media3 audio-focus handling and automatic pause when a headset route becomes noisy. Device testing is still required.
 
-Streaming, playlists, a browseable media library, retry/recovery policy, playback metrics, and advanced audio controls remain future tasks. A device validation checklist is at `docs/testing/device-validation.md`.
+The initial in-session local queue is implemented. A persistent playlist library, remote streaming, retry/recovery policy, playback metrics, and advanced audio controls remain future tasks. A device validation checklist is at `docs/testing/device-validation.md`.
 
 ### Build verification status
 

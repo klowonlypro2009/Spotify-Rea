@@ -20,7 +20,10 @@ This follows the Media3 service/session ownership model. See the official [backg
 The first screen supports:
 - Opening an audio document from device storage using the Android document picker.
 - Loading the selected content URI into the media controller.
-- Play/pause and stop actions.
+- Opening one or multiple audio documents in a single selection.
+- A Media3 playlist containing the selected items in the order returned by the document picker.
+- Play/pause, stop, previous, and next actions through the session player.
+- A queue-position label that reflects the active media-item index.
 - Basic selected-track and playback-state status.
 
 The app attempts to persist read permission for document URIs when the provider supports it. It does not scan the user's library or request broad storage permissions.
@@ -58,7 +61,7 @@ The service is exported to allow system/external media controllers to connect. T
 - Device-tested playback while the app is in the background.
 - Lock-screen and notification presentation on multiple Android versions.
 - Playback resumption after the service is killed.
-- A browseable media library or playlist queue.
+- A persistent or editable playlist library. The current queue exists only in the active Media3 player session.
 - Custom metadata artwork and notification actions.
 - Audio-focus edge-case tests and headset unplug instrumentation tests.
 

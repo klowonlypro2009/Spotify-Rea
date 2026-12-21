@@ -22,6 +22,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import dev.spotifyrea.core.playback.QueueSummary
 import java.util.Locale
 import java.util.concurrent.Executor
 
@@ -36,12 +37,15 @@ class MainActivity : Activity() {
     private var mediaController: MediaController? = null
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var playbackErrorMessage: String? = null
-    private var pendingUri: Uri? = null
+    private var pendingUris: List<Uri> = emptyList()
 
     private lateinit var selectedAudioText: TextView
     private lateinit var statusText: TextView
     private lateinit var playPauseButton: Button
     private lateinit var stopButton: Button
+    private lateinit var previousButton: Button
+    private lateinit var nextButton: Button
+    private lateinit var queueText: TextView
     private lateinit var progressSeekBar: SeekBar
     private lateinit var currentTimeText: TextView
     private lateinit var durationTimeText: TextView
@@ -67,7 +71,7 @@ class MainActivity : Activity() {
         }
 
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
-            mediaController?.let(::updateProgress)
+            mediaController?.let(::renderPlayerState)
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -137,6 +141,13 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, spacing / 2, 0, spacing / 3)
+        }
+
+        queueText = TextView(this).apply {
+            text = "Queue empty"
+            textSize = 13f
+            setTextColor(Color.rgb(165, 165, 165))
+            setPadding(0, 0, 0, spacing / 3)
         }
 
         progressSeekBar = SeekBar(this).apply {
@@ -225,10 +236,40 @@ class MainActivity : Activity() {
             setOnClickListener { togglePlayback() }
         }
 
+        previousButton = Button(this).apply {
+            text = "Previous"
+            isEnabled = false
+            contentDescription = "Previous track"
+            setOnClickListener { mediaController?.seekToPreviousMediaItem() }
+        }
+
+        nextButton = Button(this).apply {
+            text = "Next"
+            isEnabled = false
+            contentDescription = "Next track"
+            setOnClickListener { mediaController?.seekToNextMediaItem() }
+        }
+
         stopButton = Button(this).apply {
             text = "Stop"
             isEnabled = false
             setOnClickListener { stopPlayback() }
+        }
+
+        val skipRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(
+                previousButton,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            )
+            addView(
+                playPauseButton,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            )
+            addView(
+                nextButton,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            )
         }
 
         val note = TextView(this).apply {
@@ -241,11 +282,12 @@ class MainActivity : Activity() {
         root.addView(title)
         root.addView(subtitle)
         root.addView(selectedAudioText)
+        root.addView(queueText)
         root.addView(progressSeekBar)
         root.addView(timeRow)
         root.addView(statusText)
         root.addView(chooseButton, buttonLayout())
-        root.addView(playPauseButton, buttonLayout())
+        root.addView(skipRow, buttonLayout())
         root.addView(stopButton, buttonLayout())
         root.addView(note)
 
@@ -278,8 +320,11 @@ class MainActivity : Activity() {
                 mediaController = connectedController
                 connectedController.addListener(playerListener)
 
-                pendingUri?.let(::startPlayback)
-                renderPlayerState(connectedController)
+                if (pendingUris.isNotEmpty()) {
+                    startQueue(pendingUris)
+                } else {
+                    renderPlayerState(connectedController)
+                }
             } catch (error: Exception) {
                 statusText.text =
                     "Could not connect to playback service: ${error.cause?.message ?: error.message}"
@@ -291,6 +336,7 @@ class MainActivity : Activity() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "audio/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             addFlags(
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or
                     Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
@@ -307,50 +353,71 @@ class MainActivity : Activity() {
 
         if (requestCode != REQUEST_OPEN_AUDIO || resultCode != RESULT_OK) return
 
-        val uri = data?.data ?: return
-        try {
-            contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-        } catch (_: SecurityException) {
-            // Some document providers grant temporary access only. Playback
-            // can still work while that grant remains valid.
+        val clipData = data?.clipData
+        val selectedUris = buildList {
+            if (clipData != null) {
+                for (index in 0 until clipData.itemCount) {
+                    add(clipData.getItemAt(index).uri)
+                }
+            } else {
+                data?.data?.let { add(it) }
+            }
+        }.distinctBy { it.toString() }
+
+        if (selectedUris.isEmpty()) return
+
+        selectedUris.forEach { uri ->
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+                // Some document providers grant temporary access only.
+            }
         }
 
-        pendingUri = uri
-        selectedAudioText.text = displayName(uri)
+        pendingUris = selectedUris
+        selectedAudioText.text = displayName(selectedUris.first())
+        queueText.text = "${selectedUris.size} track${if (selectedUris.size == 1) "" else "s"} selected"
+
         if (mediaController != null) {
-            startPlayback(uri)
+            startQueue(selectedUris)
         } else {
             statusText.text = "Waiting for playback service…"
         }
     }
 
-    private fun startPlayback(uri: Uri) {
+    private fun startQueue(uris: List<Uri>) {
         val controller = mediaController
         if (controller == null) {
-            pendingUri = uri
+            pendingUris = uris
             statusText.text = "Waiting for playback service…"
             return
         }
 
-        val title = displayName(uri)
-        val metadata = MediaMetadata.Builder()
-            .setTitle(title)
-            .setArtist("Local audio")
-            .build()
-        val mediaItem = MediaItem.Builder()
-            .setUri(uri)
-            .setMediaMetadata(metadata)
-            .build()
+        if (uris.isEmpty()) return
 
-        pendingUri = null
+        val mediaItems = uris.map { uri ->
+            val metadata = MediaMetadata.Builder()
+                .setTitle(displayName(uri))
+                .setArtist("Local audio")
+                .build()
+
+            MediaItem.Builder()
+                .setMediaId(uri.toString())
+                .setUri(uri)
+                .setMediaMetadata(metadata)
+                .build()
+        }
+
+        pendingUris = emptyList()
         playbackErrorMessage = null
-        selectedAudioText.text = title
-        statusText.text = "Preparing audio…"
+        selectedAudioText.text = displayName(uris.first())
+        queueText.text = "${uris.size} track${if (uris.size == 1) "" else "s"} in queue"
+        statusText.text = "Preparing queue…"
 
-        controller.setMediaItem(mediaItem)
+        controller.setMediaItems(mediaItems, 0, 0L)
         controller.prepare()
         controller.play()
         renderPlayerState(controller)
@@ -375,9 +442,10 @@ class MainActivity : Activity() {
         val controller = mediaController ?: return
         controller.stop()
         controller.clearMediaItems()
-        pendingUri = null
+        pendingUris = emptyList()
         playbackErrorMessage = null
         selectedAudioText.text = "No audio selected"
+        queueText.text = "Queue empty"
         statusText.text = "Stopped"
         renderPlayerState(controller)
     }
@@ -386,6 +454,14 @@ class MainActivity : Activity() {
         val hasMedia = player.mediaItemCount > 0
         playPauseButton.isEnabled = hasMedia
         stopButton.isEnabled = hasMedia
+        previousButton.isEnabled = hasMedia && player.hasPreviousMediaItem()
+        nextButton.isEnabled = hasMedia && player.hasNextMediaItem()
+
+        queueText.text = QueueSummary(
+            itemCount = player.mediaItemCount,
+            currentIndex = player.currentMediaItemIndex
+        ).label
+
         playPauseButton.text =
             if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) {
                 "Pause"
