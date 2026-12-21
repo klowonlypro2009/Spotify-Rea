@@ -30,7 +30,7 @@ This roadmap separates research closure from implementation. A phase is complete
 
 ## Phase 2 — Playback lifecycle and session
 
-**Status:** service/controller architecture implemented; seek UI committed; final CI and device validation remain.
+**Status:** service/controller architecture and seek UI implemented; CI passed; device validation remains.
 
 - [x] Add a Media3 `MediaSessionService` as the owner of the playback engine.
 - [x] Connect activity controls through `MediaController`.
@@ -38,7 +38,7 @@ This roadmap separates research closure from implementation. A phase is complete
 - [x] Configure automatic pause when audio is rerouted from a headset to device speaker.
 - [x] Add a local audio document picker and basic playback controls.
 - [x] Add a seekable progress bar and elapsed/total time display.
-- [ ] Confirm CI passes for the latest seek UI revision.
+- [x] Confirm CI passes for the seek UI revision (workflow run #24).
 - [ ] Validate background playback, notification, and lock-screen controls on a device.
 - [ ] Add audio-focus, service recreation, and lifecycle tests.
 - [ ] Add metadata artwork and playlist queue support.
