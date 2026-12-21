@@ -66,7 +66,7 @@ Spotify-Rea/
 
 ## Build verification
 
-The first complete CI build and playback-core unit-test run passed in [workflow run #18](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787151722). The later seek-bar UI revision also passed in [workflow run #24](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787694690). Run #24 uploaded the `spotify-rea-debug` artifact. The standard Gradle 9.6.0 wrapper files are now committed, and [wrapper-based CI run #40](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50788578976) passed using `./gradlew`. Run #40 uploaded the latest `spotify-rea-debug` artifact (artifact ID `17431004946`, about 5.27 MB).
+The first complete CI build and playback-core unit-test run passed in [workflow run #18](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787151722). The seek-bar UI passed in [workflow run #24](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787694690). The committed Gradle wrapper passed in [run #40](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50788578976). The multi-file queue and its new unit tests passed in [run #42](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50792356047), which uploaded `spotify-rea-debug` (artifact ID `17434306942`, about 5.28 MB).
 
 ## Current limitations
 
@@ -98,7 +98,7 @@ Start with:
 - [x] Audio-focus handling and noisy-route pause configuration.
 - [x] Initial CI unit tests and debug APK assembly.
 - [x] Seekable progress control and elapsed/total time display (CI passed in run #24).
-- [x] Multi-file local queue and previous/next controls (new source revision; CI verification pending).
+- [x] Multi-file local queue and previous/next controls (CI passed in run #42).
 - [x] Generate and commit Gradle wrapper scripts/JAR.
 - [x] Verify the committed wrapper in CI (workflow run #40).
 - [ ] Validate background playback and system controls on a device.

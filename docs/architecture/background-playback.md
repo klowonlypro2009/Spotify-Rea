@@ -1,6 +1,6 @@
 # Background playback and media session
 
-**Status:** initial implementation committed; device validation remains outstanding.
+**Status:** service/session and local multi-item queue implemented; CI passed in run #42; device validation remains outstanding.
 
 ## Ownership model
 

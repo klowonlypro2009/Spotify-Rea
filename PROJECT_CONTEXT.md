@@ -89,12 +89,13 @@ Version source notes and wrapper setup are in `docs/ANDROID_BUILD_SETUP.md`. The
 - `PlaybackService.kt`: service-owned Media3 `MediaSessionService` that owns the engine and session.
 - `MainActivity.kt`: multi-select local audio document picker and a `MediaController` client with play/pause/stop, previous/next queue controls, queue position label, seek bar, elapsed/total time, and visible-screen progress polling.
 - `QueueSummary.kt`: pure Kotlin queue-position presentation model, covered by local unit tests.
+- `QueueSummaryTest.kt`: empty, valid, unresolved, and invalid queue-position test cases.
 - `gradle/libs.versions.toml`: central versions for AGP, Media3, Media3 Session, and JUnit.
 - `.github/workflows/android-ci.yml`: CI workflow that installs Android SDK platform 36 and Build Tools 36.0.0, runs playback-core unit tests, and assembles a debug APK. It uses concurrency cancellation to prevent redundant main-branch builds.
 
 The app now has an initial service/controller background-playback architecture. The service owns the player; the activity owns only its controller connection. The ExoPlayer builder enables Media3 audio-focus handling and automatic pause when a headset route becomes noisy. Device testing is still required.
 
-The initial in-session local queue is implemented. A persistent playlist library, remote streaming, retry/recovery policy, playback metrics, and advanced audio controls remain future tasks. A device validation checklist is at `docs/testing/device-validation.md`.
+The initial in-session local queue is implemented. The queue integration and queue-summary tests passed in CI run #42: https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50792356047. The run uploaded `spotify-rea-debug` (artifact ID 17434306942, about 5.28 MB). A persistent playlist library, remote streaming, retry/recovery policy, playback metrics, and advanced audio controls remain future tasks. A device validation checklist is at `docs/testing/device-validation.md`.
 
 ### Build verification status
 
