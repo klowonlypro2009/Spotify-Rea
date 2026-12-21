@@ -2,6 +2,7 @@ package dev.spotifyrea.core.playback
 
 import android.content.Context
 import android.net.Uri
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -19,7 +20,26 @@ import androidx.media3.exoplayer.ExoPlayer
 class Media3PlaybackEngine(context: Context) : AutoCloseable {
 
     private val player: ExoPlayer =
-        ExoPlayer.Builder(context.applicationContext).build()
+        ExoPlayer.Builder(context.applicationContext)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .build(),
+                true
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+
+    /**
+     * Player interface used by MediaSession. The service remains the owner
+     * and must release this engine when its lifecycle ends.
+     */
+    val sessionPlayer: Player
+        get() {
+            checkActive()
+            return player
+        }
 
     private var listener: PlaybackStateListener? = null
     private var terminalFailure: PlaybackState.Failed? = null
