@@ -54,4 +54,4 @@ app/build/outputs/apk/debug/app-debug.apk
 
 The repository also contains `.github/workflows/android-ci.yml`. It provisions Gradle 9.6.0 directly (so it does not depend on the wrapper yet), installs stable Android SDK platform 36 and Build Tools 36.0.0, runs `:core:playback:testDebugUnitTest` and `:app:assembleDebug`, and uploads the debug APK when successful.
 
-A successful build has not yet been verified. Do not mark the scaffold build-verified until the GitHub Actions run or a local build passes.
+The initial scaffold build and playback-core unit tests passed in [GitHub Actions run #18](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787151722). That run uploaded the `spotify-rea-debug` APK artifact. A later seek-bar UI revision is being checked by CI separately; device playback still needs manual validation.
