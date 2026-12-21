@@ -18,8 +18,8 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.Executor
+import java.util.concurrent.Future
 
 /**
  * First interactive Spotify REA screen.
@@ -30,7 +30,8 @@ import java.util.concurrent.Executor
 class MainActivity : Activity() {
 
     private var mediaController: MediaController? = null
-    private var controllerFuture: ListenableFuture<MediaController>? = null
+    private var controllerFuture: Future<MediaController>? = null
+    private var playbackErrorMessage: String? = null
     private var pendingUri: Uri? = null
 
     private lateinit var selectedAudioText: TextView
@@ -58,7 +59,7 @@ class MainActivity : Activity() {
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            statusText.text = "Playback error: ${error.message ?: "Unknown error"}"
+            playbackErrorMessage = error.message ?: "Unknown error"
             mediaController?.let(::renderPlayerState)
         }
     }
@@ -252,6 +253,7 @@ class MainActivity : Activity() {
             .build()
 
         pendingUri = null
+        playbackErrorMessage = null
         selectedAudioText.text = title
         statusText.text = "Preparing audio…"
 
@@ -281,6 +283,7 @@ class MainActivity : Activity() {
         controller.stop()
         controller.clearMediaItems()
         pendingUri = null
+        playbackErrorMessage = null
         selectedAudioText.text = "No audio selected"
         statusText.text = "Stopped"
         renderPlayerState(controller)
@@ -291,6 +294,11 @@ class MainActivity : Activity() {
         playPauseButton.isEnabled = hasMedia
         stopButton.isEnabled = hasMedia
         playPauseButton.text = if (player.playWhenReady) "Pause" else "Play"
+
+        playbackErrorMessage?.let {
+            statusText.text = "Playback error: $it"
+            return
+        }
 
         statusText.text = when (player.playbackState) {
             Player.STATE_BUFFERING -> "Buffering…"
