@@ -1,6 +1,6 @@
 # Background playback and media session
 
-**Status:** service/session, local multi-item queue, append, shuffle, and repeat implemented; CI passed through run #44; append-after-ended edge-case patch awaits CI; device validation remains outstanding.
+**Status:** service/session, local multi-item queue, append, shuffle, repeat, and append-after-ended handling implemented; CI passed through run #45; device validation remains outstanding.
 
 ## Ownership model
 

@@ -67,7 +67,7 @@ Spotify-Rea/
 
 ## Build verification
 
-The first complete CI build and playback-core unit-test run passed in [workflow run #18](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787151722). The seek-bar UI passed in [workflow run #24](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787694690). The committed Gradle wrapper passed in [run #40](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50788578976). The multi-file queue and its new unit tests passed in [run #42](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50792356047). Append-to-queue, Shuffle, and Repeat then passed in [run #44](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50792939531), which uploaded `spotify-rea-debug` (artifact ID `17434537158`, about 5.28 MB).
+The first complete CI build and playback-core unit-test run passed in [workflow run #18](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787151722). The seek-bar UI passed in [workflow run #24](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787694690). The committed Gradle wrapper passed in [run #40](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50788578976). The multi-file queue and its new unit tests passed in [run #42](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50792356047). Append-to-queue, Shuffle, and Repeat passed in [run #44](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50792939531). The append-after-ended fix passed in [run #45](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50793230547), which uploaded the latest `spotify-rea-debug` artifact (ID `17432644914`, about 5.28 MB).
 
 ## Current limitations
 
@@ -101,7 +101,7 @@ Start with:
 - [x] Seekable progress control and elapsed/total time display (CI passed in run #24).
 - [x] Multi-file local queue and previous/next controls (CI passed in run #42).
 - [x] Append-to-queue, shuffle, and repeat controls (CI passed in run #44).
-- [x] Append-after-ended recovery explicitly starts the first newly appended track (source committed; CI pending).
+- [x] Append-after-ended recovery explicitly starts the first newly appended track (CI passed in run #45).
 - [x] Generate and commit Gradle wrapper scripts/JAR.
 - [x] Verify the committed wrapper in CI (workflow run #40).
 - [ ] Validate background playback and system controls on a device.
