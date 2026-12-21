@@ -58,8 +58,9 @@ Spotify-Rea/
 - Media3 ExoPlayer adapter with audio-focus handling and automatic pause on headset disconnection.
 - Service-owned Media3 `MediaSession` and `MediaSessionService`.
 - Activity-side `MediaController` connection.
-- Multi-select local audio document picker that loads the selected files into a Media3 queue.
-- Previous/next queue controls, queue position label, and play/pause/stop controls.
+- Multi-select local audio document picker that loads selected files into a Media3 queue.
+- Add-to-queue action that appends files without interrupting the current track.
+- Previous/next, shuffle, repeat (off/all/one), queue position, and play/pause/stop controls.
 - Seekable progress bar with elapsed and total time display.
 - Basic unit tests for playback-state value invariants.
 - GitHub Actions workflow for playback-core unit tests and debug APK assembly.
@@ -99,6 +100,7 @@ Start with:
 - [x] Initial CI unit tests and debug APK assembly.
 - [x] Seekable progress control and elapsed/total time display (CI passed in run #24).
 - [x] Multi-file local queue and previous/next controls (CI passed in run #42).
+- [x] Append-to-queue, shuffle, and repeat controls (source committed; CI verification pending).
 - [x] Generate and commit Gradle wrapper scripts/JAR.
 - [x] Verify the committed wrapper in CI (workflow run #40).
 - [ ] Validate background playback and system controls on a device.

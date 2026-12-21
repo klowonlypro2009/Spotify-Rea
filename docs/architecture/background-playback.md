@@ -22,7 +22,8 @@ The first screen supports:
 - Loading the selected content URI into the media controller.
 - Opening one or multiple audio documents in a single selection.
 - A Media3 playlist containing the selected items in the order returned by the document picker.
-- Play/pause, stop, previous, and next actions through the session player.
+- Play/pause, stop, previous, next, shuffle, and repeat actions through the session player.
+- Appending selected audio files to the current queue without replacing or restarting the current item.
 - A queue-position label that reflects the active media-item index.
 - Basic selected-track and playback-state status.
 

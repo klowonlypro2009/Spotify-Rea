@@ -34,6 +34,9 @@ Record the following before testing:
 - [ ] Use Next and Previous to move through the selected tracks.
 - [ ] Confirm playback automatically advances to the next selected item when a track ends.
 - [ ] Confirm Next is disabled at the end of the queue and Previous is disabled at its beginning.
+- [ ] Start one file, then use Add files to queue to append another; confirm the current track continues uninterrupted.
+- [ ] Toggle Shuffle and confirm playback order follows the shuffled queue.
+- [ ] Cycle Repeat off, Repeat all, and Repeat one, confirming the expected end-of-queue behavior.
 
 ## Activity and background lifecycle
 

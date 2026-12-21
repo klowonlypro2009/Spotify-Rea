@@ -38,6 +38,7 @@ class MainActivity : Activity() {
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var playbackErrorMessage: String? = null
     private var pendingUris: List<Uri> = emptyList()
+    private var pendingAppend = false
 
     private lateinit var selectedAudioText: TextView
     private lateinit var statusText: TextView
@@ -45,6 +46,9 @@ class MainActivity : Activity() {
     private lateinit var stopButton: Button
     private lateinit var previousButton: Button
     private lateinit var nextButton: Button
+    private lateinit var addQueueButton: Button
+    private lateinit var shuffleButton: Button
+    private lateinit var repeatButton: Button
     private lateinit var queueText: TextView
     private lateinit var progressSeekBar: SeekBar
     private lateinit var currentTimeText: TextView
@@ -226,8 +230,13 @@ class MainActivity : Activity() {
         }
 
         val chooseButton = Button(this).apply {
-            text = "Choose audio file"
-            setOnClickListener { openAudioPicker() }
+            text = "Play selected audio files"
+            setOnClickListener { openAudioPicker(append = false) }
+        }
+
+        addQueueButton = Button(this).apply {
+            text = "Add files to queue"
+            setOnClickListener { openAudioPicker(append = true) }
         }
 
         playPauseButton = Button(this).apply {
@@ -272,8 +281,44 @@ class MainActivity : Activity() {
             )
         }
 
+        shuffleButton = Button(this).apply {
+            text = "Shuffle off"
+            isEnabled = false
+            setOnClickListener {
+                val controller = mediaController ?: return@setOnClickListener
+                controller.shuffleModeEnabled = !controller.shuffleModeEnabled
+                renderPlayerState(controller)
+            }
+        }
+
+        repeatButton = Button(this).apply {
+            text = "Repeat off"
+            isEnabled = false
+            setOnClickListener {
+                val controller = mediaController ?: return@setOnClickListener
+                controller.repeatMode = when (controller.repeatMode) {
+                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                    else -> Player.REPEAT_MODE_OFF
+                }
+                renderPlayerState(controller)
+            }
+        }
+
+        val modesRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(
+                shuffleButton,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            )
+            addView(
+                repeatButton,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            )
+        }
+
         val note = TextView(this).apply {
-            text = "Choose an audio file stored on your device. Playback is handled by a background media service, so it can continue when this screen is closed."
+            text = "Choose one or more audio files. Add more files without interrupting the current track. Playback can continue when this screen is closed."
             textSize = 13f
             setTextColor(Color.rgb(165, 165, 165))
             setPadding(0, spacing, 0, 0)
@@ -287,7 +332,9 @@ class MainActivity : Activity() {
         root.addView(timeRow)
         root.addView(statusText)
         root.addView(chooseButton, buttonLayout())
+        root.addView(addQueueButton, buttonLayout())
         root.addView(skipRow, buttonLayout())
+        root.addView(modesRow, buttonLayout())
         root.addView(stopButton, buttonLayout())
         root.addView(note)
 
@@ -321,7 +368,7 @@ class MainActivity : Activity() {
                 connectedController.addListener(playerListener)
 
                 if (pendingUris.isNotEmpty()) {
-                    startQueue(pendingUris)
+                    startQueue(pendingUris, append = pendingAppend)
                 } else {
                     renderPlayerState(connectedController)
                 }
@@ -332,7 +379,7 @@ class MainActivity : Activity() {
         }, mainExecutor)
     }
 
-    private fun openAudioPicker() {
+    private fun openAudioPicker(append: Boolean) {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "audio/*"
@@ -343,7 +390,10 @@ class MainActivity : Activity() {
             )
         }
         @Suppress("DEPRECATION")
-        startActivityForResult(intent, REQUEST_OPEN_AUDIO)
+        startActivityForResult(
+            intent,
+            if (append) REQUEST_ADD_TO_QUEUE else REQUEST_OPEN_AUDIO
+        )
     }
 
     @Deprecated("Using the platform document picker keeps the initial scaffold dependency-light.")
@@ -351,7 +401,12 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
 
-        if (requestCode != REQUEST_OPEN_AUDIO || resultCode != RESULT_OK) return
+        if (
+            requestCode != REQUEST_OPEN_AUDIO &&
+            requestCode != REQUEST_ADD_TO_QUEUE
+        ) return
+        if (resultCode != RESULT_OK) return
+        val append = requestCode == REQUEST_ADD_TO_QUEUE
 
         val clipData = data?.clipData
         val selectedUris = buildList {
@@ -378,20 +433,22 @@ class MainActivity : Activity() {
         }
 
         pendingUris = selectedUris
+        pendingAppend = append
         selectedAudioText.text = displayName(selectedUris.first())
         queueText.text = "${selectedUris.size} track${if (selectedUris.size == 1) "" else "s"} selected"
 
         if (mediaController != null) {
-            startQueue(selectedUris)
+            startQueue(selectedUris, append = append)
         } else {
             statusText.text = "Waiting for playback service…"
         }
     }
 
-    private fun startQueue(uris: List<Uri>) {
+    private fun startQueue(uris: List<Uri>, append: Boolean = false) {
         val controller = mediaController
         if (controller == null) {
             pendingUris = uris
+            pendingAppend = append
             statusText.text = "Waiting for playback service…"
             return
         }
@@ -412,14 +469,21 @@ class MainActivity : Activity() {
         }
 
         pendingUris = emptyList()
+        pendingAppend = false
         playbackErrorMessage = null
-        selectedAudioText.text = displayName(uris.first())
-        queueText.text = "${uris.size} track${if (uris.size == 1) "" else "s"} in queue"
-        statusText.text = "Preparing queue…"
 
-        controller.setMediaItems(mediaItems, 0, 0L)
-        controller.prepare()
-        controller.play()
+        if (append && controller.mediaItemCount > 0) {
+            controller.addMediaItems(mediaItems)
+            statusText.text = "Added ${uris.size} track${if (uris.size == 1) "" else "s"} to queue"
+        } else {
+            controller.setMediaItems(mediaItems, 0, 0L)
+            controller.prepare()
+            controller.play()
+            statusText.text = "Preparing queue…"
+        }
+
+        selectedAudioText.text = controller.mediaMetadata.title
+            ?: displayName(uris.first())
         renderPlayerState(controller)
     }
 
@@ -443,6 +507,7 @@ class MainActivity : Activity() {
         controller.stop()
         controller.clearMediaItems()
         pendingUris = emptyList()
+        pendingAppend = false
         playbackErrorMessage = null
         selectedAudioText.text = "No audio selected"
         queueText.text = "Queue empty"
@@ -456,6 +521,15 @@ class MainActivity : Activity() {
         stopButton.isEnabled = hasMedia
         previousButton.isEnabled = hasMedia && player.hasPreviousMediaItem()
         nextButton.isEnabled = hasMedia && player.hasNextMediaItem()
+        addQueueButton.isEnabled = true
+        shuffleButton.isEnabled = hasMedia
+        repeatButton.isEnabled = hasMedia
+        shuffleButton.text = if (player.shuffleModeEnabled) "Shuffle on" else "Shuffle off"
+        repeatButton.text = when (player.repeatMode) {
+            Player.REPEAT_MODE_ALL -> "Repeat all"
+            Player.REPEAT_MODE_ONE -> "Repeat one"
+            else -> "Repeat off"
+        }
 
         queueText.text = QueueSummary(
             itemCount = player.mediaItemCount,
@@ -539,5 +613,6 @@ class MainActivity : Activity() {
 
     private companion object {
         const val REQUEST_OPEN_AUDIO = 4101
+        const val REQUEST_ADD_TO_QUEUE = 4102
     }
 }
