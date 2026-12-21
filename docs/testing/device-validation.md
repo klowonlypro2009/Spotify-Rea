@@ -1,0 +1,70 @@
+# Device playback validation
+
+**Status:** checklist prepared; no physical-device or emulator test has been recorded yet.
+
+Use this checklist after installing the `spotify-rea-debug` APK artifact from a successful GitHub Actions run.
+
+## Test device record
+
+Record the following before testing:
+
+- Device model:
+- Android version / API level:
+- Spotify REA app version:
+- Build / Git commit:
+- Audio file format:
+- Result and notes:
+
+## Local file playback
+
+- [ ] Launch Spotify REA without a crash.
+- [ ] Choose an audio file through the system document picker.
+- [ ] Confirm the selected filename is displayed.
+- [ ] Confirm the player reaches Ready/Playing.
+- [ ] Confirm elapsed time advances.
+- [ ] Confirm total duration is shown for a finite local file.
+- [ ] Drag the seek bar to an earlier position and confirm playback seeks.
+- [ ] Drag the seek bar near the end and confirm playback continues from that point.
+- [ ] Pause, wait several seconds, and confirm elapsed time stops.
+- [ ] Resume and confirm elapsed time advances again.
+- [ ] Stop and confirm the selected item and progress are cleared.
+- [ ] Select a second file and confirm the first item is replaced.
+
+## Activity and background lifecycle
+
+- [ ] Start playback and press Home. Confirm audio continues.
+- [ ] Return to the app. Confirm the current item and position are reflected.
+- [ ] Lock the device while playing. Confirm audio continues.
+- [ ] Confirm Android's media controls show the current track and play/pause controls.
+- [ ] Pause and resume from the system media controls.
+- [ ] Swipe the activity away from Recents while playing. Record whether audio continues as expected.
+- [ ] Reopen the app and confirm it reconnects to the existing session.
+
+Do not use Force Stop for the ordinary background-playback check; Android intentionally terminates app services after Force Stop.
+
+## Audio route and focus
+
+- [ ] Start playback through wired headphones or a headset.
+- [ ] Disconnect the headset. Confirm playback pauses instead of unexpectedly continuing through the speaker.
+- [ ] Reconnect headphones and resume.
+- [ ] Start another app that requests audio focus. Record whether Spotify REA pauses or ducks as expected.
+- [ ] Return audio focus and resume playback if appropriate.
+
+## Error and edge cases
+
+- [ ] Select a supported audio file with a long duration and verify the time display uses hours when needed.
+- [ ] Select an unsupported or unreadable file and confirm the app reports an error without crashing.
+- [ ] Try a provider that does not allow persistable URI permission; confirm playback still works for the available grant lifetime.
+- [ ] Rotate the device during playback if auto-rotation is enabled.
+- [ ] Leave the app idle, then return and confirm the service connection is healthy.
+
+## Report a failure
+
+For reproducible issues, record:
+- Exact steps and expected result.
+- Actual result.
+- Device model and Android version.
+- App version or commit SHA.
+- Relevant Logcat excerpt with private file paths and identifiers removed.
+
+Do not upload private audio files, account tokens, or personally identifying media metadata to the public repository.
