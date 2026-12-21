@@ -13,7 +13,8 @@ This file records the initial toolchain chosen for the native Spotify REA projec
 | Android compile SDK | 36 |
 | Android target SDK | 36 |
 | Minimum Android SDK | 26 |
-| Android SDK Build Tools | 36.0.0 |\n| AndroidX Media3 ExoPlayer and Session | 1.11.1 |
+| Android SDK Build Tools | 36.0.0 |
+| AndroidX Media3 ExoPlayer and Session | 1.11.1 |
 
 AGP 9.5 provides built-in Kotlin support with its default Kotlin Gradle plugin version 2.2.10. The project intentionally does not apply the legacy `org.jetbrains.kotlin.android` plugin. The version catalog pins the Android plugin and Media3 dependency.
 
@@ -54,4 +55,4 @@ app/build/outputs/apk/debug/app-debug.apk
 
 The repository also contains `.github/workflows/android-ci.yml`. It provisions Gradle 9.6.0 directly (so it does not depend on the wrapper yet), installs stable Android SDK platform 36 and Build Tools 36.0.0, runs `:core:playback:testDebugUnitTest` and `:app:assembleDebug`, and uploads the debug APK when successful.
 
-The initial scaffold build and playback-core unit tests passed in [GitHub Actions run #18](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787151722). That run uploaded the `spotify-rea-debug` APK artifact. A later seek-bar UI revision is being checked by CI separately; device playback still needs manual validation.
+The initial scaffold build and playback-core unit tests passed in [GitHub Actions run #18](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787151722). The later seek-bar UI revision also passed unit tests and debug APK assembly in [GitHub Actions run #24](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787694690), which uploaded the `spotify-rea-debug` artifact (artifact ID `17431744136`). Device playback still needs manual validation.
