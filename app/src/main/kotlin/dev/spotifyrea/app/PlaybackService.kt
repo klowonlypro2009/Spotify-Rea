@@ -5,7 +5,6 @@ import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
@@ -13,13 +12,13 @@ import com.google.common.util.concurrent.ListenableFuture
 import dev.spotifyrea.core.playback.Media3PlaybackEngine
 import java.util.concurrent.Executors
 
-@OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var playbackEngine: Media3PlaybackEngine? = null
     private var mediaSession: MediaSession? = null
     private var metadataResolver: LocalTrackMetadataResolver? = null
     private lateinit var snapshotStore: PlaybackSnapshotStore
     private var isShuttingDown = false
+    private var hasObservedQueue = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private val metadataExecutor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "session-track-metadata").apply { isDaemon = true }
@@ -32,7 +31,7 @@ class PlaybackService : MediaSessionService() {
     }
     private val snapshotListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
-            if (player.mediaItemCount == 0) snapshotStore.clear() else persistPlaybackSnapshot()
+            persistPlaybackSnapshot()
         }
     }
     private val snapshotWriter = object : Runnable {
@@ -87,14 +86,19 @@ class PlaybackService : MediaSessionService() {
 
     private fun persistPlaybackSnapshot() {
         val player = playbackEngine?.sessionPlayer ?: return
-        // Don't erase the previous queue during the empty startup state of a newly created service.
-        if (player.mediaItemCount == 0) return
+        // A fresh service starts empty. Preserve the saved queue until this instance
+        // has observed a real queue; an empty transition after that is an intentional clear.
+        if (player.mediaItemCount == 0) {
+            if (hasObservedQueue) snapshotStore.clear()
+            hasObservedQueue = false
+            return
+        }
+        hasObservedQueue = true
         val uris = (0 until player.mediaItemCount).mapNotNull { player.getMediaItemAt(it).localConfiguration?.uri?.toString() }
         if (uris.isEmpty()) return
-        val currentUri = player.currentMediaItem?.localConfiguration?.uri?.toString()
-        val index = currentUri?.let(uris::indexOf)?.takeIf { it >= 0 } ?: 0
+        val index = player.currentMediaItemIndex.coerceIn(0, uris.lastIndex)
         snapshotStore.save(PlaybackSnapshot(
-            uris, index.coerceAtMost(uris.lastIndex), player.currentPosition.coerceAtLeast(0L),
+            uris, index, player.currentPosition.coerceAtLeast(0L),
             player.shuffleModeEnabled, player.repeatMode,
             player.playWhenReady && player.playbackState != Player.STATE_ENDED
         ))

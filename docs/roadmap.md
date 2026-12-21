@@ -88,3 +88,13 @@ This roadmap separates research closure from implementation. A phase is complete
 ## Working rule
 
 Do not move an item to “confirmed” merely because it is plausible or typical of Media3. Keep research findings separate from Spotify REA design decisions.
+
+
+## Local metadata and session recovery
+
+- [x] Index embedded title, artist, and album tags asynchronously for saved local files.
+- [x] Search by filename and embedded tags, and browse artist/album groups.
+- [x] Cache bounded cover art outside the preferences snapshot and show it in library rows.
+- [x] Restore the saved local queue, position, shuffle/repeat modes, and play intent.
+- [x] Add Media3 media-button playback resumption for a recreated service.
+- [ ] Complete physical-device checks for indexing, image cache, URI permissions, and restart/resumption behavior.

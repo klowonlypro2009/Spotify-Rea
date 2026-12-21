@@ -147,8 +147,8 @@ class LocalLibraryCodecTest {
     @Test
     fun legacyVersionOneRecordsRemainReadable() {
         val encoder = java.util.Base64.getUrlEncoder().withoutPadding()
-        val legacy = "spotify-rea-library-v1\\nT\\t" +
-            encoder.encodeToString("content://audio/old".toByteArray()) + "\\t" +
+        val legacy = "spotify-rea-library-v1\nT\t" +
+            encoder.encodeToString("content://audio/old".toByteArray()) + "\t" +
             encoder.encodeToString("Old track.mp3".toByteArray())
         val track = LocalLibraryCodec.decode(legacy).tracks.single()
         assertEquals(LocalLibraryTrack("content://audio/old", "Old track.mp3"), track)

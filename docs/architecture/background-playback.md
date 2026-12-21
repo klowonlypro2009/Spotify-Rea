@@ -79,3 +79,12 @@ The implementation is committed but should not be called device-verified until t
 ## Queue editing in the Activity
 
 The queue panel reads each row from the connected `MediaController`, so playlist changes and current-item transitions are reflected by the player listener rather than a local mirrored queue. Selecting a row uses the player command for seeking to a media item. Move and remove actions are enabled only when `COMMAND_CHANGE_MEDIA_ITEMS` is available. Since the panel displays underlying playlist order, move controls are disabled while shuffle mode is enabled; this avoids presenting playlist indices as the active shuffled traversal order. Device testing must still verify behavior for removal of the currently playing item and for service/controller reconnection.
+
+
+## Persisted queue and service resumption
+
+The service periodically stores the local URI queue, current queue index and position, shuffle/repeat modes, and previous play intent in app-private preferences. Audio files are not copied. When an Activity reconnects to a newly created service with an empty player, it can rebuild the queue and restore the previous position and play/pause state.
+
+A Media3 `MediaSession.Callback.onPlaybackResumption` implementation and `MediaButtonReceiver` support explicit Bluetooth/media-button resumption after service recreation. Android's dedicated System UI playback-resumption notification requires a MediaLibraryService; the app currently uses MediaSessionService and does not claim that particular notification surface. Resumption depends on the original document URI grants remaining valid.
+
+The snapshot is updated on player events, every five seconds, and during service destruction. The service distinguishes its initial empty state from an empty transition after a queue has been loaded, so service startup does not erase the last snapshot while an intentional queue clear does.
