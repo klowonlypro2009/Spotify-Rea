@@ -1,0 +1,50 @@
+# Research findings index
+
+This index consolidates the project notes from the Orpheon playback-engine analysis (Exports 1–20). It is a guide to what the reviewed material supports and what still needs a targeted check.
+
+## Evidence labels
+
+- **Confirmed in reviewed exports:** directly observed in the analyzed code or class behavior discussed during the review.
+- **Interpretation:** a reasonable architectural reading of observed behavior; keep it distinct from a direct code fact.
+- **Unresolved:** the available exports did not establish the answer.
+- **Project decision:** a proposed design choice for Spotify REA, not a claim about the analyzed application.
+
+## Confirmed findings
+
+| Area | Finding |
+|---|---|
+| Player execution | A dedicated `engine-player` HandlerThread and Handler are used for player work. |
+| Task dispatch | Play, pause, and stop are dispatched as separate task types. |
+| Stop lifecycle | Stop clears media items, active loader/resource references, playback state, and registered resource maps. |
+| Full release | Engine shutdown separately releases resources and DRM manager, tears down the player, quits the thread, and closes/cancels asynchronous work. |
+| Player states | Buffering, ready, and ended callbacks are handled. |
+| Event dispatch | A central dispatcher emits playback events; errors bypass ordinary event suppression. |
+| State events | Playing, paused, and buffering states are emitted when the derived state changes. |
+| Position updates | A ticker emits position updates every 250 ms while playback is active and playing. |
+| Seek | Seek completion emits a seeked event; measured elapsed time is request-to-completion wall-clock time. |
+| CDN failover | The custom loader prefers its last successful endpoint and falls through configured endpoints on request/status failure. |
+| HTTP | Range requests accept 200 and 206; 200 responses are locally range-extracted. |
+| Timeout | The observed range-request operation is wrapped with a 30-second timeout. |
+| Preload/cache | Up to two initial range chunks may be preloaded and stored in a concurrent cache for later consumption. |
+| Metrics | The metrics object exposes byte, first-response latency, startup buffering, stall, seek, bandwidth, and segment fields. |
+
+## Important interpretations and cautions
+
+- Network-level CDN fallback is not the same as player-level retry.
+- A player-error callback emitting an error event does not prove that no other layer retries.
+- Stop is distinct from full engine release.
+- Seek request-to-completion time may include work beyond rebuffering.
+- Preload requests and playback requests should be distinguishable when interpreting transfer metrics.
+
+## Unresolved research questions
+
+1. What exact Media3 LoadErrorPolicy implementation/configuration is used?
+2. What retry counts and retry delays apply to loading operations?
+3. Does another application-level consumer reload the source after a terminal player error?
+4. What is the precise nesting/concurrency behavior of the event-suppression counter during overlapping operations?
+5. What are the exact reset boundaries for every loader and playback metric?
+6. Which DRM behavior is required by legitimate supported content providers, and what licensed APIs are available?
+
+## Source handling
+
+The reviewed exports are research inputs. Do not commit APKs, proprietary decompiled source, credentials, tokens, or private media URLs to this repository. Record concise behavioral findings and evidence references instead. Re-check the original export or exact class before changing a finding from unresolved to confirmed.
