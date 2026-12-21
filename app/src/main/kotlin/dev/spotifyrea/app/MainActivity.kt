@@ -341,9 +341,6 @@ class MainActivity : Activity() {
         quickGrid.addView(quickRow)
         homeContent.addView(quickGrid)
 
-        val recentHeading = sectionHeading("Recently added")
-        recentHeading.setPadding(0, dp(24), 0, dp(8))
-        homeContent.addView(recentHeading)
         homeRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         homeContent.addView(homeRows)
 
@@ -1039,6 +1036,8 @@ class MainActivity : Activity() {
         ).apply { leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(5); bottomMargin = dp(5) })
         root.addView(bottomNavigation)
         setContentView(root)
+        renderLibraryFilterChips()
+        updateLibraryGridToggle()
         renderHomeFeed()
         showPage("home")
     }
@@ -1054,6 +1053,191 @@ class MainActivity : Activity() {
         textSize = 20f
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(Color.WHITE)
+    }
+
+    private fun createBrowseCard(label: String, color: Int, glyph: String, mode: String): View =
+        FrameLayout(this).apply {
+            background = roundedBackground(color, dp(9))
+            setPadding(dp(12), dp(10), dp(10), dp(8))
+            setOnClickListener { openLibraryMode(mode) }
+            addView(TextView(this@MainActivity).apply {
+                text = label
+                textSize = 15f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+            }, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT
+            ))
+            addView(TextView(this@MainActivity).apply {
+                text = glyph
+                textSize = 37f
+                gravity = Gravity.CENTER
+                setTextColor(Color.argb(150, 255, 255, 255))
+            }, FrameLayout.LayoutParams(dp(74), dp(70), Gravity.BOTTOM or Gravity.END))
+        }
+
+    private fun startVoiceSearch() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Search your music library")
+        }
+        try {
+            startActivityForResult(intent, REQUEST_VOICE_SEARCH)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "Voice search is not available on this device", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun renderSearchResults() {
+        if (!::searchInput.isInitialized || !::searchResultsRows.isInitialized) return
+        searchResultsRows.removeAllViews()
+        val query = searchInput.text?.toString()?.trim().orEmpty()
+        browseGridPanel.visibility = if (query.isBlank()) View.VISIBLE else View.GONE
+        searchResultsRows.visibility = if (query.isBlank()) View.GONE else View.VISIBLE
+        if (query.isBlank()) return
+
+        val results = LocalLibraryFilter.filter(libraryStore.snapshot(), query)
+        if (results.tracks.isEmpty() && results.playlists.isEmpty()) {
+            searchResultsRows.addView(TextView(this).apply {
+                text = "No local music found for \"" + query + "\""
+                textSize = 14f
+                setTextColor(Color.rgb(170, 170, 170))
+                setPadding(0, dp(18), 0, dp(18))
+            })
+            return
+        }
+        if (results.tracks.isNotEmpty()) {
+            searchResultsRows.addView(sectionHeading("Songs").apply {
+                textSize = 18f
+                setPadding(0, dp(16), 0, dp(8))
+            })
+            results.tracks.forEach { addTrackRowTo(searchResultsRows, it) }
+        }
+        if (results.playlists.isNotEmpty()) {
+            searchResultsRows.addView(sectionHeading("Playlists").apply {
+                textSize = 18f
+                setPadding(0, dp(16), 0, dp(8))
+            })
+            results.playlists.forEach { playlist ->
+                val row = TextView(this).apply {
+                    text = "☷   " + playlist.name + "   •   " + playlist.trackUris.size + " tracks"
+                    textSize = 14f
+                    setTextColor(Color.WHITE)
+                    setPadding(0, dp(12), 0, dp(12))
+                    setOnClickListener { startQueue(playlist.trackUris.map(Uri::parse)) }
+                }
+                searchResultsRows.addView(row)
+            }
+        }
+    }
+
+    private fun addTrackRowTo(target: LinearLayout, track: LocalLibraryTrack) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(5), dp(2), dp(5))
+            setOnClickListener { startQueue(listOf(Uri.parse(track.uri))) }
+        }
+        val art = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(Color.rgb(42, 42, 42))
+            setImageResource(android.R.drawable.ic_menu_gallery)
+            contentDescription = "Artwork for " + track.displayTitle
+        }
+        row.addView(art, LinearLayout.LayoutParams(dp(48), dp(48)))
+        loadLibraryArtwork(track, art)
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), 0, dp(4), 0)
+        }
+        details.addView(TextView(this).apply {
+            text = track.displayTitle
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        details.addView(TextView(this).apply {
+            text = listOfNotNull(track.artist, track.album).joinToString(" • ").ifBlank { track.displayName }
+            textSize = 11f
+            setTextColor(Color.rgb(165, 165, 165))
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        row.addView(details, LinearLayout.LayoutParams(0, dp(50), 1f))
+        row.addView(TextView(this).apply {
+            text = "▶"
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(30, 215, 96))
+            contentDescription = "Play " + track.displayTitle
+        }, LinearLayout.LayoutParams(dp(38), dp(48)))
+        target.addView(row)
+        target.addView(View(this).apply {
+            setBackgroundColor(Color.rgb(38, 38, 38))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+    }
+
+    private fun openLibraryMode(mode: String) {
+        libraryMode = mode
+        selectedArtistFilter = null
+        selectedAlbumFilter = null
+        renderLibraryFilterChips()
+        renderLibrary()
+        showPage("library")
+    }
+
+    private fun addLibraryFilter(label: String) {
+        val active = libraryMode == label
+        val chip = TextView(this).apply {
+            text = label
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = roundedBackground(
+                if (active) Color.rgb(58, 58, 58) else Color.rgb(31, 31, 31),
+                dp(21)
+            )
+            setPadding(dp(15), dp(9), dp(15), dp(9))
+            setOnClickListener {
+                libraryMode = label
+                selectedArtistFilter = null
+                selectedAlbumFilter = null
+                renderLibraryFilterChips()
+                renderLibrary()
+            }
+        }
+        libraryFilterRow.addView(chip, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, dp(38)
+        ).apply { marginEnd = dp(8) })
+    }
+
+    private fun renderLibraryFilterChips() {
+        if (!::libraryFilterRow.isInitialized) return
+        libraryFilterRow.removeAllViews()
+        listOf("Playlists", "By me", "Artists", "Albums").forEach(::addLibraryFilter)
+    }
+
+    private fun updateLibraryGridToggle() {
+        if (!::libraryGridToggle.isInitialized) return
+        libraryGridToggle.text = if (libraryGridMode) "☰" else "▦"
+        libraryGridToggle.contentDescription = if (libraryGridMode) "Switch to list" else "Switch to grid"
+    }
+
+    private fun showLibrarySortMenu() {
+        val options = arrayOf("Custom order", "Recently added", "A–Z")
+        AlertDialog.Builder(this)
+            .setTitle("Sort library")
+            .setSingleChoiceItems(options, options.indexOf(librarySortMode).coerceAtLeast(0)) { dialog, which ->
+                librarySortMode = options[which]
+                librarySortLabel.text = "↕  " + librarySortMode
+                dialog.dismiss()
+                renderLibrary()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun showPage(page: String) {
@@ -1103,80 +1287,170 @@ class MainActivity : Activity() {
         if (!::homeRows.isInitialized) return
         homeRows.removeAllViews()
         val snapshot = libraryStore.snapshot()
-        val tracks = snapshot.tracks.asReversed().take(5)
-        if (tracks.isEmpty()) {
-            val empty = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(16), dp(18), dp(16), dp(18))
-                background = roundedBackground(Color.rgb(28, 28, 28), dp(10))
-            }
-            empty.addView(TextView(this).apply {
-                text = "Your music starts here"
-                textSize = 17f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.WHITE)
-            })
-            empty.addView(TextView(this).apply {
-                text = "Add songs from your phone to build your library."
-                textSize = 12f
-                setTextColor(Color.rgb(175, 175, 175))
-                setPadding(0, dp(5), 0, dp(10))
-            })
-            empty.addView(Button(this).apply {
-                text = "Choose music"
-                isAllCaps = false
-                setOnClickListener { openAudioPicker(REQUEST_OPEN_AUDIO) }
-            })
-            homeRows.addView(empty)
-        } else {
-            val carousel = HorizontalScrollView(this).apply {
-                isHorizontalScrollBarEnabled = false
-            }
-            val carouselItems = LinearLayout(this).apply {
+        val albums = LocalLibraryFilter.groupByAlbum(snapshot.tracks)
+        val artists = LocalLibraryFilter.groupByArtist(snapshot.tracks)
+
+        fun addShelfHeading(title: String, actionLabel: String, action: () -> Unit) {
+            val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(23), 0, dp(9))
             }
-            tracks.forEach { track ->
+            row.addView(sectionHeading(title).apply { textSize = 19f },
+                LinearLayout.LayoutParams(0, dp(34), 1f))
+            row.addView(TextView(this).apply {
+                text = actionLabel
+                textSize = 12f
+                setTextColor(Color.rgb(190, 190, 190))
+                setOnClickListener { action() }
+            })
+            homeRows.addView(row)
+        }
+
+        addShelfHeading("Popular albums and singles", "See all") { openLibraryMode("Albums") }
+        if (albums.isEmpty()) {
+            addLibraryEmptyMessage("Album shelves are built from embedded album tags in your local music.")
+        } else {
+            val scroller = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+            val shelf = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            albums.take(12).forEach { group ->
+                val representative = group.tracks.first()
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(0, 0, dp(10), 0)
-                    setOnClickListener { startQueue(listOf(Uri.parse(track.uri))) }
+                    setPadding(0, 0, dp(11), 0)
+                    setOnClickListener {
+                        selectedAlbumFilter = group.name
+                        selectedArtistFilter = null
+                        libraryMode = "Albums"
+                        renderLibraryFilterChips()
+                        renderLibrary()
+                        showPage("library")
+                    }
                 }
-                val cover = ImageView(this).apply {
+                val art = ImageView(this).apply {
                     scaleType = ImageView.ScaleType.CENTER_CROP
                     setBackgroundColor(Color.rgb(42, 42, 42))
                     setImageResource(android.R.drawable.ic_menu_gallery)
-                    contentDescription = "Artwork for " + track.displayTitle
+                    contentDescription = "Album artwork for " + group.name
                 }
-                card.addView(cover, LinearLayout.LayoutParams(dp(132), dp(132)))
-                loadLibraryArtwork(track, cover)
+                card.addView(art, LinearLayout.LayoutParams(dp(142), dp(142)))
+                loadLibraryArtwork(representative, art)
                 card.addView(TextView(this).apply {
-                    text = track.displayTitle
+                    text = group.name
                     textSize = 12f
                     typeface = Typeface.DEFAULT_BOLD
                     setTextColor(Color.WHITE)
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     setPadding(0, dp(7), 0, dp(2))
-                }, LinearLayout.LayoutParams(dp(132), LinearLayout.LayoutParams.WRAP_CONTENT))
+                }, LinearLayout.LayoutParams(dp(142), LinearLayout.LayoutParams.WRAP_CONTENT))
                 card.addView(TextView(this).apply {
-                    text = listOfNotNull(track.artist, track.album).joinToString(" • ")
-                        .ifBlank { track.displayName }
+                    text = representative.artist ?: (group.tracks.size.toString() + " tracks")
                     textSize = 10f
-                    setTextColor(Color.rgb(160, 160, 160))
+                    setTextColor(Color.rgb(165, 165, 165))
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
-                }, LinearLayout.LayoutParams(dp(132), LinearLayout.LayoutParams.WRAP_CONTENT))
-                carouselItems.addView(card)
+                }, LinearLayout.LayoutParams(dp(142), LinearLayout.LayoutParams.WRAP_CONTENT))
+                shelf.addView(card)
             }
-            carousel.addView(carouselItems)
-            homeRows.addView(carousel, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(15) })
-            homeRows.addView(sectionHeading("Your tracks").apply {
-                textSize = 16f
-                setPadding(0, 0, 0, dp(5))
+            scroller.addView(shelf)
+            homeRows.addView(scroller)
+        }
+
+        addShelfHeading("Featured playlists", "See all") { openLibraryMode("Playlists") }
+        if (snapshot.playlists.isEmpty()) {
+            val empty = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                background = roundedBackground(Color.rgb(29, 29, 29), dp(9))
+            }
+            empty.addView(TextView(this).apply {
+                text = "Your playlists live here"
+                textSize = 15f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
             })
-            tracks.forEach { track ->
+            empty.addView(TextView(this).apply {
+                text = "Create a playlist from your local tracks."
+                textSize = 12f
+                setTextColor(Color.rgb(175, 175, 175))
+                setPadding(0, dp(4), 0, dp(8))
+            })
+            empty.addView(TextView(this).apply {
+                text = "Create playlist  →"
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(30, 215, 96))
+                setOnClickListener { showCreatePlaylistDialog() }
+            })
+            homeRows.addView(empty)
+        } else {
+            val scroller = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+            val shelf = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            snapshot.playlists.take(10).forEach { playlist ->
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, 0, dp(11), 0)
+                    setOnClickListener { startQueue(playlist.trackUris.map(Uri::parse)) }
+                }
+                card.addView(TextView(this).apply {
+                    text = "♫"
+                    textSize = 35f
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                    background = GradientDrawable(
+                        GradientDrawable.Orientation.TL_BR,
+                        intArrayOf(Color.rgb(75, 44, 142), Color.rgb(28, 100, 104))
+                    ).apply { cornerRadius = dp(7).toFloat() }
+                }, LinearLayout.LayoutParams(dp(142), dp(142)))
+                card.addView(TextView(this).apply {
+                    text = playlist.name
+                    textSize = 12f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.WHITE)
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(0, dp(7), 0, dp(2))
+                }, LinearLayout.LayoutParams(dp(142), LinearLayout.LayoutParams.WRAP_CONTENT))
+                card.addView(TextView(this).apply {
+                    text = playlist.trackUris.size.toString() + " tracks"
+                    textSize = 10f
+                    setTextColor(Color.rgb(165, 165, 165))
+                })
+                shelf.addView(card)
+            }
+            scroller.addView(shelf)
+            homeRows.addView(scroller)
+        }
+
+        addShelfHeading("Recently added", "See all") { openLibraryMode("By me") }
+        if (snapshot.tracks.isEmpty()) {
+            val empty = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                background = roundedBackground(Color.rgb(29, 29, 29), dp(9))
+            }
+            empty.addView(TextView(this).apply {
+                text = "Your music starts here"
+                textSize = 16f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+            })
+            empty.addView(TextView(this).apply {
+                text = "Add music from your phone to build your library."
+                textSize = 12f
+                setTextColor(Color.rgb(175, 175, 175))
+                setPadding(0, dp(5), 0, dp(10))
+            })
+            empty.addView(TextView(this).apply {
+                text = "Choose music  →"
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(30, 215, 96))
+                setOnClickListener { openAudioPicker(REQUEST_IMPORT_LIBRARY) }
+            })
+            homeRows.addView(empty)
+        } else snapshot.tracks.asReversed().take(8).forEach { track ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -1189,12 +1463,12 @@ class MainActivity : Activity() {
                 setImageResource(android.R.drawable.ic_menu_gallery)
                 contentDescription = "Artwork for " + track.displayTitle
             }
-            row.addView(art, LinearLayout.LayoutParams(dp(50), dp(50)))
+            row.addView(art, LinearLayout.LayoutParams(dp(48), dp(48)))
             loadLibraryArtwork(track, art)
             val details = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(10), 0, dp(6), 0)
+                setPadding(dp(10), 0, dp(5), 0)
             }
             details.addView(TextView(this).apply {
                 text = track.displayTitle
@@ -1205,61 +1479,28 @@ class MainActivity : Activity() {
                 ellipsize = android.text.TextUtils.TruncateAt.END
             })
             details.addView(TextView(this).apply {
-                text = listOfNotNull(track.artist, track.album).joinToString(" • ")
-                    .ifBlank { track.displayName }
+                text = listOfNotNull(track.artist, track.album).joinToString(" • ").ifBlank { track.displayName }
                 textSize = 11f
                 setTextColor(Color.rgb(165, 165, 165))
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
             })
-            row.addView(details, LinearLayout.LayoutParams(0, dp(50), 1f))
+            row.addView(details, LinearLayout.LayoutParams(0, dp(48), 1f))
             row.addView(TextView(this).apply {
                 text = "▶"
                 textSize = 15f
                 gravity = Gravity.CENTER
                 setTextColor(Color.rgb(30, 215, 96))
-                contentDescription = "Play " + track.displayTitle
             }, LinearLayout.LayoutParams(dp(38), dp(48)))
             homeRows.addView(row)
             homeRows.addView(View(this).apply {
                 setBackgroundColor(Color.rgb(38, 38, 38))
-            }, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(1)
-            ))
-            }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
         }
-        if (snapshot.playlists.isNotEmpty()) {
-            val heading = sectionHeading("Your playlists")
-            heading.setPadding(0, dp(18), 0, dp(8))
-            homeRows.addView(heading)
-            snapshot.playlists.take(4).forEach { playlist ->
-                val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, dp(5), 0, dp(5))
-                }
-                val icon = TextView(this).apply {
-                    text = "♫"
-                    textSize = 20f
-                    gravity = Gravity.CENTER
-                    setTextColor(Color.WHITE)
-                    background = roundedBackground(Color.rgb(54, 54, 54), dp(5))
-                }
-                row.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
-                row.addView(TextView(this).apply {
-                    text = playlist.name + "\n" + playlist.trackUris.size + " tracks"
-                    textSize = 12f
-                    setTextColor(Color.WHITE)
-                    setPadding(dp(10), 0, 0, 0)
-                }, LinearLayout.LayoutParams(0, dp(48), 1f))
-                row.addView(Button(this).apply {
-                    text = "▶"
-                    isAllCaps = false
-                    contentDescription = "Play " + playlist.name
-                    setOnClickListener { startQueue(playlist.trackUris.map(Uri::parse)) }
-                })
-                homeRows.addView(row)
-            }
+
+        if (artists.isNotEmpty()) {
+            addShelfHeading("Artists", "See all") { openLibraryMode("Artists") }
+            artists.take(5).forEach { addLibraryGroupRow(it, true) }
         }
     }
 
@@ -1381,6 +1622,16 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
 
+        if (requestCode == REQUEST_VOICE_SEARCH) {
+            if (resultCode == RESULT_OK) {
+                val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+                if (!spoken.isNullOrBlank()) {
+                    searchInput.setText(spoken)
+                    searchInput.setSelection(searchInput.text.length)
+                }
+            }
+            return
+        }
         if (
             requestCode != REQUEST_OPEN_AUDIO &&
             requestCode != REQUEST_ADD_TO_QUEUE &&
@@ -1456,6 +1707,7 @@ class MainActivity : Activity() {
         libraryStore.addTracks(addedTracks)
         indexLibraryTracks(addedTracks)
         renderLibrary()
+        renderSearchResults()
         val savedTracks = libraryStore.snapshot().tracks.associateBy { it.uri }
         val mediaItems = uris.map { uri ->
             LocalMediaItemFactory.create(uri, savedTracks[uri.toString()])
@@ -1492,66 +1744,199 @@ class MainActivity : Activity() {
     }
 
     private fun renderLibrary() {
+        if (!::libraryRows.isInitialized) return
         libraryRows.removeAllViews()
-        val allItems = libraryStore.snapshot()
-        val query = librarySearchInput.text?.toString().orEmpty()
-        val snapshot = LocalLibraryFilter.filter(allItems, query, selectedArtistFilter, selectedAlbumFilter)
-        librarySummaryText.text = allItems.tracks.size.toString() + " saved tracks • " +
-            allItems.playlists.size + " playlists"
-        libraryToggleButton.text = "Your Library (" + allItems.tracks.size + ")"
+        val snapshot = libraryStore.snapshot()
+        librarySummaryText.text = snapshot.tracks.size.toString() + " songs • " +
+            snapshot.playlists.size + " playlists"
 
         if (selectedArtistFilter != null || selectedAlbumFilter != null) {
             val selected = selectedArtistFilter ?: selectedAlbumFilter.orEmpty()
-            libraryRows.addView(Button(this).apply {
-                text = "← All tracks • " + selected
-                isAllCaps = false
+            libraryRows.addView(TextView(this).apply {
+                text = "‹  All " + (if (selectedArtistFilter != null) "artists" else "albums") + "   /   " + selected
+                textSize = 13f
+                setTextColor(Color.rgb(30, 215, 96))
+                setPadding(0, dp(10), 0, dp(12))
                 setOnClickListener {
                     selectedArtistFilter = null
                     selectedAlbumFilter = null
                     renderLibrary()
                 }
             })
-        } else {
-            addLibrarySectionHeading("Browse artists")
-            val artists = LocalLibraryFilter.groupByArtist(snapshot.tracks)
-            if (artists.isEmpty()) addLibraryEmptyMessage("Artist browsing appears as embedded tags are indexed.")
-            else artists.forEach { addLibraryGroupRow(it, true) }
-            addLibrarySectionHeading("Browse albums")
-            val albums = LocalLibraryFilter.groupByAlbum(snapshot.tracks)
-            if (albums.isEmpty()) addLibraryEmptyMessage("Album browsing appears as embedded tags are indexed.")
-            else albums.forEach { addLibraryGroupRow(it, false) }
+            val matching = LocalLibraryFilter.filter(snapshot, "", selectedArtistFilter, selectedAlbumFilter).tracks
+            if (matching.isEmpty()) addLibraryEmptyMessage("No local tracks in this collection.")
+            else addTracksToLibrary(matching)
+            return
         }
 
-        addLibrarySectionHeading("Your tracks")
-        if (snapshot.tracks.isEmpty()) {
-            addLibraryEmptyMessage(if (query.isBlank()) {
-                "No saved tracks yet. Import audio files to build your library."
-            } else "No tracks match “" + query + "”.")
-        } else snapshot.tracks.forEach(::addLibraryTrackRow)
-
-        addLibrarySectionHeading("Your playlists")
-        if (snapshot.playlists.isEmpty()) {
-            addLibraryEmptyMessage(if (query.isBlank()) {
-                "Create a playlist, then save your current queue into it."
-            } else "No playlists match “" + query + "”.")
-        } else snapshot.playlists.forEach(::addLibraryPlaylistRow)
+        when (libraryMode) {
+            "Playlists" -> {
+                showLibraryEntry(
+                    "Local Files",
+                    snapshot.tracks.size.toString() + " songs on this device",
+                    "♫",
+                    Color.rgb(35, 126, 83)
+                ) { openLibraryMode("By me") }
+                addLibrarySectionHeading("Your playlists")
+                val playlists = when (librarySortMode) {
+                    "A–Z" -> snapshot.playlists.sortedBy { it.name.lowercase() }
+                    "Recently added" -> snapshot.playlists.asReversed()
+                    else -> snapshot.playlists
+                }
+                if (playlists.isEmpty()) {
+                    addLibraryEmptyMessage("Your playlists will appear here. Tap + to create one.")
+                } else playlists.forEach(::addLibraryPlaylistRow)
+            }
+            "By me" -> {
+                addLibrarySectionHeading("Local Files")
+                val tracks = when (librarySortMode) {
+                    "A–Z" -> snapshot.tracks.sortedBy { it.displayTitle.lowercase() }
+                    "Recently added" -> snapshot.tracks.asReversed()
+                    else -> snapshot.tracks
+                }
+                if (tracks.isEmpty()) {
+                    addLibraryEmptyMessage("No local tracks yet. Import music from your phone to get started.")
+                } else addTracksToLibrary(tracks)
+            }
+            "Artists" -> {
+                addLibrarySectionHeading("Artists")
+                val groups = LocalLibraryFilter.groupByArtist(snapshot.tracks)
+                if (groups.isEmpty()) {
+                    addLibraryEmptyMessage("Artists appear when your local audio files contain artist tags.")
+                } else groups.forEach { addLibraryGroupRow(it, true) }
+            }
+            "Albums" -> {
+                addLibrarySectionHeading("Albums")
+                val groups = LocalLibraryFilter.groupByAlbum(snapshot.tracks)
+                if (groups.isEmpty()) {
+                    addLibraryEmptyMessage("Albums appear when your local audio files contain album tags.")
+                } else groups.forEach { addLibraryGroupRow(it, false) }
+            }
+        }
         renderHomeFeed()
     }
 
+    private fun addTracksToLibrary(tracks: List<LocalLibraryTrack>) {
+        if (!libraryGridMode) {
+            tracks.forEach(::addLibraryTrackRow)
+            return
+        }
+        tracks.chunked(2).forEach { pair ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.TOP
+            }
+            pair.forEach { track ->
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, dp(4), dp(8), dp(10))
+                    setOnClickListener { startQueue(listOf(Uri.parse(track.uri))) }
+                }
+                val art = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    setBackgroundColor(Color.rgb(43, 43, 43))
+                    setImageResource(android.R.drawable.ic_menu_gallery)
+                    contentDescription = "Artwork for " + track.displayTitle
+                }
+                card.addView(art, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(145)
+                ))
+                loadLibraryArtwork(track, art)
+                card.addView(TextView(this).apply {
+                    text = track.displayTitle
+                    textSize = 12f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.WHITE)
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(0, dp(6), 0, dp(2))
+                })
+                card.addView(TextView(this).apply {
+                    text = listOfNotNull(track.artist, track.album).joinToString(" • ").ifBlank { track.displayName }
+                    textSize = 10f
+                    setTextColor(Color.rgb(160, 160, 160))
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+                row.addView(card, LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            }
+            if (pair.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            libraryRows.addView(row)
+        }
+    }
+
+    private fun showLibraryEntry(title: String, subtitle: String, symbol: String, color: Int, action: () -> Unit) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(7), 0, dp(7))
+            setOnClickListener { action() }
+        }
+        row.addView(TextView(this).apply {
+            text = symbol
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = roundedBackground(color, dp(7))
+        }, LinearLayout.LayoutParams(dp(60), dp(60)))
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+        }
+        details.addView(TextView(this).apply {
+            text = title
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        })
+        details.addView(TextView(this).apply {
+            text = subtitle
+            textSize = 11f
+            setTextColor(Color.rgb(165, 165, 165))
+        })
+        row.addView(details)
+        libraryRows.addView(row)
+    }
+
     private fun addLibraryGroupRow(group: LibraryGroup, isArtist: Boolean) {
-        libraryRows.addView(Button(this).apply {
-            text = group.name + "  •  " + group.tracks.size + " tracks"
-            isAllCaps = false
-            textSize = 13f
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(6), dp(4), dp(6))
             setOnClickListener {
                 selectedArtistFilter = if (isArtist) group.name else null
                 selectedAlbumFilter = if (isArtist) null else group.name
                 renderLibrary()
             }
-        }, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
+        }
+        val cover = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(Color.rgb(40, 40, 40))
+            setImageResource(android.R.drawable.ic_menu_gallery)
+            contentDescription = group.name
+        }
+        group.tracks.firstOrNull()?.let { loadLibraryArtwork(it, cover) }
+        row.addView(cover, LinearLayout.LayoutParams(dp(54), dp(54)))
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(11), 0, 0, 0)
+        }
+        details.addView(TextView(this).apply {
+            text = group.name
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        })
+        details.addView(TextView(this).apply {
+            text = group.tracks.size.toString() + " tracks"
+            textSize = 11f
+            setTextColor(Color.rgb(165, 165, 165))
+        })
+        row.addView(details)
+        libraryRows.addView(row)
     }
 
     private fun indexUnresolvedLibraryTracks() {
@@ -1575,7 +1960,12 @@ class MainActivity : Activity() {
                     libraryStore.updateTrackMetadata(track.uri, track.displayName, null, null, null)
                 } finally {
                     synchronized(pendingMetadataUris) { pendingMetadataUris.remove(track.uri) }
-                    runOnUiThread { if (!isFinishing && !isDestroyed) renderLibrary() }
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            renderLibrary()
+                            renderSearchResults()
+                        }
+                    }
                 }
             }
         }
@@ -1619,49 +2009,7 @@ class MainActivity : Activity() {
     }
 
     private fun addLibraryTrackRow(track: LocalLibraryTrack) {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(3), dp(4), dp(3))
-        }
-        val artwork = ImageView(this).apply {
-            contentDescription = "Artwork for " + track.displayTitle
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(Color.rgb(38, 38, 38))
-        }
-        row.addView(artwork, LinearLayout.LayoutParams(dp(48), dp(48)))
-        loadLibraryArtwork(track, artwork)
-        val details = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), 0, dp(4), 0)
-        }
-        details.addView(TextView(this).apply {
-            text = track.displayTitle
-            textSize = 13f
-            setTextColor(Color.WHITE)
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        })
-        val subtitle = listOfNotNull(
-            track.artist?.takeIf(String::isNotBlank),
-            track.album?.takeIf(String::isNotBlank)
-        ).joinToString(" • ").ifBlank { track.displayName }
-        details.addView(TextView(this).apply {
-            text = subtitle
-            textSize = 11f
-            setTextColor(Color.rgb(165, 165, 165))
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        })
-        row.addView(details, LinearLayout.LayoutParams(0, dp(54), 1f))
-        row.addView(createQueueActionButton("Play", "Play " + track.displayTitle, true) {
-            startQueue(listOf(Uri.parse(track.uri)))
-        }, LinearLayout.LayoutParams(dp(58), LinearLayout.LayoutParams.WRAP_CONTENT))
-        row.addView(createQueueActionButton("+Q", "Add " + track.displayTitle + " to queue", true) {
-            startQueue(listOf(Uri.parse(track.uri)), append = true)
-        }, LinearLayout.LayoutParams(dp(48), LinearLayout.LayoutParams.WRAP_CONTENT))
-        libraryRows.addView(row)
+        addTrackRowTo(libraryRows, track)
     }
 
 
@@ -2304,6 +2652,7 @@ class MainActivity : Activity() {
         const val REQUEST_OPEN_AUDIO = 4101
         const val REQUEST_ADD_TO_QUEUE = 4102
         const val REQUEST_IMPORT_LIBRARY = 4103
+        const val REQUEST_VOICE_SEARCH = 4104
         const val MAX_ARTWORK_BYTES = 512 * 1024
         const val MAX_ARTWORK_DIMENSION = 512
     }
