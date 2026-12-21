@@ -2,7 +2,7 @@
 
 An independent native Android music-player project focused on reliable playback, streaming, audio-session behavior, and useful playback diagnostics.
 
-> **Project status:** Android playback-service scaffold and local-file playback flow are committed. CI validation is being corrected; background playback still needs device validation.
+> **Project status:** native Android playback service, local-file playback controls, and seekable progress UI are implemented. The initial scaffold passed CI; the progress-control update is awaiting its own CI run and device validation is still outstanding.
 
 ## Project principles
 
@@ -43,14 +43,11 @@ Spotify-Rea/
 │           └── PlaybackService.kt
 ├── core/
 │   ├── playback/
-│   │   ├── build.gradle.kts
-│   │   └── src/
-│   ├── streaming/     # planned
-│   └── audio/         # planned
-├── data/              # planned
+│   └── streaming/     # planned
 └── docs/
     ├── architecture/
     ├── research/
+    ├── testing/
     └── roadmap.md
 ```
 
@@ -61,14 +58,18 @@ Spotify-Rea/
 - Media3 ExoPlayer adapter with audio-focus handling and automatic pause on headset disconnection.
 - Service-owned Media3 `MediaSession` and `MediaSessionService`.
 - Activity-side `MediaController` connection.
-- Local audio document picker and basic play/pause/stop controls.
+- Local audio document picker and play/pause/stop controls.
+- Seekable progress bar with elapsed and total time display.
 - Basic unit tests for playback-state value invariants.
 - GitHub Actions workflow for playback-core unit tests and debug APK assembly.
 
+## Build verification
+
+The first complete CI build and playback-core unit-test run passed in [workflow run #18](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787151722). It produced a `spotify-rea-debug` artifact. The later seek-bar UI change has a separate CI run and must pass before that exact newer revision is called build-verified.
+
 ## Current limitations
 
-- A passing CI build has not yet been confirmed.
-- The Gradle wrapper scripts and JAR are not yet committed.
+- The Gradle wrapper scripts and JAR are not yet committed; CI currently provisions Gradle 9.6.0 directly.
 - Background playback, notification, lock-screen, and headset behavior need physical-device/emulator validation.
 - Streaming sources, playlists, media-library browsing, metrics, and custom recovery are not implemented yet.
 
@@ -84,6 +85,7 @@ Start with:
 - [Error recovery](docs/architecture/error-recovery.md)
 - [Playback metrics](docs/architecture/playback-metrics.md)
 - [Research findings index](docs/research/findings-index.md)
+- [Device validation checklist](docs/testing/device-validation.md)
 - [Roadmap](docs/roadmap.md)
 
 ## Current status
@@ -94,8 +96,8 @@ Start with:
 - [x] MediaSessionService and activity MediaController integration.
 - [x] Local audio picker and basic player controls.
 - [x] Audio-focus handling and noisy-route pause configuration.
-- [x] GitHub Actions build/test workflow.
-- [ ] Confirm CI build and unit tests pass.
+- [x] Initial CI unit tests and debug APK assembly.
+- [x] Seekable progress control and elapsed/total time display (source committed; CI verification pending).
 - [ ] Generate and commit Gradle wrapper scripts/JAR.
 - [ ] Validate background playback and system controls on a device.
 - [ ] Add streaming/data-source abstractions.
