@@ -54,7 +54,7 @@ This roadmap separates research closure from implementation. A phase is complete
 - [x] Add saved playlists with create, play, append-to-queue, save-current-queue, and delete actions.
 - [x] Add case-insensitive local library search across track names and matching playlists.
 - [x] Add playlist rename, track removal, and track reordering.
-- [ ] Add indexed embedded-metadata search and artist/album browsing.
+- [x] Add indexed embedded-metadata search and artist/album browsing.
 
 **Exit criteria:** multiple local test media items can be queued, skipped, seeked, controlled outside the activity, and released deterministically.
 
@@ -79,7 +79,8 @@ This roadmap separates research closure from implementation. A phase is complete
 
 ## Phase 5 — User experience and release readiness
 
-- [ ] Build the playback UI and media-library experience.
+- [x] Add a responsive Now Playing card with adaptive cover art, centered track metadata, seeking, transport controls, shuffle, repeat, and stop (CI verified; physical-device visual validation remains).
+- [ ] Complete the broader playback UI and media-library experience, including refined library navigation and accessibility checks.
 - [ ] Add accessibility, notification/media controls, and background playback behavior.
 - [ ] Add device/API-level testing, privacy review, and release documentation.
 

@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -179,7 +180,7 @@ class MainActivity : Activity() {
 
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             setPadding(spacing, spacing, spacing, spacing)
         }
         root.addView(content)
@@ -200,29 +201,34 @@ class MainActivity : Activity() {
 
         artworkView = ImageView(this).apply {
             contentDescription = "Album artwork"
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setBackgroundColor(Color.rgb(32, 32, 32))
-            setPadding(dp(24), dp(24), dp(24), dp(24))
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(38, 38, 38))
+                cornerRadius = dp(16).toFloat()
+            }
+            clipToOutline = true
             setImageResource(android.R.drawable.ic_media_play)
         }
 
         selectedAudioText = TextView(this).apply {
             text = "No audio selected"
-            textSize = 20f
+            textSize = 21f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(0, spacing / 2, 0, dp(4))
+            setPadding(dp(8), spacing / 3, dp(8), dp(4))
         }
 
         trackDetailsText = TextView(this).apply {
             text = "Choose an audio file to see its details"
             textSize = 14f
             setTextColor(Color.rgb(175, 175, 175))
+            gravity = Gravity.CENTER
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(0, 0, 0, spacing / 2)
+            setPadding(dp(8), 0, dp(8), spacing / 2)
         }
 
         queueText = TextView(this).apply {
@@ -349,9 +355,10 @@ class MainActivity : Activity() {
 
         statusText = TextView(this).apply {
             text = "Connecting to playback service…"
-            textSize = 14f
+            textSize = 13f
+            gravity = Gravity.CENTER
             setTextColor(Color.rgb(30, 215, 96))
-            setPadding(0, spacing / 2, 0, spacing)
+            setPadding(0, spacing / 3, 0, spacing / 3)
         }
 
         val chooseButton = Button(this).apply {
@@ -523,6 +530,71 @@ class MainActivity : Activity() {
                 repeatButton,
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             )
+            addView(
+                stopButton,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            )
+        }
+
+        listOf(
+            playPauseButton, previousButton, nextButton, shuffleButton,
+            repeatButton, stopButton, queueToggleButton, libraryToggleButton,
+            chooseButton, addQueueButton, importLibraryButton
+        ).forEach { button ->
+            styleControlButton(button, primary = button === playPauseButton)
+        }
+
+        val nowPlayingHeading = TextView(this).apply {
+            text = "NOW PLAYING"
+            textSize = 11f
+            letterSpacing = 0.12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(30, 215, 96))
+            gravity = Gravity.CENTER
+        }
+        val artworkSize = minOf(
+            dp(288),
+            (resources.displayMetrics.widthPixels - spacing * 2 - dp(36)).coerceAtLeast(dp(180))
+        )
+        val nowPlayingPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(18), dp(18), dp(18), dp(16))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(25, 25, 25))
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), Color.rgb(48, 48, 48))
+            }
+            elevation = dp(3).toFloat()
+            addView(nowPlayingHeading, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+            addView(artworkView, LinearLayout.LayoutParams(artworkSize, artworkSize).apply {
+                topMargin = dp(14)
+                bottomMargin = dp(10)
+                gravity = Gravity.CENTER
+            })
+            addView(selectedAudioText, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+            addView(trackDetailsText, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+            addView(progressSeekBar, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) })
+            addView(timeRow, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+            addView(statusText, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+            addView(skipRow, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(4) })
+            addView(modesRow, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(2) })
         }
 
         val note = TextView(this).apply {
@@ -534,32 +606,33 @@ class MainActivity : Activity() {
 
         content.addView(title)
         content.addView(subtitle)
-        content.addView(
-            artworkView,
-            LinearLayout.LayoutParams(dp(208), dp(208)).apply {
-                gravity = Gravity.CENTER
-                bottomMargin = dp(12)
-            }
-        )
-        content.addView(selectedAudioText)
-        content.addView(trackDetailsText)
+        content.addView(nowPlayingPanel, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(18) })
         content.addView(queueText)
         content.addView(queueToggleButton, buttonLayout())
         content.addView(queuePanel, buttonLayout())
-        content.addView(importLibraryButton, buttonLayout())
         content.addView(libraryToggleButton, buttonLayout())
         content.addView(libraryPanel, buttonLayout())
-        content.addView(progressSeekBar)
-        content.addView(timeRow)
-        content.addView(statusText)
         content.addView(chooseButton, buttonLayout())
         content.addView(addQueueButton, buttonLayout())
-        content.addView(skipRow, buttonLayout())
-        content.addView(modesRow, buttonLayout())
-        content.addView(stopButton, buttonLayout())
+        content.addView(importLibraryButton, buttonLayout())
         content.addView(note)
 
         setContentView(root)
+    }
+
+    private fun styleControlButton(button: Button, primary: Boolean = false) {
+        button.isAllCaps = false
+        button.textSize = 14f
+        button.minHeight = dp(46)
+        button.setPadding(dp(10), dp(8), dp(10), dp(8))
+        button.setTextColor(if (primary) Color.rgb(8, 22, 13) else Color.WHITE)
+        button.backgroundTintList = null
+        button.background = GradientDrawable().apply {
+            setColor(if (primary) Color.rgb(30, 215, 96) else Color.rgb(48, 48, 48))
+            cornerRadius = dp(12).toFloat()
+        }
     }
 
     private fun buttonLayout(): LinearLayout.LayoutParams =
@@ -1239,6 +1312,8 @@ class MainActivity : Activity() {
             metadataRequestId++
             selectedAudioText.text = "No audio selected"
             trackDetailsText.text = "Choose an audio file to see its details"
+            artworkView.scaleType = ImageView.ScaleType.CENTER_INSIDE
+            artworkView.contentDescription = "Album artwork"
             artworkView.setImageResource(android.R.drawable.ic_media_play)
             return
         }
@@ -1254,15 +1329,18 @@ class MainActivity : Activity() {
             ?.takeIf { it.isNotEmpty() && it.size <= MAX_ARTWORK_BYTES }
 
         selectedAudioText.text = title
+        artworkView.contentDescription = "Album artwork for $title"
         trackDetailsText.text = listOfNotNull(artist, album)
             .joinToString(" • ")
             .ifBlank { "Local audio" }
 
         if (artworkBytes == null) {
+            artworkView.scaleType = ImageView.ScaleType.CENTER_INSIDE
             artworkView.setImageResource(android.R.drawable.ic_media_play)
             return
         }
 
+        artworkView.scaleType = ImageView.ScaleType.CENTER_CROP
         artworkView.setImageResource(android.R.drawable.ic_media_play)
         artworkExecutor.execute {
             val bitmap = decodeArtwork(artworkBytes)
@@ -1279,6 +1357,7 @@ class MainActivity : Activity() {
                 if (bitmap != null) {
                     artworkView.setImageBitmap(bitmap)
                 } else {
+                    artworkView.scaleType = ImageView.ScaleType.CENTER_INSIDE
                     artworkView.setImageResource(android.R.drawable.ic_media_play)
                 }
             }

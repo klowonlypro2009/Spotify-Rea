@@ -15,6 +15,18 @@ Record the following before testing:
 - Audio file format:
 - Result and notes:
 
+## Now Playing screen
+
+- [ ] Confirm the Now Playing card fits without horizontal clipping on the smallest supported portrait screen.
+- [ ] Rotate to landscape and confirm the card and controls remain reachable by scrolling.
+- [ ] Confirm embedded cover art fills the rounded artwork area without distortion or stale images during rapid track changes.
+- [ ] Confirm missing/invalid artwork displays the centered placeholder without clipping.
+- [ ] Confirm title, artist, and album remain centered, readable, and truncated safely for long metadata.
+- [ ] Confirm seek progress, elapsed/total time, and Playing/Buffering/Ready status remain legible while playback changes.
+- [ ] Confirm Play/Pause, Previous, Next, Shuffle, Repeat, and Stop controls have visible pressed/focus feedback and correct behavior.
+- [ ] Confirm the queue and library panels appear below Now Playing and remain usable after scrolling.
+- [ ] Use TalkBack to verify the artwork description, seek control, and all transport controls have meaningful accessible labels.
+
 ## Local file playback
 
 - [ ] Launch Spotify REA without a crash.
