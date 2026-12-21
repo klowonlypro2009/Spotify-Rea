@@ -174,6 +174,11 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         libraryStore = LocalLibraryStore(applicationContext)
+        libraryStore.ensureLikedSongsPlaylist()
+        window.statusBarColor = Color.rgb(12, 12, 12)
+        window.navigationBarColor = Color.rgb(7, 7, 7)
+        window.decorView.systemUiVisibility = 0
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         buildScreen()
         renderLibrary()
         indexUnresolvedLibraryTracks()
@@ -206,7 +211,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildScreen() {
-        val pagePadding = dp(22)
+        val pagePadding = dp(18)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(12, 12, 12))
@@ -222,45 +227,55 @@ class MainActivity : Activity() {
         // Home — a catalog-style landing page, not a giant player card.
         homeContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pagePadding, dp(18), pagePadding, dp(24))
+            setPadding(pagePadding, dp(10), pagePadding, dp(14))
         }
         homePage = ScrollView(this).apply {
             isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
             addView(homeContent)
         }
 
         val homeHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(18))
+            setPadding(0, 0, 0, dp(10))
         }
-        val homeGreeting = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        homeGreeting.addView(TextView(this).apply {
-            text = "Spotify REA"
-            textSize = 16f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-        })
-        homeGreeting.addView(TextView(this).apply {
-            text = "Your music, all in one place"
-            textSize = 11f
-            setTextColor(Color.rgb(170, 170, 170))
-            setPadding(0, dp(3), 0, 0)
-        })
-        val profileButton = TextView(this).apply {
-            text = "♪"
-            textSize = 21f
+        val brandMark = TextView(this).apply {
+            text = "♫"
+            textSize = 22f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            background = roundedBackground(Color.rgb(45, 45, 45), dp(26))
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
-            contentDescription = "Profile"
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(30, 215, 96), Color.rgb(8, 100, 66))
+            ).apply { shape = GradientDrawable.OVAL }
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+            contentDescription = "Spotify REA"
         }
-        homeHeader.addView(homeGreeting)
-        homeHeader.addView(profileButton)
+        homeHeader.addView(brandMark)
+        homeHeader.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        homeHeader.addView(smallIconButton("+", "Import or add music") {
+            AlertDialog.Builder(this@MainActivity)
+                .setItems(arrayOf("Add to queue", "Import to library", "Create playlist")) { _, which ->
+                    when (which) {
+                        0 -> openAudioPicker(REQUEST_OPEN_AUDIO)
+                        1 -> openAudioPicker(REQUEST_IMPORT_LIBRARY)
+                        2 -> showCreatePlaylistDialog()
+                    }
+                }.show()
+        })
+        homeHeader.addView(smallIconButton("⋮", "More options") {
+            AlertDialog.Builder(this@MainActivity)
+                .setItems(arrayOf("Import music", "Create playlist", "Save current queue", "Settings")) { _, which ->
+                    when (which) {
+                        0 -> openAudioPicker(REQUEST_IMPORT_LIBRARY)
+                        1 -> showCreatePlaylistDialog()
+                        2 -> saveCurrentQueueToPlaylist()
+                        3 -> Toast.makeText(this@MainActivity, "Settings are coming next", Toast.LENGTH_SHORT).show()
+                    }
+                }.show()
+        })
         homeContent.addView(homeHeader)
 
         val categoryScroller = HorizontalScrollView(this).apply {
@@ -298,79 +313,13 @@ class MainActivity : Activity() {
         categoryScroller.addView(categories)
         homeContent.addView(categoryScroller)
 
-        val quickTitle = sectionHeading("Jump back in")
-        quickTitle.setPadding(0, dp(22), 0, dp(10))
-        homeContent.addView(quickTitle)
-
-        val quickGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val quickRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        fun quickCard(title: String, symbol: String, action: () -> Unit): View {
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(8), dp(7), dp(8), dp(7))
-                background = roundedBackground(Color.rgb(38, 38, 38), dp(7))
-                setOnClickListener { action() }
-            }
-            val art = TextView(this).apply {
-                text = symbol
-                textSize = 19f
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-                background = roundedBackground(Color.rgb(68, 68, 68), dp(5))
-            }
-            card.addView(art, LinearLayout.LayoutParams(dp(42), dp(42)))
-            card.addView(TextView(this).apply {
-                text = title
-                textSize = 12f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.WHITE)
-                maxLines = 2
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                setPadding(dp(8), 0, 0, 0)
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            return card
-        }
-        quickRow.addView(quickCard("Your Library", "♫") { showPage("library") },
-            LinearLayout.LayoutParams(0, dp(56), 1f).apply { marginEnd = dp(6) })
-        quickRow.addView(quickCard("Find music", "⌕") { showPage("search") },
-            LinearLayout.LayoutParams(0, dp(56), 1f).apply { marginStart = dp(6) })
-        quickGrid.addView(quickRow)
-        homeContent.addView(quickGrid)
-
         homeRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         homeContent.addView(homeRows)
-
-        val homeActions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(16), 0, dp(8))
-        }
-        val addMusicButton = Button(this).apply {
-            text = "Add music"
-            isAllCaps = false
-            setOnClickListener { openAudioPicker(REQUEST_OPEN_AUDIO) }
-        }
-        val importMusicButton = Button(this).apply {
-            text = "Import to library"
-            isAllCaps = false
-            setOnClickListener { openAudioPicker(REQUEST_IMPORT_LIBRARY) }
-        }
-        homeActions.addView(addMusicButton, LinearLayout.LayoutParams(0, dp(46), 1f).apply {
-            marginEnd = dp(5)
-        })
-        homeActions.addView(importMusicButton, LinearLayout.LayoutParams(0, dp(46), 1f).apply {
-            marginStart = dp(5)
-        })
-        homeContent.addView(homeActions)
 
         // Search and Library share the same live library list/filter model.
         searchPageContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pagePadding, dp(18), pagePadding, dp(24))
+            setPadding(pagePadding, dp(10), pagePadding, dp(12))
         }
         searchPageContent.addView(TextView(this).apply {
             text = "Search"
@@ -430,7 +379,7 @@ class MainActivity : Activity() {
 
         searchPageContent.addView(sectionHeading("Browse all").apply {
             textSize = 21f
-            setPadding(0, dp(22), 0, dp(12))
+            setPadding(0, dp(18), 0, dp(10))
         })
         browseGridPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val browseRows = listOf(
@@ -453,12 +402,12 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             cards.forEachIndexed { index, card ->
-                row.addView(card, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
+                row.addView(card, LinearLayout.LayoutParams(0, dp(96), 1f).apply {
                     if (index == 0) marginEnd = dp(6) else marginStart = dp(6)
                 })
             }
             browseGridPanel.addView(row, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(104)
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(96)
             ).apply { bottomMargin = dp(8) })
         }
         searchPageContent.addView(browseGridPanel)
@@ -469,6 +418,8 @@ class MainActivity : Activity() {
         searchPageContent.addView(searchResultsRows)
         searchPage = ScrollView(this).apply {
             isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
             addView(searchPageContent)
         }
 
@@ -476,58 +427,40 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(pagePadding, dp(18), pagePadding, dp(24))
         }
-        libraryPageContent.addView(TextView(this).apply {
-            text = "Your Library"
-            textSize = 28f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            setPadding(0, 0, 0, dp(12))
-        })
-        val libraryHeaderActions = LinearLayout(this).apply {
+        val libraryHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, 0, 0, dp(8))
         }
-        libraryHeaderActions.addView(TextView(this).apply {
-            text = "＋"
-            textSize = 25f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setOnClickListener {
-                AlertDialog.Builder(this@MainActivity)
-                    .setItems(arrayOf("Import local music", "Create playlist", "Save current queue")) { _, which ->
-                        when (which) {
-                            0 -> openAudioPicker(REQUEST_IMPORT_LIBRARY)
-                            1 -> showCreatePlaylistDialog()
-                            2 -> saveCurrentQueueToPlaylist()
-                        }
-                    }.show()
-            }
-        }, LinearLayout.LayoutParams(dp(42), dp(40)))
-        libraryHeaderActions.addView(TextView(this).apply {
-            text = "⌕"
-            textSize = 25f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setOnClickListener { showPage("search") }
-        }, LinearLayout.LayoutParams(dp(42), dp(40)))
-        libraryHeaderActions.addView(TextView(this).apply {
-            text = "⋮"
+        libraryHeader.addView(TextView(this).apply {
+            text = "Your Library"
             textSize = 24f
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setOnClickListener {
-                AlertDialog.Builder(this@MainActivity)
-                    .setItems(arrayOf("Import local music", "Create playlist", "Save current queue")) { _, which ->
-                        when (which) {
-                            0 -> openAudioPicker(REQUEST_IMPORT_LIBRARY)
-                            1 -> showCreatePlaylistDialog()
-                            2 -> saveCurrentQueueToPlaylist()
-                        }
-                    }.show()
-            }
-        }, LinearLayout.LayoutParams(dp(36), dp(40)))
-        libraryPageContent.addView(libraryHeaderActions)
+            gravity = Gravity.CENTER_VERTICAL
+        }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        libraryHeader.addView(smallIconButton("+", "Add to library") {
+            AlertDialog.Builder(this@MainActivity)
+                .setItems(arrayOf("Import local music", "Create playlist", "Save current queue")) { _, which ->
+                    when (which) {
+                        0 -> openAudioPicker(REQUEST_IMPORT_LIBRARY)
+                        1 -> showCreatePlaylistDialog()
+                        2 -> saveCurrentQueueToPlaylist()
+                    }
+                }.show()
+        })
+        libraryHeader.addView(smallIconButton("⌕", "Search music") { showPage("search") })
+        libraryHeader.addView(smallIconButton("⋮", "Library options") {
+            AlertDialog.Builder(this@MainActivity)
+                .setItems(arrayOf("Import local music", "Create playlist", "Save current queue")) { _, which ->
+                    when (which) {
+                        0 -> openAudioPicker(REQUEST_IMPORT_LIBRARY)
+                        1 -> showCreatePlaylistDialog()
+                        2 -> saveCurrentQueueToPlaylist()
+                    }
+                }.show()
+        })
+        libraryPageContent.addView(libraryHeader)
 
         libraryFilterRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -541,7 +474,7 @@ class MainActivity : Activity() {
         val librarySortRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(12), 0, dp(8))
+            setPadding(0, dp(8), 0, dp(5))
         }
         librarySortLabel = TextView(this).apply {
             text = "↕  Custom order"
@@ -567,70 +500,25 @@ class MainActivity : Activity() {
         libraryPageContent.addView(librarySortRow)
         libraryPage = ScrollView(this).apply {
             isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
             addView(libraryPageContent)
         }
 
         librarySummaryText = TextView(this).apply {
-            textSize = 12f
-            setTextColor(Color.rgb(170, 170, 170))
-            setPadding(0, 0, 0, dp(8))
+            textSize = 11f
+            setTextColor(Color.rgb(155, 155, 155))
+            visibility = View.GONE
         }
-        librarySearchInput = EditText(this).apply {
-            hint = "Search songs, artists, albums and playlists"
-            isSingleLine = true
-            textSize = 14f
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.rgb(170, 170, 170))
-            inputType = InputType.TYPE_CLASS_TEXT
-            setPadding(dp(14), 0, dp(14), 0)
-            background = roundedBackground(Color.rgb(42, 42, 42), dp(8))
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                    renderLibrary()
-                }
-                override fun afterTextChanged(s: Editable?) = Unit
-            })
-        }
-        libraryRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val libraryScrollView = ScrollView(this).apply {
-            isFillViewport = false
-            isNestedScrollingEnabled = false
-            addView(libraryRows)
+        librarySearchInput = EditText(this).apply { visibility = View.GONE }
+        libraryRows = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
         }
         libraryPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            visibility = View.VISIBLE
+            setPadding(0, dp(2), 0, dp(12))
+            addView(libraryRows)
         }
-        val createPlaylistButton = Button(this).apply {
-            text = "New playlist"
-            isAllCaps = false
-            setOnClickListener { showCreatePlaylistDialog() }
-        }
-        val saveQueueButton = Button(this).apply {
-            text = "Save queue"
-            isAllCaps = false
-            setOnClickListener { saveCurrentQueueToPlaylist() }
-        }
-        createPlaylistButton.setTextColor(Color.WHITE)
-        createPlaylistButton.background = roundedBackground(Color.rgb(43, 43, 43), dp(22))
-        saveQueueButton.setTextColor(Color.WHITE)
-        saveQueueButton.background = roundedBackground(Color.rgb(43, 43, 43), dp(22))
-        val libraryActions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(createPlaylistButton, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
-                marginEnd = dp(5)
-            })
-            addView(saveQueueButton, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
-                marginStart = dp(5)
-            })
-        }
-        libraryPanel.addView(librarySummaryText)
-        librarySearchInput.visibility = View.GONE
-        libraryPanel.addView(libraryActions)
-        libraryPanel.addView(libraryScrollView, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(12) })
         libraryToggleButton = Button(this).apply {
             text = "Your Library"
             isAllCaps = false
@@ -999,8 +887,11 @@ class MainActivity : Activity() {
         bottomNavigation = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(5), dp(8), dp(7))
-            setBackgroundColor(Color.rgb(10, 10, 10))
+            setPadding(dp(8), dp(3), dp(8), dp(3))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(13, 13, 13), Color.rgb(7, 7, 7))
+            )
         }
         fun navItem(icon: String, label: String, page: String): LinearLayout {
             val item = LinearLayout(this).apply {
@@ -1025,14 +916,14 @@ class MainActivity : Activity() {
             return item
         }
         bottomNavigation.addView(navItem("⌂", "Home", "home"),
-            LinearLayout.LayoutParams(0, dp(52), 1f))
+            LinearLayout.LayoutParams(0, dp(48), 1f))
         bottomNavigation.addView(navItem("⌕", "Search", "search"),
             LinearLayout.LayoutParams(0, dp(52), 1f))
         bottomNavigation.addView(navItem("♫", "Your Library", "library"),
             LinearLayout.LayoutParams(0, dp(52), 1f))
 
         root.addView(miniPlayer, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(58)
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(52)
         ).apply { leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(5); bottomMargin = dp(5) })
         root.addView(bottomNavigation)
         setContentView(root)
@@ -1113,12 +1004,13 @@ class MainActivity : Activity() {
             })
             results.tracks.forEach { addTrackRowTo(searchResultsRows, it) }
         }
-        if (results.playlists.isNotEmpty()) {
+        val userPlaylists = results.playlists.filter { it.id != LIKED_SONGS_PLAYLIST_ID }
+        if (userPlaylists.isNotEmpty()) {
             searchResultsRows.addView(sectionHeading("Playlists").apply {
                 textSize = 18f
                 setPadding(0, dp(16), 0, dp(8))
             })
-            results.playlists.forEach { playlist ->
+            userPlaylists.forEach { playlist ->
                 val row = TextView(this).apply {
                     text = "☷   " + playlist.name + "   •   " + playlist.trackUris.size + " tracks"
                     textSize = 14f
@@ -1167,6 +1059,19 @@ class MainActivity : Activity() {
             ellipsize = android.text.TextUtils.TruncateAt.END
         })
         row.addView(details, LinearLayout.LayoutParams(0, dp(50), 1f))
+        row.addView(TextView(this).apply {
+            text = if (track.uri in libraryStore.likedTrackUris()) "♥" else "♡"
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setTextColor(if (track.uri in libraryStore.likedTrackUris()) Color.rgb(30, 215, 96) else Color.LTGRAY)
+            contentDescription = if (track.uri in libraryStore.likedTrackUris()) "Unlike " + track.displayTitle else "Like " + track.displayTitle
+            setOnClickListener {
+                libraryStore.toggleLikedTrack(track.uri)
+                renderHomeFeed()
+                renderLibrary()
+                renderSearchResults()
+            }
+        }, LinearLayout.LayoutParams(dp(38), dp(48)))
         row.addView(TextView(this).apply {
             text = "▶"
             textSize = 15f
@@ -1290,11 +1195,58 @@ class MainActivity : Activity() {
         val albums = LocalLibraryFilter.groupByAlbum(snapshot.tracks)
         val artists = LocalLibraryFilter.groupByArtist(snapshot.tracks)
 
+        val shortcutScroller = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+        }
+        val shortcutRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        fun addHomeShortcut(title: String, symbol: String, colors: IntArray, action: () -> Unit) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = roundedBackground(Color.rgb(42, 42, 42), dp(6))
+                setOnClickListener { action() }
+            }
+            card.addView(TextView(this).apply {
+                text = symbol
+                textSize = 24f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR, colors
+                ).apply { cornerRadius = dp(6).toFloat() }
+            }, LinearLayout.LayoutParams(dp(58), dp(58)))
+            card.addView(TextView(this).apply {
+                text = title
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                setPadding(dp(10), 0, dp(14), 0)
+            })
+            shortcutRow.addView(card, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(58)
+            ).apply { marginEnd = dp(8) })
+        }
+        addHomeShortcut(
+            "Liked Songs", "♥",
+            intArrayOf(Color.rgb(105, 37, 203), Color.rgb(52, 161, 186))
+        ) { openLibraryMode("Liked Songs") }
+        addHomeShortcut(
+            "Local Files", "♫",
+            intArrayOf(Color.rgb(21, 135, 85), Color.rgb(16, 92, 67))
+        ) { openLibraryMode("By me") }
+        shortcutScroller.addView(shortcutRow)
+        homeRows.addView(shortcutScroller, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(62)
+        ).apply { topMargin = dp(15) })
+
         fun addShelfHeading(title: String, actionLabel: String, action: () -> Unit) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(23), 0, dp(9))
+                setPadding(0, dp(17), 0, dp(7))
             }
             row.addView(sectionHeading(title).apply { textSize = 19f },
                 LinearLayout.LayoutParams(0, dp(34), 1f))
@@ -1333,7 +1285,7 @@ class MainActivity : Activity() {
                     setImageResource(android.R.drawable.ic_menu_gallery)
                     contentDescription = "Album artwork for " + group.name
                 }
-                card.addView(art, LinearLayout.LayoutParams(dp(142), dp(142)))
+                card.addView(art, LinearLayout.LayoutParams(dp(132), dp(132)))
                 loadLibraryArtwork(representative, art)
                 card.addView(TextView(this).apply {
                     text = group.name
@@ -1343,7 +1295,7 @@ class MainActivity : Activity() {
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     setPadding(0, dp(7), 0, dp(2))
-                }, LinearLayout.LayoutParams(dp(142), LinearLayout.LayoutParams.WRAP_CONTENT))
+                }, LinearLayout.LayoutParams(dp(132), LinearLayout.LayoutParams.WRAP_CONTENT))
                 card.addView(TextView(this).apply {
                     text = representative.artist ?: (group.tracks.size.toString() + " tracks")
                     textSize = 10f
@@ -1358,7 +1310,8 @@ class MainActivity : Activity() {
         }
 
         addShelfHeading("Featured playlists", "See all") { openLibraryMode("Playlists") }
-        if (snapshot.playlists.isEmpty()) {
+        val userPlaylists = snapshot.playlists.filter { it.id != LIKED_SONGS_PLAYLIST_ID }
+        if (userPlaylists.isEmpty()) {
             val empty = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(14), dp(14), dp(14), dp(14))
@@ -1387,7 +1340,7 @@ class MainActivity : Activity() {
         } else {
             val scroller = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
             val shelf = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            snapshot.playlists.take(10).forEach { playlist ->
+            userPlaylists.take(10).forEach { playlist ->
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(0, 0, dp(11), 0)
@@ -1809,6 +1762,13 @@ class MainActivity : Activity() {
 
         when (libraryMode) {
             "Playlists" -> {
+                val likedTracks = snapshot.tracks.filter { it.uri in libraryStore.likedTrackUris() }
+                showLibraryEntry(
+                    "Liked Songs",
+                    likedTracks.size.toString() + " liked songs",
+                    "♥",
+                    Color.rgb(104, 48, 184)
+                ) { openLibraryMode("Liked Songs") }
                 showLibraryEntry(
                     "Local Files",
                     snapshot.tracks.size.toString() + " songs on this device",
@@ -1816,14 +1776,22 @@ class MainActivity : Activity() {
                     Color.rgb(35, 126, 83)
                 ) { openLibraryMode("By me") }
                 addLibrarySectionHeading("Your playlists")
+                val userPlaylists = snapshot.playlists.filter { it.id != LIKED_SONGS_PLAYLIST_ID }
                 val playlists = when (librarySortMode) {
-                    "A–Z" -> snapshot.playlists.sortedBy { it.name.lowercase() }
-                    "Recently added" -> snapshot.playlists.asReversed()
-                    else -> snapshot.playlists
+                    "A–Z" -> userPlaylists.sortedBy { it.name.lowercase() }
+                    "Recently added" -> userPlaylists.asReversed()
+                    else -> userPlaylists
                 }
                 if (playlists.isEmpty()) {
                     addLibraryEmptyMessage("Your playlists will appear here. Tap + to create one.")
                 } else playlists.forEach(::addLibraryPlaylistRow)
+            }
+            "Liked Songs" -> {
+                addLibrarySectionHeading("Liked Songs")
+                val liked = snapshot.tracks.filter { it.uri in libraryStore.likedTrackUris() }
+                if (liked.isEmpty()) {
+                    addLibraryEmptyMessage("Songs you like will appear here. Tap the heart beside a track to save it.")
+                } else addTracksToLibrary(liked)
             }
             "By me" -> {
                 addLibrarySectionHeading("Local Files")

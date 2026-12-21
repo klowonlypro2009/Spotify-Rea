@@ -102,3 +102,13 @@ Do not move an item to “confirmed” merely because it is plausible or typical
 - [x] Restore the saved local queue, position, shuffle/repeat modes, and play intent.
 - [x] Add Media3 media-button playback resumption for a recreated service.
 - [ ] Complete physical-device checks for indexing, image cache, URI permissions, and restart/resumption behavior.
+
+
+## UI screenshot refinement — 2026-12-22
+
+- [x] Remove duplicate Library CTA/search panel that inflated vertical height.
+- [x] Align Library title and primary actions on one toolbar row.
+- [x] Replace Home's redundant "Jump back in" and bottom duplicate import actions with compact top actions and Liked Songs/Local Files shortcuts.
+- [x] Add persistent local Liked Songs using a system playlist entry in the existing versioned library snapshot.
+- [x] Tighten Home/Search/Library spacing and retain each page's independent scrolling viewport with fixed bottom navigation.
+- [ ] Validate the new screen proportions and content fit on the user's Android device.

@@ -22,6 +22,8 @@ data class SavedPlaylist(val id: String, val name: String, val trackUris: List<S
 data class LocalLibrarySnapshot(val tracks: List<LocalLibraryTrack>, val playlists: List<SavedPlaylist>)
 data class LibraryGroup(val name: String, val tracks: List<LocalLibraryTrack>)
 
+internal const val LIKED_SONGS_PLAYLIST_ID = "spotify-rea-system-liked-songs"
+
 internal object LocalLibraryCodec {
     private val encoder = Base64.getUrlEncoder().withoutPadding()
     private val decoder = Base64.getUrlDecoder()
@@ -143,6 +145,34 @@ internal class LocalLibraryStore(context: Context) {
     private val artworkDirectory = File(appContext.filesDir, ARTWORK_DIRECTORY)
 
     @Synchronized fun snapshot() = LocalLibraryCodec.decode(preferences.getString(KEY_SNAPSHOT, null))
+
+    @Synchronized fun ensureLikedSongsPlaylist(): SavedPlaylist {
+        val current = snapshot()
+        current.playlists.firstOrNull { it.id == LIKED_SONGS_PLAYLIST_ID }?.let { return it }
+        val playlist = SavedPlaylist(LIKED_SONGS_PLAYLIST_ID, "Liked Songs", emptyList())
+        persist(current.copy(playlists = current.playlists + playlist))
+        return playlist
+    }
+
+    @Synchronized fun likedTrackUris(): Set<String> =
+        snapshot().playlists.firstOrNull { it.id == LIKED_SONGS_PLAYLIST_ID }
+            ?.trackUris?.toSet().orEmpty()
+
+    @Synchronized fun toggleLikedTrack(uri: String): Boolean {
+        if (uri.isBlank()) return false
+        val current = snapshot()
+        val liked = current.playlists.firstOrNull { it.id == LIKED_SONGS_PLAYLIST_ID }
+            ?: SavedPlaylist(LIKED_SONGS_PLAYLIST_ID, "Liked Songs", emptyList())
+        val isLiked = uri in liked.trackUris
+        val updatedLiked = liked.copy(
+            trackUris = if (isLiked) liked.trackUris.filterNot { it == uri } else liked.trackUris + uri
+        )
+        val playlists = if (current.playlists.any { it.id == LIKED_SONGS_PLAYLIST_ID }) {
+            current.playlists.map { if (it.id == LIKED_SONGS_PLAYLIST_ID) updatedLiked else it }
+        } else current.playlists + updatedLiked
+        persist(current.copy(playlists = playlists))
+        return !isLiked
+    }
     @Synchronized fun addTracks(tracks: List<LocalLibraryTrack>) {
         if (tracks.isEmpty()) return
         val current = snapshot()

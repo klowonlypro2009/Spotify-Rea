@@ -224,3 +224,16 @@ Initial Classic UI:
 - Existing Media3 PlaybackService, session/controller ownership, persisted local library, file picker, metadata resolver, and queue editor remain in place.
 
 The first source commit is `90504734ede289e640a4042b1332b540aea0f55b`; a follow-up refinement is recorded in the current branch history. CI verifies compile/tests/APK packaging, but visual quality and interaction still require a fresh physical-phone screenshot. Artist, album and playlist-specific detail pages and settings are not complete yet.
+
+
+## Physical-device screenshot refinement — 2026-12-22
+
+The user supplied current Spotify REA screenshots of Home, Search and Library plus Orpheon Classic reference screens. Confirmed discrepancies:
+- Home has a redundant "Jump back in" block and duplicated large import buttons; remove them.
+- Library renders its new title/filter/sort toolbar plus a legacy nested Library panel containing a count and "New playlist"/"Save queue" actions. This is the primary source of unnecessary vertical height; remove the legacy wrapper and attach the collection rows directly.
+- Library title and add/search/more actions should share one compact row.
+- Home should lead with compact category chips, Liked Songs and Local Files shortcuts, followed by local album / playlist / recent / artist shelves.
+- Search browse grid already follows the two-column reference reasonably well; tighten only spacing/card height.
+- Fixed bottom navigation must remain outside the scrollable content, with Home/Search/Library pages independently scrollable; avoid nested scroll containers and hide scroll indicators.
+- A persistent local-only Liked Songs playlist is added using the existing versioned LocalLibraryStore snapshot, avoiding a new storage format. Track rows get like/unlike actions.
+- Existing Orpheon engine reverse-engineering findings remain architectural guidance only: keep service-owned Media3 player/session, controller-only Activity, event-driven playback state, resilient empty queue, asynchronous metadata/artwork decoding, and persistent queue snapshot semantics. No proprietary source code or proprietary artwork is copied.
