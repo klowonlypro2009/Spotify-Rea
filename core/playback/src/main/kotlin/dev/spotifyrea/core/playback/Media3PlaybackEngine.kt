@@ -80,7 +80,6 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
 
     fun play() {
         checkActive()
-        terminalFailure = null
         player.play()
     }
 
