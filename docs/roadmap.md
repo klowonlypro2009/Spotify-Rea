@@ -82,7 +82,8 @@ This roadmap separates research closure from implementation. A phase is complete
 - [x] Add a responsive Now Playing card with adaptive cover art, centered track metadata, seeking, transport controls, shuffle, repeat, and stop (CI verified; physical-device visual validation remains).
 - [ ] Complete the broader playback UI and media-library experience, including refined library navigation and accessibility checks.
 - [ ] Add accessibility, notification/media controls, and background playback behavior.
-- [ ] Add device/API-level testing, privacy review, and release documentation.
+- [x] Publish a persistent preview APK from successful main-branch CI builds and retain the development signing certificate between preview builds (automated publication verified in run #63; repeat cache-restore verification is running in the next build).
+- [ ] Add device/API-level testing, privacy review, and production release documentation.
 
 **Exit criteria:** a stable, independently implemented Android player with documented supported sources and limitations.
 
