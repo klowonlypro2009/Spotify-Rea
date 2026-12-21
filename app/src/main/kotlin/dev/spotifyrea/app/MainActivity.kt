@@ -529,7 +529,6 @@ class MainActivity : Activity() {
             isAllCaps = false
             setOnClickListener { openAudioPicker(REQUEST_ADD_TO_QUEUE) }
         }
-        importLibraryButton = importMusicButton
 
         // Full-screen Classic player.
         playerContent = LinearLayout(this).apply {
@@ -938,6 +937,23 @@ class MainActivity : Activity() {
             setColor(color)
             cornerRadius = radius.toFloat()
         }
+
+    private fun smallIconButton(
+        symbol: String,
+        description: String,
+        onClick: () -> Unit
+    ): TextView = TextView(this).apply {
+        text = symbol
+        textSize = 24f
+        gravity = Gravity.CENTER
+        setTextColor(Color.WHITE)
+        contentDescription = description
+        minWidth = dp(42)
+        minHeight = dp(42)
+        setPadding(dp(4), 0, dp(4), 0)
+        background = roundedBackground(Color.TRANSPARENT, dp(24))
+        setOnClickListener { onClick() }
+    }
 
     private fun sectionHeading(label: String): TextView = TextView(this).apply {
         text = label
