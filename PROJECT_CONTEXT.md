@@ -87,17 +87,17 @@ Version source notes and wrapper setup are in `docs/ANDROID_BUILD_SETUP.md`. The
 - `Media3PlaybackEngine.kt`: initial ExoPlayer adapter with set-media, play, pause, seek, stop, state callbacks, and idempotent release.
 - `PlaybackStateTest.kt`: basic state-value/invariant tests.
 - `PlaybackService.kt`: service-owned Media3 `MediaSessionService` that owns the engine and session.
-- `MainActivity.kt`: local audio document picker and a `MediaController` client with play/pause/stop controls.
+- `MainActivity.kt`: local audio document picker and a `MediaController` client with play/pause/stop controls, seek bar, elapsed/total time, and visible-screen progress polling.
 - `gradle/libs.versions.toml`: central versions for AGP, Media3, Media3 Session, and JUnit.
-- `.github/workflows/android-ci.yml`: CI workflow that installs Android SDK platform 36 and Build Tools 36.0.0, runs playback-core unit tests, and assembles a debug APK.
+- `.github/workflows/android-ci.yml`: CI workflow that installs Android SDK platform 36 and Build Tools 36.0.0, runs playback-core unit tests, and assembles a debug APK. It uses concurrency cancellation to prevent redundant main-branch builds.
 
 The app now has an initial service/controller background-playback architecture. The service owns the player; the activity owns only its controller connection. The ExoPlayer builder enables Media3 audio-focus handling and automatic pause when a headset route becomes noisy. Device testing is still required.
 
-Streaming, playlists, a browseable media library, retry/recovery policy, playback metrics, and advanced audio controls remain future tasks.
+Streaming, playlists, a browseable media library, retry/recovery policy, playback metrics, and advanced audio controls remain future tasks. A device validation checklist is at `docs/testing/device-validation.md`.
 
 ### Build verification status
 
-`gradle/wrapper/gradle-wrapper.properties` pins Gradle 9.6.0, but `gradlew`, `gradlew.bat`, and `gradle-wrapper.jar` have not yet been generated/committed. The new GitHub Actions workflow provisions Gradle 9.6.0 directly and runs the unit tests and debug assembly without a wrapper. The first passing workflow run has not yet been confirmed. API 37 preview was removed from the CI target because the preview package naming was not resolved reliably; the app now compiles and targets stable API 36. On a local machine, generate the standard wrapper files as described in `docs/ANDROID_BUILD_SETUP.md`, then run the documented commands with Android SDK platform 36 and Build Tools 36.0.0 installed.
+`gradle/wrapper/gradle-wrapper.properties` pins Gradle 9.6.0, but `gradlew`, `gradlew.bat`, and `gradle-wrapper.jar` have not yet been generated/committed. The new GitHub Actions workflow provisions Gradle 9.6.0 directly and runs the unit tests and debug assembly without a wrapper. The first scaffold build and unit-test pass was confirmed in GitHub Actions run #18: https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787151722. Its debug APK artifact was uploaded as `spotify-rea-debug` (artifact ID 17432445734, approximately 5.3 MB; artifact retention is time-limited). A later seek-bar/progress UI change is awaiting its own CI result. API 37 preview was removed from the CI target because preview package naming was not reliable for the runner; the project uses stable API 36. On a local machine, generate the standard wrapper files as described in `docs/ANDROID_BUILD_SETUP.md`, then run the documented commands with Android SDK platform 36 and Build Tools 36.0.0 installed.
 
 ## Important unresolved research questions
 
