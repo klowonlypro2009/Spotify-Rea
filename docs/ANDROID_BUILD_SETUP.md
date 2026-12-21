@@ -1,0 +1,54 @@
+# Android build setup
+
+This file records the initial toolchain chosen for the native Spotify REA project.
+
+## Pinned toolchain
+
+| Component | Version |
+|---|---:|
+| Android Gradle Plugin | 9.6.0 |
+| Gradle distribution | 9.9.3 |
+| JDK | 17 |
+| Kotlin | 2.5.0 through AGP 9.6 built-in Kotlin support |
+| Android compile SDK | 37 |
+| Android target SDK | 37 |
+| Minimum Android SDK | 26 |
+| AndroidX Media3 ExoPlayer | 1.11.1 |
+
+AGP 9.6 provides built-in Kotlin support. The project intentionally does not apply the legacy `org.jetbrains.kotlin.android` plugin. The version catalog pins the Android plugin and Media3 dependency.
+
+## Modules in the first scaffold
+
+- `:app`: Android application and launcher activity.
+- `:core:playback`: playback state model and initial Media3 adapter.
+
+The `core/streaming`, `core/audio`, `data`, and `tests` directories remain planned areas and are not yet included as Gradle modules.
+
+## Gradle wrapper note
+
+The Gradle distribution is pinned in `gradle/wrapper/gradle-wrapper.properties`. The wrapper launcher scripts and wrapper JAR still need to be generated and committed before this repository can be built with `./gradlew` on a clean machine.
+
+From a machine with Gradle 9.9.3 installed, generate the standard wrapper files from the repository root:
+
+```bash
+gradle wrapper --gradle-version 9.9.3 --distribution-type bin
+```
+
+Then commit the generated `gradlew`, `gradlew.bat`, and `gradle/wrapper/gradle-wrapper.jar`. Do not substitute a different Gradle version without rechecking AGP compatibility.
+
+## First validation commands
+
+After the wrapper files have been generated:
+
+```bash
+./gradlew :core:playback:test
+./gradlew assembleDebug
+```
+
+The expected debug APK path after a successful build is:
+
+```text
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+A successful build has not yet been verified in this repository environment. Do not mark the scaffold build-verified until these commands pass on an Android SDK-equipped machine.
