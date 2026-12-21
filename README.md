@@ -2,12 +2,12 @@
 
 An independent native Android music-player project focused on reliable playback, streaming, audio-session behavior, and useful playback diagnostics.
 
-> **Project status:** native Android scaffold committed. The Gradle wrapper launchers still need to be generated, and a successful Android build has not yet been verified.
+> **Project status:** Android playback-service scaffold and local-file playback flow are committed. The first CI build is pending; background playback still needs device validation.
 
 ## Project principles
 
 - Build original code; do not copy decompiled application source or proprietary implementation.
-- Use supported Android media APIs and properly licensed content sources.
+- Use supported Android media APIs and properly licensed media sources.
 - Keep playback, streaming, audio, data, and UI responsibilities separated.
 - Treat observations from reverse-engineering research as evidence, not assumptions.
 - Add tests for state transitions, retries, resource cleanup, and metrics as implementation proceeds.
@@ -19,9 +19,9 @@ An independent native Android music-player project focused on reliable playback,
 - JDK 17
 - Kotlin 2.5.0 through AGP built-in Kotlin support
 - Android compile/target SDK 37; minimum SDK 26
-- AndroidX Media3 ExoPlayer 1.11.1
+- AndroidX Media3 1.11.1
 
-See [Android build setup](docs/ANDROID_BUILD_SETUP.md) for the pinned versions and wrapper bootstrap instructions.
+See [Android build setup](docs/ANDROID_BUILD_SETUP.md) for pinned versions and build instructions.
 
 ## Repository layout
 
@@ -37,6 +37,10 @@ Spotify-Rea/
 ├── app/
 │   ├── build.gradle.kts
 │   └── src/main/
+│       ├── AndroidManifest.xml
+│       └── kotlin/dev/spotifyrea/app/
+│           ├── MainActivity.kt
+│           └── PlaybackService.kt
 ├── core/
 │   ├── playback/
 │   │   ├── build.gradle.kts
@@ -44,7 +48,6 @@ Spotify-Rea/
 │   ├── streaming/     # planned
 │   └── audio/         # planned
 ├── data/              # planned
-├── tests/             # project-level test area, planned
 └── docs/
     ├── architecture/
     ├── research/
@@ -53,21 +56,30 @@ Spotify-Rea/
 
 ## Implemented foundation
 
-- Android application module with a launcher activity.
-- Playback-core Android library module.
-- App-facing playback state model.
-- Initial Media3 ExoPlayer adapter for setting a URI, play, pause, seek, stop, state callbacks, and release.
-- Unit tests for playback-state value invariants.
+- Android application and launcher activity.
+- Playback-core Android library and app-facing playback state model.
+- Media3 ExoPlayer adapter with audio-focus handling and automatic pause on headset disconnection.
+- Service-owned Media3 `MediaSession` and `MediaSessionService`.
+- Activity-side `MediaController` connection.
+- Local audio document picker and basic play/pause/stop controls.
+- Basic unit tests for playback-state value invariants.
+- GitHub Actions workflow for playback-core unit tests and debug APK assembly.
 
-The playback adapter is not yet connected to a foreground `MediaSessionService`, media-library UI, or a production streaming source. It must be owned by a suitable playback lifecycle component before background playback is considered implemented.
+## Current limitations
+
+- The CI workflow has been added, but a passing build has not yet been confirmed.
+- The Gradle wrapper scripts and JAR are not yet committed.
+- Background playback, notification, lock-screen, and headset behavior need physical-device/emulator validation.
+- Streaming sources, playlists, media-library browsing, metrics, and custom recovery are not implemented yet.
 
 ## Research baseline
 
-The architecture documents record findings from the Orpheon APK analysis carried out during this project. They describe observed behavior at a functional level and explicitly call out unresolved questions. They are not a specification to reproduce proprietary code.
+The architecture documents record functional observations from the Orpheon APK analysis. They are a behavioral reference for an independent implementation, not a specification to copy.
 
 Start with:
 - [Project continuity context](PROJECT_CONTEXT.md)
 - [Playback engine](docs/architecture/playback-engine.md)
+- [Background playback and media session](docs/architecture/background-playback.md)
 - [Streaming and CDN behavior](docs/architecture/streaming.md)
 - [Error recovery](docs/architecture/error-recovery.md)
 - [Playback metrics](docs/architecture/playback-metrics.md)
@@ -76,16 +88,19 @@ Start with:
 
 ## Current status
 
-- [x] Establish research documentation and repository structure.
-- [x] Add native Android Gradle project files and launcher shell.
-- [x] Add initial Media3 playback-core adapter and state model.
+- [x] Research documentation and repository structure.
+- [x] Native Android Gradle project and launcher shell.
+- [x] Media3 playback-core adapter and state model.
+- [x] MediaSessionService and activity MediaController integration.
+- [x] Local audio picker and basic player controls.
+- [x] Audio-focus handling and noisy-route pause configuration.
+- [x] GitHub Actions build/test workflow.
+- [ ] Confirm CI build and unit tests pass.
 - [ ] Generate and commit Gradle wrapper scripts/JAR.
-- [ ] Run unit tests and build the debug APK on an Android SDK-equipped machine.
-- [ ] Add MediaSessionService and audio-focus lifecycle handling.
-- [ ] Add streaming source and data-source abstractions.
-- [ ] Add error recovery, metrics, and broader test coverage.
-- [ ] Add CI build and test workflow.
+- [ ] Validate background playback and system controls on a device.
+- [ ] Add streaming/data-source abstractions.
+- [ ] Add error recovery, telemetry, and broader tests.
 
 ## Important note
 
-This is an independent project. It is not affiliated with or endorsed by Spotify. Names used in reverse-engineering notes identify the analyzed research subject, not code or assets to be copied.
+This is an independent project. It is not affiliated with or endorsed by Spotify. Names used in research notes identify the analyzed subject, not code or assets to be copied.
