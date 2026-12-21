@@ -1,115 +1,69 @@
 # Spotify REA
 
-An independent native Android music-player project focused on reliable playback, streaming, audio-session behavior, and useful playback diagnostics.
+**A native Android music player for the music files on your device.**
 
-> **Project status:** native Android playback service, local-file playback controls, and seekable progress UI are implemented. Both the initial scaffold and seek-control revision passed CI; device validation is still outstanding.
+[**Download the latest preview APK**](https://github.com/klowonlypro2009/Spotify-Rea/releases/download/preview/Spotify-REA-preview.apk) · [Preview release page](https://github.com/klowonlypro2009/Spotify-Rea/releases/tag/preview) · [Installation help](docs/INSTALLING.md)
 
-## Project principles
+[![Android CI](https://github.com/klowonlypro2009/Spotify-Rea/actions/workflows/android-ci.yml/badge.svg?branch=main)](https://github.com/klowonlypro2009/Spotify-Rea/actions/workflows/android-ci.yml)
 
-- Build original code; do not copy decompiled application source or proprietary implementation.
-- Use supported Android media APIs and properly licensed media sources.
-- Keep playback, streaming, audio, data, and UI responsibilities separated.
-- Treat observations from reverse-engineering research as evidence, not assumptions.
-- Add tests for state transitions, retries, resource cleanup, and metrics as implementation proceeds.
+Spotify REA is an independent Android project built around a service-owned player, a local music library, saved playlists, and a focused Now Playing screen. The implementation uses AndroidX Media3 and supported Android media APIs.
 
-## Current toolchain
+> **Status: preview.** The project builds and its automated unit tests pass in GitHub Actions. Physical-device testing is still in progress, so this is a test build rather than a production release.
 
-- Android Gradle Plugin 9.5.3
-- Gradle 9.6.0
-- JDK 17
-- Kotlin 2.2.10 through AGP built-in Kotlin support
-- Android compile/target SDK 36; minimum SDK 26
-- AndroidX Media3 1.11.1
+## Download and install
 
-The project uses stable Android SDK 36 instead of relying on the Android 17 preview platform in CI. See [Android build setup](docs/ANDROID_BUILD_SETUP.md).
+1. Download **Spotify-REA-preview.apk** from the link above. This is the APK itself, not an Actions ZIP file.
+2. Open the downloaded APK on an Android device running **Android 8.0 or later**.
+3. When Android asks, allow your browser or file manager to install apps from that source, then continue with Install.
 
-## Repository layout
+The preview link is kept stable and is updated after a successful build from `main`. See the [installation and troubleshooting guide](docs/INSTALLING.md) before replacing an older test build; Android may reject an update if it was signed with a different key.
 
-```text
-Spotify-Rea/
-├── README.md
-├── PROJECT_CONTEXT.md
-├── settings.gradle.kts
-├── build.gradle.kts
-├── gradle/
-│   ├── libs.versions.toml
-│   └── wrapper/
-├── app/
-│   ├── build.gradle.kts
-│   └── src/main/
-│       ├── AndroidManifest.xml
-│       └── kotlin/dev/spotifyrea/app/
-│           ├── MainActivity.kt
-│           └── PlaybackService.kt
-├── core/
-│   ├── playback/
-│   └── streaming/     # planned
-└── docs/
-    ├── architecture/
-    ├── research/
-    ├── testing/
-    └── roadmap.md
+## What is implemented
+
+- **Playback service:** Media3 ExoPlayer is owned by a `MediaSessionService`, so playback is not owned by the Activity.
+- **Local file playback:** choose one or multiple audio files through Android's system document picker.
+- **Queue controls:** previous/next, seek, shuffle, repeat, append without interrupting the current track, remove, and reorder.
+- **Local library:** import and remember document references without copying the original audio files into the app.
+- **Saved playlists:** create, rename, edit, reorder, play, append, and save the current queue.
+- **Search and browsing:** search filenames and embedded tags, and browse by artist or album.
+- **Now Playing:** artwork, title, artist, album, progress, elapsed/total time, and playback controls.
+- **Session recovery:** save queue and playback position, and restore them when the service is recreated.
+
+## What is not ready yet
+
+- Online music streaming and provider integrations are not implemented.
+- Physical-device checks for background playback, notifications, lock-screen controls, audio routing, and service recovery are not complete.
+- Accessibility and layout checks across a range of Android devices remain in progress.
+
+These limits are tracked in the [roadmap](docs/roadmap.md) and [device-validation checklist](docs/testing/device-validation.md).
+
+## Build from source
+
+**Toolchain:** Android Gradle Plugin 9.5.3, Gradle 9.6.0, JDK 17, Android SDK 36, and Media3 1.11.1. Minimum Android version: API 26 (Android 8.0).
+
+Run from the repository root:
+
+```bash
+./gradlew :core:playback:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug
 ```
 
-## Implemented foundation
+The debug APK is written to:
 
-- Android application and launcher activity.
-- Playback-core Android library and app-facing playback state model.
-- Media3 ExoPlayer adapter with audio-focus handling and automatic pause on headset disconnection.
-- Service-owned Media3 `MediaSession` and `MediaSessionService`.
-- Activity-side `MediaController` connection.
-- Multi-select local audio document picker that loads selected files into a Media3 queue.
-- Add-to-queue action that appends files without interrupting the current track.
-- A live queue panel with current-track highlighting, tap-to-play selection, remove actions, and move-up/move-down controls.
-- Previous/next, shuffle, repeat (off/all/one), queue position, and play/pause/stop controls.
-- Seekable progress bar with elapsed and total time display.
-- Pure Kotlin queue-edit boundary tests plus playback-state and queue-summary invariant tests.
-- GitHub Actions workflow for playback-core unit tests and debug APK assembly.
+```text
+app/build/outputs/apk/debug/app-debug.apk
+```
 
-## Build verification
+The [Android CI workflow](.github/workflows/android-ci.yml) runs the same tests and build on pushes and pull requests. Successful builds publish a persistent preview APK release; the temporary Actions artifact remains available as a secondary build output.
 
-The first complete CI build and playback-core unit-test run passed in [workflow run #18](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787151722). The seek-bar UI passed in [workflow run #24](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787694690). The committed Gradle wrapper passed in [run #40](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50788578976). The multi-file queue and its new unit tests passed in [run #42](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50792356047). Append-to-queue, Shuffle, and Repeat passed in [run #44](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50792939531). The append-after-ended fix passed in [run #45](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50793230547), which uploaded the latest `spotify-rea-debug` artifact (ID `17432644914`, about 5.28 MB).
+## Project documentation
 
-## Current limitations
-
-- Background playback, notification, lock-screen, and headset behavior need physical-device/emulator validation.
-- Streaming sources, saved playlists/media-library browsing, metadata artwork, metrics, and custom recovery are not implemented yet.
-
-## Research baseline
-
-The architecture documents record functional observations from the Orpheon APK analysis. They are a behavioral reference for an independent implementation, not a specification to copy.
-
-Start with:
 - [Project continuity context](PROJECT_CONTEXT.md)
-- [Playback engine](docs/architecture/playback-engine.md)
-- [Background playback and media session](docs/architecture/background-playback.md)
-- [Streaming and CDN behavior](docs/architecture/streaming.md)
-- [Error recovery](docs/architecture/error-recovery.md)
-- [Playback metrics](docs/architecture/playback-metrics.md)
+- [Architecture and playback research](docs/architecture/)
 - [Research findings index](docs/research/findings-index.md)
+- [Installation and troubleshooting](docs/INSTALLING.md)
 - [Device validation checklist](docs/testing/device-validation.md)
 - [Roadmap](docs/roadmap.md)
 
-## Current status
+## Independence
 
-- [x] Research documentation and repository structure.
-- [x] Native Android Gradle project and launcher shell.
-- [x] Media3 playback-core adapter and state model.
-- [x] MediaSessionService and activity MediaController integration.
-- [x] Local audio picker and basic player controls.
-- [x] Audio-focus handling and noisy-route pause configuration.
-- [x] Initial CI unit tests and debug APK assembly.
-- [x] Seekable progress control and elapsed/total time display (CI passed in run #24).
-- [x] Multi-file local queue and previous/next controls (CI passed in run #42).
-- [x] Append-to-queue, shuffle, and repeat controls (CI passed in run #44).
-- [x] Append-after-ended recovery explicitly starts the first newly appended track (CI passed in run #45).
-- [x] Add a player-backed queue panel with current-track highlighting, tap-to-play, remove, and one-step reorder controls (shuffle-aware; CI verification runs on this commit).
-- [x] Generate and commit Gradle wrapper scripts/JAR.
-- [x] Verify the committed wrapper in CI (workflow run #40).
-- [ ] Validate background playback and system controls on a device.
-- [ ] Add streaming/data-source abstractions.
-- [ ] Add error recovery, telemetry, and broader tests.
-
-## Important note
-
-This is an independent project. It is not affiliated with or endorsed by Spotify. Names used in research notes identify the analyzed subject, not code or assets to be copied.
+Spotify REA is an independent project and is not affiliated with, endorsed by, or sponsored by Spotify. The project uses original implementation code and does not include proprietary Spotify assets or decompiled application source.

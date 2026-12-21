@@ -37,6 +37,14 @@ jobs:
       - name: Install Android 36 SDK platform and build tools
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
+      # Reuse the same development certificate so preview APKs can update
+      # one another. This is not a production/release signing key.
+      - name: Restore preview debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: spotify-rea-preview-debug-signing-v1
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
@@ -49,4 +57,55 @@ jobs:
           name: spotify-rea-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
+
+  publish-preview:
+    name: Publish persistent preview APK
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: android-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download tested APK
+        uses: actions/download-artifact@v4
+        with:
+          name: spotify-rea-debug
+          path: dist
+
+      - name: Publish or update the preview release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=preview
+          apk=dist/Spotify-REA-preview.apk
+          cp dist/app-debug.apk "$apk"
+          cat > dist/release-notes.md <<NOTES
+          Automated preview build from commit ${GITHUB_SHA}.
+
+          This is a debug-signed test build for local audio playback. It is not a production or Play Store release.
+
+          Minimum Android version: 8.0 (API 26).
+          NOTES
+
+          # Move the stable preview tag to the exact commit whose APK passed CI.
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" >/dev/null 2>&1; then
+            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${tag}" \
+              -f sha="${GITHUB_SHA}" -F force=true >/dev/null
+          else
+            gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+              -f ref="refs/tags/${tag}" -f sha="${GITHUB_SHA}" >/dev/null
+          fi
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --title "Spotify REA Preview" --notes-file dist/release-notes.md
+            gh release upload "$tag" "$apk" --clobber
+          else
+            gh release create "$tag" "$apk" \
+              --title "Spotify REA Preview" \
+              --notes-file dist/release-notes.md \
+              --prerelease
+          fi
