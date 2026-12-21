@@ -7,10 +7,13 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -19,6 +22,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import java.util.Locale
 import java.util.concurrent.Executor
 
 /**
@@ -38,8 +42,20 @@ class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var playPauseButton: Button
     private lateinit var stopButton: Button
+    private lateinit var progressSeekBar: SeekBar
+    private lateinit var currentTimeText: TextView
+    private lateinit var durationTimeText: TextView
 
+    private var userSeeking = false
     private val mainExecutor = Executor { command -> runOnUiThread(command) }
+    private val progressHandler = Handler(Looper.getMainLooper())
+
+    private val progressUpdater = object : Runnable {
+        override fun run() {
+            mediaController?.let(::updateProgress)
+            progressHandler.postDelayed(this, 1000L)
+        }
+    }
 
     private val playerListener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -48,6 +64,10 @@ class MainActivity : Activity() {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             mediaController?.let(::renderPlayerState)
+        }
+
+        override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+            mediaController?.let(::updateProgress)
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -72,9 +92,12 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         connectToPlaybackService()
+        progressHandler.removeCallbacks(progressUpdater)
+        progressHandler.post(progressUpdater)
     }
 
     override fun onStop() {
+        progressHandler.removeCallbacks(progressUpdater)
         mediaController?.removeListener(playerListener)
         mediaController = null
 
@@ -116,11 +139,79 @@ class MainActivity : Activity() {
             setPadding(0, spacing / 2, 0, spacing / 3)
         }
 
+        progressSeekBar = SeekBar(this).apply {
+            max = 1000
+            isEnabled = false
+            contentDescription = "Playback position"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                    userSeeking = true
+                }
+
+                override fun onProgressChanged(
+                    seekBar: SeekBar?,
+                    progress: Int,
+                    fromUser: Boolean
+                ) {
+                    if (!fromUser) return
+                    val duration = mediaController?.duration ?: return
+                    if (duration > 0L) {
+                        val targetMs = duration.toDouble() *
+                            progress.toDouble() /
+                            (seekBar?.max?.coerceAtLeast(1) ?: 1000).toDouble()
+                        currentTimeText.text = formatTime(targetMs.toLong())
+                    }
+                }
+
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                    val controller = mediaController
+                    val duration = controller?.duration ?: 0L
+                    if (controller != null && duration > 0L) {
+                        val maxProgress = seekBar?.max?.coerceAtLeast(1) ?: 1000
+                        val targetMs = duration.toDouble() *
+                            (seekBar?.progress ?: 0).toDouble() /
+                            maxProgress.toDouble()
+                        controller.seekTo(targetMs.toLong().coerceIn(0L, duration))
+                    }
+                    userSeeking = false
+                    controller?.let(::updateProgress)
+                }
+            })
+        }
+
+        currentTimeText = TextView(this).apply {
+            text = "0:00"
+            textSize = 12f
+            setTextColor(Color.rgb(205, 205, 205))
+        }
+
+        durationTimeText = TextView(this).apply {
+            text = "--:--"
+            textSize = 12f
+            gravity = Gravity.END
+            setTextColor(Color.rgb(205, 205, 205))
+        }
+
+        val timeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(
+                currentTimeText,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            )
+            addView(
+                durationTimeText,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+
         statusText = TextView(this).apply {
             text = "Connecting to playback service…"
             textSize = 14f
             setTextColor(Color.rgb(30, 215, 96))
-            setPadding(0, 0, 0, spacing)
+            setPadding(0, spacing / 2, 0, spacing)
         }
 
         val chooseButton = Button(this).apply {
@@ -150,6 +241,8 @@ class MainActivity : Activity() {
         root.addView(title)
         root.addView(subtitle)
         root.addView(selectedAudioText)
+        root.addView(progressSeekBar)
+        root.addView(timeRow)
         root.addView(statusText)
         root.addView(chooseButton, buttonLayout())
         root.addView(playPauseButton, buttonLayout())
@@ -293,7 +386,13 @@ class MainActivity : Activity() {
         val hasMedia = player.mediaItemCount > 0
         playPauseButton.isEnabled = hasMedia
         stopButton.isEnabled = hasMedia
-        playPauseButton.text = if (player.playWhenReady) "Pause" else "Play"
+        playPauseButton.text =
+            if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) {
+                "Pause"
+            } else {
+                "Play"
+            }
+        updateProgress(player)
 
         playbackErrorMessage?.let {
             statusText.text = "Playback error: $it"
@@ -310,6 +409,41 @@ class MainActivity : Activity() {
 
         player.mediaMetadata.title?.let {
             selectedAudioText.text = it
+        }
+    }
+
+    private fun updateProgress(player: Player) {
+        val duration = player.duration
+        val hasKnownDuration = duration > 0L
+        val position = player.currentPosition.coerceAtLeast(0L)
+
+        progressSeekBar.isEnabled = hasKnownDuration && player.mediaItemCount > 0
+        durationTimeText.text = if (hasKnownDuration) formatTime(duration) else "--:--"
+
+        if (!userSeeking) {
+            progressSeekBar.progress = if (hasKnownDuration) {
+                (
+                    position.toDouble() /
+                        duration.toDouble() *
+                        progressSeekBar.max.toDouble()
+                    ).toInt().coerceIn(0, progressSeekBar.max)
+            } else {
+                0
+            }
+            currentTimeText.text = formatTime(position)
+        }
+    }
+
+    private fun formatTime(timeMs: Long): String {
+        val totalSeconds = timeMs.coerceAtLeast(0L) / 1000L
+        val seconds = totalSeconds % 60L
+        val minutes = (totalSeconds / 60L) % 60L
+        val hours = totalSeconds / 3600L
+
+        return if (hours > 0L) {
+            String.format(Locale.getDefault(), "%d:%02d:%02d", hours, minutes, seconds)
+        } else {
+            String.format(Locale.getDefault(), "%d:%02d", totalSeconds / 60L, seconds)
         }
     }
 
