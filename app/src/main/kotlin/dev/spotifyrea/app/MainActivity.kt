@@ -859,6 +859,25 @@ class MainActivity : Activity() {
     }
 
 
+    private fun addLibrarySectionHeading(label: String) {
+        libraryRows.addView(TextView(this).apply {
+            text = label
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(30, 215, 96))
+            setPadding(0, dp(10), 0, dp(4))
+        })
+    }
+
+    private fun addLibraryEmptyMessage(message: String) {
+        libraryRows.addView(TextView(this).apply {
+            text = message
+            textSize = 13f
+            setTextColor(Color.rgb(165, 165, 165))
+            setPadding(dp(4), dp(6), dp(4), dp(8))
+        })
+    }
+
     private fun addLibraryTrackRow(track: LocalLibraryTrack) {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
