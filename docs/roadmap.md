@@ -15,33 +15,35 @@ This roadmap separates research closure from implementation. A phase is complete
 
 ## Phase 1 — Android project scaffold
 
-**Status:** source/configuration scaffold committed; wrapper and first successful CI build remain.
+**Status:** initial source scaffold passed CI; wrapper generation remains.
 
 - [x] Create the Android Gradle project using Kotlin.
-- [x] Select Android Gradle Plugin, Gradle, Kotlin, and Media3 versions.
+- [x] Select stable Android Gradle Plugin, Gradle, Kotlin, and Media3 versions.
 - [x] Add the app and playback-core modules.
 - [x] Add a launcher activity and playback-state model.
 - [x] Add initial Media3 adapter and state tests.
 - [x] Add GitHub Actions workflow for unit tests and debug APK assembly.
-- [ ] Confirm first CI build and test run passes.
+- [x] Confirm first CI build and playback-core unit tests pass (workflow run #18).
 - [ ] Generate and commit `gradlew`, `gradlew.bat`, and `gradle-wrapper.jar`.
 
-**Exit criteria:** clean checkout can sync, build, test, and install the placeholder application.
+**Exit criteria:** clean checkout can sync, build, test, and install the application using the repository's wrapper.
 
 ## Phase 2 — Playback lifecycle and session
 
-**Status:** initial architecture implemented; device testing and hardening remain.
+**Status:** service/controller architecture implemented; seek UI committed; final CI and device validation remain.
 
 - [x] Add a Media3 `MediaSessionService` as the owner of the playback engine.
 - [x] Connect activity controls through `MediaController`.
 - [x] Configure built-in audio-focus handling.
 - [x] Configure automatic pause when audio is rerouted from a headset to device speaker.
 - [x] Add a local audio document picker and basic playback controls.
+- [x] Add a seekable progress bar and elapsed/total time display.
+- [ ] Confirm CI passes for the latest seek UI revision.
 - [ ] Validate background playback, notification, and lock-screen controls on a device.
 - [ ] Add audio-focus, service recreation, and lifecycle tests.
 - [ ] Add metadata artwork and playlist queue support.
 
-**Exit criteria:** a local test media item plays, remains controllable outside the activity, and releases resources deterministically.
+**Exit criteria:** a local test media item plays, remains controllable outside the activity, can be seeked, and releases resources deterministically.
 
 ## Phase 3 — Streaming and data
 
