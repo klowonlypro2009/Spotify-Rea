@@ -2,7 +2,7 @@
 
 An independent native Android music-player project focused on reliable playback, streaming, audio-session behavior, and useful playback diagnostics.
 
-> **Project status:** native Android playback service, local-file playback controls, and seekable progress UI are implemented. The initial scaffold passed CI; the progress-control update is awaiting its own CI run and device validation is still outstanding.
+> **Project status:** native Android playback service, local-file playback controls, and seekable progress UI are implemented. Both the initial scaffold and seek-control revision passed CI; device validation is still outstanding.
 
 ## Project principles
 
@@ -65,7 +65,7 @@ Spotify-Rea/
 
 ## Build verification
 
-The first complete CI build and playback-core unit-test run passed in [workflow run #18](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787151722). It produced a `spotify-rea-debug` artifact. The later seek-bar UI change has a separate CI run and must pass before that exact newer revision is called build-verified.
+The first complete CI build and playback-core unit-test run passed in [workflow run #18](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787151722). The later seek-bar UI revision also passed in [workflow run #24](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787694690). Run #24 uploaded the `spotify-rea-debug` artifact; it was approximately 5.27 MB when checked.
 
 ## Current limitations
 
@@ -97,7 +97,7 @@ Start with:
 - [x] Local audio picker and basic player controls.
 - [x] Audio-focus handling and noisy-route pause configuration.
 - [x] Initial CI unit tests and debug APK assembly.
-- [x] Seekable progress control and elapsed/total time display (source committed; CI verification pending).
+- [x] Seekable progress control and elapsed/total time display (CI passed in run #24).
 - [ ] Generate and commit Gradle wrapper scripts/JAR.
 - [ ] Validate background playback and system controls on a device.
 - [ ] Add streaming/data-source abstractions.
