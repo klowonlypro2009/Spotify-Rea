@@ -1,24 +1,89 @@
 package dev.spotifyrea.app
 
 import android.app.Activity
+import android.content.ComponentName
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.view.Gravity
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import java.util.concurrent.Executor
 
 /**
- * Temporary app entry point for the first native scaffold.
+ * First interactive Spotify REA screen.
  *
- * Playback UI and background media controls will be connected after the
- * MediaSessionService lifecycle is implemented.
+ * The Activity is a controller only. Playback is owned by PlaybackService,
+ * so this screen may stop while audio continues in the MediaSessionService.
  */
 class MainActivity : Activity() {
 
+    private var mediaController: MediaController? = null
+    private var controllerFuture: ListenableFuture<MediaController>? = null
+    private var pendingUri: Uri? = null
+
+    private lateinit var selectedAudioText: TextView
+    private lateinit var statusText: TextView
+    private lateinit var playPauseButton: Button
+    private lateinit var stopButton: Button
+
+    private val mainExecutor = Executor { command -> runOnUiThread(command) }
+
+    private val playerListener = object : Player.Listener {
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            mediaController?.let(::renderPlayerState)
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            mediaController?.let(::renderPlayerState)
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val title = mediaItem?.mediaMetadata?.title
+            if (title != null) {
+                selectedAudioText.text = title
+            }
+            mediaController?.let(::renderPlayerState)
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            statusText.text = "Playback error: ${error.message ?: "Unknown error"}"
+            mediaController?.let(::renderPlayerState)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        buildScreen()
+    }
 
+    override fun onStart() {
+        super.onStart()
+        connectToPlaybackService()
+    }
+
+    override fun onStop() {
+        mediaController?.removeListener(playerListener)
+        mediaController = null
+
+        controllerFuture?.let { MediaController.releaseFuture(it) }
+        controllerFuture = null
+
+        super.onStop()
+    }
+
+    private fun buildScreen() {
         val spacing = (24 * resources.displayMetrics.density).toInt()
 
         val root = LinearLayout(this).apply {
@@ -36,33 +101,225 @@ class MainActivity : Activity() {
         }
 
         val subtitle = TextView(this).apply {
-            text = "Native Android player"
-            textSize = 18f
+            text = "Your independent music player"
+            textSize = 16f
             setTextColor(Color.rgb(190, 190, 190))
             setPadding(0, spacing / 3, 0, spacing)
         }
 
-        val statusTitle = TextView(this).apply {
-            text = "Project scaffold is ready"
-            textSize = 16f
-            setTextColor(Color.rgb(30, 215, 96))
+        selectedAudioText = TextView(this).apply {
+            text = "No audio selected"
+            textSize = 18f
+            setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, spacing / 2, 0, spacing / 3)
         }
 
-        val statusBody = TextView(this).apply {
-            text = "The Android app module is connected to the playback core. " +
-                "Media selection, background playback, and the playback interface " +
-                "are the next implementation steps."
+        statusText = TextView(this).apply {
+            text = "Connecting to playback service…"
             textSize = 14f
-            setTextColor(Color.rgb(215, 215, 215))
-            setPadding(0, spacing / 2, 0, 0)
+            setTextColor(Color.rgb(30, 215, 96))
+            setPadding(0, 0, 0, spacing)
+        }
+
+        val chooseButton = Button(this).apply {
+            text = "Choose audio file"
+            setOnClickListener { openAudioPicker() }
+        }
+
+        playPauseButton = Button(this).apply {
+            text = "Play"
+            isEnabled = false
+            setOnClickListener { togglePlayback() }
+        }
+
+        stopButton = Button(this).apply {
+            text = "Stop"
+            isEnabled = false
+            setOnClickListener { stopPlayback() }
+        }
+
+        val note = TextView(this).apply {
+            text = "Choose an audio file stored on your device. Playback is handled by a background media service, so it can continue when this screen is closed."
+            textSize = 13f
+            setTextColor(Color.rgb(165, 165, 165))
+            setPadding(0, spacing, 0, 0)
         }
 
         root.addView(title)
         root.addView(subtitle)
-        root.addView(statusTitle)
-        root.addView(statusBody)
+        root.addView(selectedAudioText)
+        root.addView(statusText)
+        root.addView(chooseButton, buttonLayout())
+        root.addView(playPauseButton, buttonLayout())
+        root.addView(stopButton, buttonLayout())
+        root.addView(note)
 
         setContentView(root)
+    }
+
+    private fun buttonLayout(): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            bottomMargin = (8 * resources.displayMetrics.density).toInt()
+        }
+
+    private fun connectToPlaybackService() {
+        val sessionToken = SessionToken(
+            this,
+            ComponentName(this, PlaybackService::class.java)
+        )
+        val future = MediaController.Builder(this, sessionToken).buildAsync()
+        controllerFuture = future
+
+        future.addListener({
+            if (controllerFuture !== future) {
+                return@addListener
+            }
+
+            try {
+                val connectedController = future.get()
+                mediaController = connectedController
+                connectedController.addListener(playerListener)
+
+                pendingUri?.let(::startPlayback)
+                renderPlayerState(connectedController)
+            } catch (error: Exception) {
+                statusText.text =
+                    "Could not connect to playback service: ${error.cause?.message ?: error.message}"
+            }
+        }, mainExecutor)
+    }
+
+    private fun openAudioPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "audio/*"
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            )
+        }
+        @Suppress("DEPRECATION")
+        startActivityForResult(intent, REQUEST_OPEN_AUDIO)
+    }
+
+    @Deprecated("Using the platform document picker keeps the initial scaffold dependency-light.")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode != REQUEST_OPEN_AUDIO || resultCode != RESULT_OK) return
+
+        val uri = data?.data ?: return
+        try {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (_: SecurityException) {
+            // Some document providers grant temporary access only. Playback
+            // can still work while that grant remains valid.
+        }
+
+        pendingUri = uri
+        selectedAudioText.text = displayName(uri)
+        if (mediaController != null) {
+            startPlayback(uri)
+        } else {
+            statusText.text = "Waiting for playback service…"
+        }
+    }
+
+    private fun startPlayback(uri: Uri) {
+        val controller = mediaController
+        if (controller == null) {
+            pendingUri = uri
+            statusText.text = "Waiting for playback service…"
+            return
+        }
+
+        val title = displayName(uri)
+        val metadata = MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist("Local audio")
+            .build()
+        val mediaItem = MediaItem.Builder()
+            .setUri(uri)
+            .setMediaMetadata(metadata)
+            .build()
+
+        pendingUri = null
+        selectedAudioText.text = title
+        statusText.text = "Preparing audio…"
+
+        controller.setMediaItem(mediaItem)
+        controller.prepare()
+        controller.play()
+        renderPlayerState(controller)
+    }
+
+    private fun togglePlayback() {
+        val controller = mediaController ?: return
+
+        if (controller.playbackState == Player.STATE_ENDED) {
+            controller.seekTo(0L)
+            controller.play()
+        } else if (controller.playWhenReady) {
+            controller.pause()
+        } else {
+            controller.play()
+        }
+
+        renderPlayerState(controller)
+    }
+
+    private fun stopPlayback() {
+        val controller = mediaController ?: return
+        controller.stop()
+        controller.clearMediaItems()
+        pendingUri = null
+        selectedAudioText.text = "No audio selected"
+        statusText.text = "Stopped"
+        renderPlayerState(controller)
+    }
+
+    private fun renderPlayerState(player: Player) {
+        val hasMedia = player.mediaItemCount > 0
+        playPauseButton.isEnabled = hasMedia
+        stopButton.isEnabled = hasMedia
+        playPauseButton.text = if (player.playWhenReady) "Pause" else "Play"
+
+        statusText.text = when (player.playbackState) {
+            Player.STATE_BUFFERING -> "Buffering…"
+            Player.STATE_READY -> if (player.isPlaying) "Playing" else "Ready"
+            Player.STATE_ENDED -> "Playback finished"
+            Player.STATE_IDLE -> if (hasMedia) "Ready to play" else "Connected — choose an audio file"
+            else -> "Playback state unavailable"
+        }
+
+        player.mediaMetadata.title?.let {
+            selectedAudioText.text = it
+        }
+    }
+
+    private fun displayName(uri: Uri): String {
+        val projection = arrayOf(OpenableColumns.DISPLAY_NAME)
+        contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) {
+                    val name = cursor.getString(index)
+                    if (!name.isNullOrBlank()) return name
+                }
+            }
+        }
+        return uri.lastPathSegment?.substringAfterLast('/') ?: "Selected audio"
+    }
+
+    private companion object {
+        const val REQUEST_OPEN_AUDIO = 4101
     }
 }
