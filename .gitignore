@@ -5,7 +5,7 @@ build/
 
 # Android
 local.properties
- captures/
+captures/
 .externalNativeBuild/
 .cxx/
 *.iml
