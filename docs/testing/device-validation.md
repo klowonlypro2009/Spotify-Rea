@@ -118,3 +118,16 @@ Do not upload private audio files, account tokens, or personally identifying med
 - [ ] Remove a track from a playlist and confirm it remains in the main library.
 - [ ] Rename a playlist and confirm the new name survives app restart.
 - [ ] Try removing the first and last tracks and confirm the playlist remains valid.
+
+
+## Metadata indexing and playback recovery
+
+- [ ] Import files with embedded title, artist, album, and cover art; verify indexing does not block the interface.
+- [ ] Confirm files without tags remain searchable by filename.
+- [ ] Search by artist and album, then open each browse group.
+- [ ] Confirm cached cover art appears in library rows after app restart.
+- [ ] Start a multi-track queue, seek into a track, enable shuffle/repeat, then close/reopen; verify queue, item, position, and modes restore.
+- [ ] Confirm previous play/pause intent is reflected after Activity reconnection.
+- [ ] Terminate service without Force Stop and use a Bluetooth/media-button control to request resumption.
+- [ ] Revoke a persisted document URI permission and confirm a playback error rather than an app crash.
+- [ ] Verify System UI resumption separately; MediaLibraryService is not implemented.

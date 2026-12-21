@@ -90,7 +90,9 @@ Version source notes and wrapper setup are in `docs/ANDROID_BUILD_SETUP.md`. The
 - `MainActivity.kt`: multi-select local audio document picker and a `MediaController` client with play/pause/stop, previous/next, append-to-queue, shuffle/repeat, queue editing, seek/progress UI, and a Now Playing panel that renders the current MediaItem's metadata.
 - `PlaybackService.kt`: service-owned metadata enrichment for the active local item. It reads embedded tags/artwork off the main thread and updates the current MediaItem metadata without interrupting playback when it is still active.
 - `LocalTrackMetadataResolver.kt`: bounded embedded-tag/artwork reader. Cover art is downsampled and JPEG-compressed to a maximum 512 KiB before being published to MediaSession metadata.
-- `LocalLibraryStore.kt`: app-private persistence for imported local audio URI references and saved playlists. Audio files remain in their original locations; the library stores references only.
+- `LocalLibraryStore.kt`: versioned persistence for URI references, embedded metadata, separate artwork-cache keys, playlists, and playback snapshots. Audio files remain in their original locations.
+- `LocalTrackMetadataResolver.kt`: bounded off-main-thread tag/artwork resolver used by both the service and library index.
+- `LocalMediaItemFactory`: builds Media3 queue items from indexed metadata.
 - `LocalLibraryCodecTest.kt`: JVM tests for versioned library serialization, playlist ordering, duplicate URI handling, malformed records, case-insensitive search, playlist edits, and edit boundaries.
 - `LocalLibraryFilter` and `LocalLibraryEditor`: pure Kotlin logic for searching saved track names/playlists and editing playlist names and track order.
 - `QueueSummary.kt`: pure Kotlin queue-position presentation model, covered by local unit tests.
@@ -144,3 +146,10 @@ docs/research/
 ## Queue management UI
 
 The current Activity renders queue rows directly from the connected Media3 Player; it does not maintain a duplicate mutable queue. Rows identify the current item, allow selecting a track, and expose remove plus one-step move-up/move-down controls. All mutating actions check `COMMAND_CHANGE_MEDIA_ITEMS`; selecting a non-current row checks `COMMAND_SEEK_TO_MEDIA_ITEM`. Manual reorder controls are disabled while shuffle is active because the panel presents playlist order, not a separately resolved shuffle traversal. Queue action boundary rules are covered by pure Kotlin tests. Physical-device validation is still required.
+
+
+## Metadata index and playback recovery milestone
+
+Embedded title, artist, and album metadata is indexed asynchronously for imported library tracks. The library codec is version 2 and reads existing version-1 preferences. Search covers filenames and embedded tags, with selectable artist and album groups. Compressed cover art is stored as separate app-private JPEG cache files; only a SHA-256-derived cache filename is stored in preferences.
+
+Playback snapshots store the local URI queue, current index and position, shuffle/repeat modes, and play intent. Activity reconnection can rebuild an empty player from the snapshot. MediaSessionService registers Media3's MediaButtonReceiver and implements onPlaybackResumption for explicit media-button requests after service recreation. The app does not yet use MediaLibraryService, so Android's dedicated System UI resumption notification is not claimed. Physical-device validation remains outstanding.

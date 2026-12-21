@@ -52,6 +52,9 @@ class MainActivity : Activity() {
     private var playbackErrorMessage: String? = null
     private var pendingUris: List<Uri> = emptyList()
     private var pendingAppend = false
+    private var selectedArtistFilter: String? = null
+    private var selectedAlbumFilter: String? = null
+    private val pendingMetadataUris = mutableSetOf<String>()
 
     private lateinit var artworkView: ImageView
     private lateinit var selectedAudioText: TextView
@@ -86,6 +89,10 @@ class MainActivity : Activity() {
     private val artworkExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "track-metadata").apply { isDaemon = true }
     }
+    private val metadataIndexExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "library-metadata-index").apply { isDaemon = true }
+    }
+    private val metadataResolver by lazy { LocalTrackMetadataResolver(applicationContext) }
     private val progressHandler = Handler(Looper.getMainLooper())
 
     private val progressUpdater = object : Runnable {
@@ -133,6 +140,7 @@ class MainActivity : Activity() {
         libraryStore = LocalLibraryStore(applicationContext)
         buildScreen()
         renderLibrary()
+        indexUnresolvedLibraryTracks()
     }
 
     override fun onStart() {
@@ -155,7 +163,9 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         metadataRequestId++
+        metadataIndexExecutor.shutdownNow()
         artworkExecutor.shutdownNow()
+        pendingMetadataUris.clear()
         super.onDestroy()
     }
 
@@ -375,7 +385,7 @@ class MainActivity : Activity() {
         }
 
         librarySearchInput = EditText(this).apply {
-            hint = "Search tracks and playlists"
+            hint = "Search tracks, artists, albums and playlists"
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT
             addTextChangedListener(object : TextWatcher {
@@ -581,6 +591,7 @@ class MainActivity : Activity() {
                 if (pendingUris.isNotEmpty()) {
                     startQueue(pendingUris, append = pendingAppend)
                 } else {
+                    restorePlaybackIfNeeded(connectedController)
                     renderPlayerState(connectedController)
                     loadTrackPresentation(connectedController.currentMediaItem)
                 }
@@ -590,6 +601,25 @@ class MainActivity : Activity() {
             }
         }, mainExecutor)
     }
+
+    private fun restorePlaybackIfNeeded(controller: MediaController) {
+        if (controller.mediaItemCount > 0) return
+        val saved = PlaybackSnapshotStore(applicationContext).snapshot() ?: return
+        val tracks = libraryStore.snapshot().tracks.associateBy { it.uri }
+        val items = saved.queueUris.mapNotNull { uriText ->
+            val uri = runCatching { Uri.parse(uriText) }.getOrNull() ?: return@mapNotNull null
+            val track = tracks[uriText] ?: LocalLibraryTrack(uriText, uri.lastPathSegment ?: "Selected audio")
+            LocalMediaItemFactory.create(uri, track)
+        }
+        if (items.isEmpty()) return
+        controller.setMediaItems(items, saved.currentIndex.coerceIn(0, items.lastIndex), saved.positionMs)
+        controller.shuffleModeEnabled = saved.shuffleEnabled
+        controller.repeatMode = saved.repeatMode
+        controller.prepare()
+        if (saved.wasPlaying) controller.play()
+        statusText.text = "Restored your previous queue"
+    }
+
 
     private fun openAudioPicker(requestCode: Int) {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -647,6 +677,7 @@ class MainActivity : Activity() {
             LocalLibraryTrack(uri = uri.toString(), displayName = displayName(uri))
         }
         libraryStore.addTracks(importedTracks)
+        indexLibraryTracks(importedTracks)
         renderLibrary()
 
         if (importOnly) {
@@ -678,24 +709,15 @@ class MainActivity : Activity() {
 
         if (uris.isEmpty()) return
 
-        libraryStore.addTracks(
-            uris.map { uri ->
-                LocalLibraryTrack(uri = uri.toString(), displayName = displayName(uri))
-            }
-        )
+        val addedTracks = uris.map { uri ->
+            LocalLibraryTrack(uri = uri.toString(), displayName = displayName(uri))
+        }
+        libraryStore.addTracks(addedTracks)
+        indexLibraryTracks(addedTracks)
         renderLibrary()
-
+        val savedTracks = libraryStore.snapshot().tracks.associateBy { it.uri }
         val mediaItems = uris.map { uri ->
-            val metadata = MediaMetadata.Builder()
-                .setTitle(displayName(uri))
-                .setArtist("Local audio")
-                .build()
-
-            MediaItem.Builder()
-                .setMediaId(uri.toString())
-                .setUri(uri)
-                .setMediaMetadata(metadata)
-                .build()
+            LocalMediaItemFactory.create(uri, savedTracks[uri.toString()])
         }
 
         pendingUris = emptyList()
@@ -732,92 +754,157 @@ class MainActivity : Activity() {
         libraryRows.removeAllViews()
         val allItems = libraryStore.snapshot()
         val query = librarySearchInput.text?.toString().orEmpty()
-        val snapshot = LocalLibraryFilter.filter(allItems, query)
-        librarySummaryText.text =
-            "${allItems.tracks.size} saved tracks • ${allItems.playlists.size} playlists"
+        val snapshot = LocalLibraryFilter.filter(allItems, query, selectedArtistFilter, selectedAlbumFilter)
+        librarySummaryText.text = allItems.tracks.size.toString() + " saved tracks • " +
+            allItems.playlists.size + " playlists"
         libraryToggleButton.text = if (libraryPanel.visibility == View.VISIBLE) {
             "Close music library"
+        } else "Open music library (" + allItems.tracks.size + ")"
+
+        if (selectedArtistFilter != null || selectedAlbumFilter != null) {
+            val selected = selectedArtistFilter ?: selectedAlbumFilter.orEmpty()
+            libraryRows.addView(Button(this).apply {
+                text = "← All tracks • " + selected
+                isAllCaps = false
+                setOnClickListener {
+                    selectedArtistFilter = null
+                    selectedAlbumFilter = null
+                    renderLibrary()
+                }
+            })
         } else {
-            "Open music library (${allItems.tracks.size})"
+            addLibrarySectionHeading("Browse artists")
+            val artists = LocalLibraryFilter.groupByArtist(snapshot.tracks)
+            if (artists.isEmpty()) addLibraryEmptyMessage("Artist browsing appears as embedded tags are indexed.")
+            else artists.forEach { addLibraryGroupRow(it, true) }
+            addLibrarySectionHeading("Browse albums")
+            val albums = LocalLibraryFilter.groupByAlbum(snapshot.tracks)
+            if (albums.isEmpty()) addLibraryEmptyMessage("Album browsing appears as embedded tags are indexed.")
+            else albums.forEach { addLibraryGroupRow(it, false) }
         }
 
         addLibrarySectionHeading("Your tracks")
         if (snapshot.tracks.isEmpty()) {
-            addLibraryEmptyMessage(
-                if (query.isBlank()) {
-                    "No saved tracks yet. Import audio files to build your library."
-                } else {
-                    "No tracks match “$query”."
-                }
-            )
-        } else {
-            snapshot.tracks.forEach(::addLibraryTrackRow)
-        }
+            addLibraryEmptyMessage(if (query.isBlank()) {
+                "No saved tracks yet. Import audio files to build your library."
+            } else "No tracks match “" + query + "”.")
+        } else snapshot.tracks.forEach(::addLibraryTrackRow)
 
         addLibrarySectionHeading("Your playlists")
         if (snapshot.playlists.isEmpty()) {
-            addLibraryEmptyMessage(
-                if (query.isBlank()) {
-                    "Create a playlist, then save your current queue into it."
-                } else {
-                    "No playlists match “$query”."
+            addLibraryEmptyMessage(if (query.isBlank()) {
+                "Create a playlist, then save your current queue into it."
+            } else "No playlists match “" + query + "”.")
+        } else snapshot.playlists.forEach(::addLibraryPlaylistRow)
+    }
+
+    private fun addLibraryGroupRow(group: LibraryGroup, isArtist: Boolean) {
+        libraryRows.addView(Button(this).apply {
+            text = group.name + "  •  " + group.tracks.size + " tracks"
+            isAllCaps = false
+            textSize = 13f
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            setOnClickListener {
+                selectedArtistFilter = if (isArtist) group.name else null
+                selectedAlbumFilter = if (isArtist) null else group.name
+                renderLibrary()
+            }
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+    }
+
+    private fun indexUnresolvedLibraryTracks() {
+        indexLibraryTracks(libraryStore.snapshot().tracks.filterNot { it.metadataIndexed })
+    }
+
+    private fun indexLibraryTracks(tracks: List<LocalLibraryTrack>) {
+        val candidates = synchronized(pendingMetadataUris) {
+            tracks.filter { !it.metadataIndexed && pendingMetadataUris.add(it.uri) }
+        }
+        if (candidates.isEmpty()) return
+        metadataIndexExecutor.execute {
+            candidates.forEach { track ->
+                try {
+                    val resolved = metadataResolver.resolveTrack(Uri.parse(track.uri), track.displayName)
+                    val artworkKey = resolved.artworkData?.let { libraryStore.saveArtwork(track.uri, it) }
+                    libraryStore.updateTrackMetadata(
+                        track.uri, resolved.title, resolved.artist, resolved.album, artworkKey
+                    )
+                } catch (_: Exception) {
+                    libraryStore.updateTrackMetadata(track.uri, track.displayName, null, null, null)
+                } finally {
+                    synchronized(pendingMetadataUris) { pendingMetadataUris.remove(track.uri) }
+                    runOnUiThread { if (!isFinishing && !isDestroyed) renderLibrary() }
                 }
-            )
-        } else {
-            snapshot.playlists.forEach(::addLibraryPlaylistRow)
+            }
         }
     }
 
-    private fun addLibrarySectionHeading(label: String) {
-        libraryRows.addView(TextView(this).apply {
-            text = label
-            textSize = 16f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(30, 215, 96))
-            setPadding(0, dp(10), 0, dp(4))
-        })
+    private fun loadLibraryArtwork(track: LocalLibraryTrack, view: ImageView) {
+        val key = track.artworkKey
+        view.tag = key
+        view.setImageResource(android.R.drawable.ic_media_play)
+        if (key == null) return
+        artworkExecutor.execute {
+            val bitmap = libraryStore.artworkFile(key)?.let { BitmapFactory.decodeFile(it.absolutePath) }
+            runOnUiThread {
+                if (isDestroyed || view.tag != key) {
+                    bitmap?.takeUnless { it.isRecycled }?.recycle()
+                    return@runOnUiThread
+                }
+                if (bitmap != null) view.setImageBitmap(bitmap)
+            }
+        }
     }
 
-    private fun addLibraryEmptyMessage(message: String) {
-        libraryRows.addView(TextView(this).apply {
-            text = message
-            textSize = 13f
-            setTextColor(Color.rgb(165, 165, 165))
-            setPadding(dp(4), dp(6), dp(4), dp(8))
-        })
-    }
 
     private fun addLibraryTrackRow(track: LocalLibraryTrack) {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(2), dp(4), dp(2))
+            setPadding(dp(4), dp(3), dp(4), dp(3))
         }
-        row.addView(
-            TextView(this).apply {
-                text = track.displayName
-                textSize = 13f
-                setTextColor(Color.WHITE)
-                maxLines = 2
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                gravity = Gravity.CENTER_VERTICAL
-            },
-            LinearLayout.LayoutParams(0, dp(46), 1f)
-        )
-        row.addView(
-            createQueueActionButton("Play", "Play ${track.displayName}", true) {
-                startQueue(listOf(Uri.parse(track.uri)))
-            },
-            LinearLayout.LayoutParams(dp(58), LinearLayout.LayoutParams.WRAP_CONTENT)
-        )
-        row.addView(
-            createQueueActionButton("+Q", "Add ${track.displayName} to queue", true) {
-                startQueue(listOf(Uri.parse(track.uri)), append = true)
-            },
-            LinearLayout.LayoutParams(dp(48), LinearLayout.LayoutParams.WRAP_CONTENT)
-        )
+        val artwork = ImageView(this).apply {
+            contentDescription = "Artwork for " + track.displayTitle
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(Color.rgb(38, 38, 38))
+        }
+        row.addView(artwork, LinearLayout.LayoutParams(dp(48), dp(48)))
+        loadLibraryArtwork(track, artwork)
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), 0, dp(4), 0)
+        }
+        details.addView(TextView(this).apply {
+            text = track.displayTitle
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        val subtitle = listOfNotNull(
+            track.artist?.takeIf(String::isNotBlank),
+            track.album?.takeIf(String::isNotBlank)
+        ).joinToString(" • ").ifBlank { track.displayName }
+        details.addView(TextView(this).apply {
+            text = subtitle
+            textSize = 11f
+            setTextColor(Color.rgb(165, 165, 165))
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        row.addView(details, LinearLayout.LayoutParams(0, dp(54), 1f))
+        row.addView(createQueueActionButton("Play", "Play " + track.displayTitle, true) {
+            startQueue(listOf(Uri.parse(track.uri)))
+        }, LinearLayout.LayoutParams(dp(58), LinearLayout.LayoutParams.WRAP_CONTENT))
+        row.addView(createQueueActionButton("+Q", "Add " + track.displayTitle + " to queue", true) {
+            startQueue(listOf(Uri.parse(track.uri)), append = true)
+        }, LinearLayout.LayoutParams(dp(48), LinearLayout.LayoutParams.WRAP_CONTENT))
         libraryRows.addView(row)
     }
+
 
     private fun addLibraryPlaylistRow(playlist: SavedPlaylist) {
         val row = LinearLayout(this).apply {

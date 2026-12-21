@@ -134,6 +134,83 @@ class LocalLibraryCodecTest {
     }
 
     @Test
+    fun versionTwoRoundTripPreservesMetadataAndArtworkKey() {
+        val snapshot = LocalLibrarySnapshot(
+            listOf(LocalLibraryTrack(
+                "content://audio/one", "renamed.mp3", "Song title", "Artist name",
+                "Album name", "a".repeat(64) + ".jpg", true
+            )), emptyList()
+        )
+        assertEquals(snapshot, LocalLibraryCodec.decode(LocalLibraryCodec.encode(snapshot)))
+    }
+
+    @Test
+    fun legacyVersionOneRecordsRemainReadable() {
+        val encoder = java.util.Base64.getUrlEncoder().withoutPadding()
+        val legacy = "spotify-rea-library-v1\\nT\\t" +
+            encoder.encodeToString("content://audio/old".toByteArray()) + "\\t" +
+            encoder.encodeToString("Old track.mp3".toByteArray())
+        val track = LocalLibraryCodec.decode(legacy).tracks.single()
+        assertEquals(LocalLibraryTrack("content://audio/old", "Old track.mp3"), track)
+        assertEquals(false, track.metadataIndexed)
+    }
+
+    @Test
+    fun searchMatchesEmbeddedArtistAndAlbum() {
+        val snapshot = LocalLibrarySnapshot(listOf(
+            LocalLibraryTrack("a", "one.mp3", "First Song", "Artist A", "Album X"),
+            LocalLibraryTrack("b", "two.mp3", "Second Song", "Artist B", "Album Y")
+        ), emptyList())
+        assertEquals(listOf("a"), LocalLibraryFilter.filter(snapshot, "artist a").tracks.map { it.uri })
+        assertEquals(listOf("b"), LocalLibraryFilter.filter(snapshot, "album y").tracks.map { it.uri })
+    }
+
+    @Test
+    fun artistAndAlbumGroupsAreSorted() {
+        val tracks = listOf(
+            LocalLibraryTrack("a", "one.mp3", artist = "Zulu", album = "B"),
+            LocalLibraryTrack("b", "two.mp3", artist = "Alpha", album = "A"),
+            LocalLibraryTrack("c", "three.mp3", artist = "Zulu", album = "A")
+        )
+        assertEquals(listOf("Alpha", "Zulu"), LocalLibraryFilter.groupByArtist(tracks).map { it.name })
+        assertEquals(listOf("A", "B"), LocalLibraryFilter.groupByAlbum(tracks).map { it.name })
+    }
+
+    @Test
+    fun blankSearchKeepsEmptyPlaylistsVisible() {
+        val snapshot = LocalLibrarySnapshot(emptyList(), listOf(SavedPlaylist("p", "Empty", emptyList())))
+        assertEquals(snapshot.playlists, LocalLibraryFilter.filter(snapshot, "").playlists)
+    }
+
+    @Test
+    fun artistAndAlbumFiltersCanBeCombinedWithSearch() {
+        val snapshot = LocalLibrarySnapshot(listOf(
+            LocalLibraryTrack("a", "one.mp3", "First Song", "Artist A", "Album X"),
+            LocalLibraryTrack("b", "two.mp3", "Second Song", "Artist A", "Album Y")
+        ), emptyList())
+        val filtered = LocalLibraryFilter.filter(snapshot, "song", "Artist A", "Album Y")
+        assertEquals(listOf("b"), filtered.tracks.map { it.uri })
+    }
+
+    @Test
+    fun playbackSnapshotRoundTripsQueuePositionAndModes() {
+        val snapshot = PlaybackSnapshot(
+            listOf("content://audio/one", "content://audio/two"), 1, 91_250L, true, 2, true
+        )
+        assertEquals(snapshot, PlaybackSnapshotCodec.decode(PlaybackSnapshotCodec.encode(snapshot)))
+    }
+
+    @Test
+    fun playbackSnapshotClampsIndexAndPreservesDuplicates() {
+        val snapshot = PlaybackSnapshot(
+            listOf("content://audio/one", "content://audio/one"), 99, 10L, false, 1, false
+        )
+        val decoded = PlaybackSnapshotCodec.decode(PlaybackSnapshotCodec.encode(snapshot))
+        assertEquals(1, decoded?.currentIndex)
+        assertEquals(snapshot.queueUris, decoded?.queueUris)
+    }
+
+    @Test
     fun malformedRecordsAreSkippedWithoutLosingValidOnes() {
         val encoded = LocalLibraryCodec.encode(
             LocalLibrarySnapshot(
