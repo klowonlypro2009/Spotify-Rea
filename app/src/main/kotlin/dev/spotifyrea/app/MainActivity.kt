@@ -759,7 +759,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(9), dp(7), dp(10), dp(7))
-            background = roundedBackground(Color.rgb(35, 35, 35), dp(9))
+            background = roundedBackground(Color.rgb(28, 111, 78), dp(9))
             visibility = View.GONE
         }
         miniArtworkView = ImageView(this).apply {
@@ -794,12 +794,20 @@ class MainActivity : Activity() {
         miniPlayButton = Button(this).apply {
             text = "▶"
             isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.TRANSPARENT)
             contentDescription = "Play or pause"
             setOnClickListener { togglePlayback() }
         }
         val miniQueueButton = Button(this).apply {
             text = "≡"
             isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.TRANSPARENT)
             contentDescription = "Open queue"
             setOnClickListener { queuePanel.visibility = View.VISIBLE; showPage("player") }
         }
@@ -887,9 +895,28 @@ class MainActivity : Activity() {
         miniPlayer.visibility = if (isPlayer || mediaController?.mediaItemCount.orZero() == 0) {
             View.GONE
         } else View.VISIBLE
+        updateNavigationSelection()
         if (page == "search") librarySearchInput.requestFocus()
         if (page == "player") mediaController?.let(::renderPlayerState)
         if (page == "home") renderHomeFeed()
+    }
+
+    private fun updateNavigationSelection() {
+        if (!::bottomNavigation.isInitialized) return
+        val selected = when (currentPage) {
+            "search" -> "Search"
+            "library" -> "Your Library"
+            else -> "Home"
+        }
+        for (index in 0 until bottomNavigation.childCount) {
+            val item = bottomNavigation.getChildAt(index) as? LinearLayout ?: continue
+            val icon = item.getChildAt(0) as? TextView ?: continue
+            val label = item.getChildAt(1) as? TextView ?: continue
+            val active = label.text.toString() == selected
+            val tint = if (active) Color.rgb(30, 215, 96) else Color.rgb(175, 175, 175)
+            icon.setTextColor(tint)
+            label.setTextColor(tint)
+        }
     }
 
     private fun Int?.orZero(): Int = this ?: 0
@@ -923,7 +950,55 @@ class MainActivity : Activity() {
                 setOnClickListener { openAudioPicker(REQUEST_OPEN_AUDIO) }
             })
             homeRows.addView(empty)
-        } else tracks.forEach { track ->
+        } else {
+            val carousel = HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+            }
+            val carouselItems = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            tracks.forEach { track ->
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, 0, dp(10), 0)
+                    setOnClickListener { startQueue(listOf(Uri.parse(track.uri))) }
+                }
+                val cover = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    setBackgroundColor(Color.rgb(42, 42, 42))
+                    setImageResource(android.R.drawable.ic_menu_gallery)
+                    contentDescription = "Artwork for " + track.displayTitle
+                }
+                card.addView(cover, LinearLayout.LayoutParams(dp(132), dp(132)))
+                loadLibraryArtwork(track, cover)
+                card.addView(TextView(this).apply {
+                    text = track.displayTitle
+                    textSize = 12f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.WHITE)
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(0, dp(7), 0, dp(2))
+                }, LinearLayout.LayoutParams(dp(132), LinearLayout.LayoutParams.WRAP_CONTENT))
+                card.addView(TextView(this).apply {
+                    text = listOfNotNull(track.artist, track.album).joinToString(" • ")
+                        .ifBlank { track.displayName }
+                    textSize = 10f
+                    setTextColor(Color.rgb(160, 160, 160))
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                }, LinearLayout.LayoutParams(dp(132), LinearLayout.LayoutParams.WRAP_CONTENT))
+                carouselItems.addView(card)
+            }
+            carousel.addView(carouselItems)
+            homeRows.addView(carousel, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(15) })
+            homeRows.addView(sectionHeading("Your tracks").apply {
+                textSize = 16f
+                setPadding(0, 0, 0, dp(5))
+            })
+            tracks.forEach { track ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -973,6 +1048,7 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(1)
             ))
+            }
         }
         if (snapshot.playlists.isNotEmpty()) {
             val heading = sectionHeading("Your playlists")
@@ -1693,12 +1769,9 @@ class MainActivity : Activity() {
         updateQueueToggleLabel(player)
         renderQueue(player)
 
-        playPauseButton.text =
-            if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) {
-                "Pause"
-            } else {
-                "Play"
-            }
+        val isPlaying = player.playWhenReady && player.playbackState != Player.STATE_ENDED
+        playPauseButton.text = if (isPlaying) "Ⅱ" else "▶"
+        playPauseButton.contentDescription = if (isPlaying) "Pause playback" else "Play playback"
         updateProgress(player)
         updateMiniPlayer(player)
 

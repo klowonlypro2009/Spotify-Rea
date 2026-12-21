@@ -210,3 +210,17 @@ Follow-up UI pass:
 - Use compact transport glyphs for previous/play/next and keep accessible content descriptions.
 - Improve disabled button contrast and reduce the appearance of a green disabled primary action.
 - Keep this as a first corrective pass; it is not a claim that the UI is now polished. A new phone screenshot and device validation are required.
+
+
+## Classic interface implementation — 2026-12-21
+
+The user's selected direction is the **Classic** look from the Orpheon reference. The first clean-room implementation is committed in Spotify REA's own programmatic Android Views code. It uses the Orpheon Classic screenshots as visual references, but does not copy Orpheon source code, third-party source, brand assets, or artwork.
+
+Initial Classic UI:
+- Home landing page with category chips, two-column quick links, a horizontal album-art carousel for locally indexed tracks, recent track rows, and playlist rows.
+- Search and Your Library bottom-navigation destinations backed by the existing local library index/search and playlist editing code.
+- Persistent green-tinted mini-player with current artwork, title, artist/album and play/pause/queue controls.
+- Separate full-screen player with cover artwork over a dark green gradient, metadata, seek bar, elapsed/total time, transport controls, shuffle/repeat and an Up Next queue.
+- Existing Media3 PlaybackService, session/controller ownership, persisted local library, file picker, metadata resolver, and queue editor remain in place.
+
+The first source commit is `90504734ede289e640a4042b1332b540aea0f55b`; a follow-up refinement is recorded in the current branch history. CI verifies compile/tests/APK packaging, but visual quality and interaction still require a fresh physical-phone screenshot. Artist, album and playlist-specific detail pages and settings are not complete yet.

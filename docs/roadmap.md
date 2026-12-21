@@ -81,7 +81,8 @@ This roadmap separates research closure from implementation. A phase is complete
 
 - [x] Add the first Now Playing card implementation (CI verified).
 - [x] Reduce oversized artwork and tighten the empty-state player hierarchy after first real-device screenshot review (CI verification pending; physical-device visual validation remains).
-- [ ] Complete the broader playback UI and media-library experience, including refined library navigation and accessibility checks.
+- [x] Add the first Classic-inspired navigation shell: Home, Search, Library, persistent mini-player, album-art carousel, and full-screen player (CI verified; device screenshot review remains).
+- [ ] Add dedicated artist, album, and playlist detail surfaces, plus a refined settings screen and accessibility checks.
 - [ ] Add accessibility, notification/media controls, and background playback behavior.
 - [x] Publish a persistent preview APK from successful main-branch CI builds and retain the development signing certificate between preview builds (automated publication verified in run #63; repeat cache-restore verification is running in the next build).
 - [ ] Add device/API-level testing, privacy review, and production release documentation.
