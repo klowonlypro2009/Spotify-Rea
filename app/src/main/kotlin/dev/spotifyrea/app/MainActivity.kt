@@ -138,7 +138,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(spacing, spacing, spacing, spacing)
         }
-        content.addView(content)
+        root.addView(content)
 
         val title = TextView(this).apply {
             text = "Spotify REA"
