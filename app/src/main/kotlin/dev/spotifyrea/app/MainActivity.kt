@@ -190,15 +190,15 @@ class MainActivity : Activity() {
 
         val title = TextView(this).apply {
             text = "Spotify REA"
-            textSize = 30f
+            textSize = 28f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
         }
 
         val subtitle = TextView(this).apply {
             text = "Your independent music player"
-            textSize = 16f
-            setTextColor(Color.rgb(190, 190, 190))
+            textSize = 15f
+            setTextColor(Color.rgb(170, 170, 170))
             setPadding(0, spacing / 3, 0, spacing)
         }
 
@@ -210,12 +210,12 @@ class MainActivity : Activity() {
                 cornerRadius = dp(16).toFloat()
             }
             clipToOutline = true
-            setImageResource(android.R.drawable.ic_media_play)
+            setImageResource(android.R.drawable.ic_menu_gallery)
         }
 
         selectedAudioText = TextView(this).apply {
             text = "No audio selected"
-            textSize = 21f
+            textSize = 19f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
@@ -226,7 +226,7 @@ class MainActivity : Activity() {
 
         trackDetailsText = TextView(this).apply {
             text = "Choose an audio file to see its details"
-            textSize = 14f
+            textSize = 13f
             setTextColor(Color.rgb(175, 175, 175))
             gravity = Gravity.CENTER
             maxLines = 2
@@ -358,10 +358,10 @@ class MainActivity : Activity() {
 
         statusText = TextView(this).apply {
             text = "Connecting to playback service…"
-            textSize = 13f
+            textSize = 12f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(30, 215, 96))
-            setPadding(0, spacing / 3, 0, spacing / 3)
+            setPadding(0, dp(5), 0, dp(5))
         }
 
         val chooseButton = Button(this).apply {
@@ -458,20 +458,21 @@ class MainActivity : Activity() {
         )
 
         playPauseButton = Button(this).apply {
-            text = "Play"
+            text = "▶"
             isEnabled = false
+            contentDescription = "Play"
             setOnClickListener { togglePlayback() }
         }
 
         previousButton = Button(this).apply {
-            text = "Previous"
+            text = "⏮"
             isEnabled = false
             contentDescription = "Previous track"
             setOnClickListener { mediaController?.seekToPreviousMediaItem() }
         }
 
         nextButton = Button(this).apply {
-            text = "Next"
+            text = "⏭"
             isEnabled = false
             contentDescription = "Next track"
             setOnClickListener { mediaController?.seekToNextMediaItem() }
@@ -500,7 +501,7 @@ class MainActivity : Activity() {
         }
 
         shuffleButton = Button(this).apply {
-            text = "Shuffle off"
+            text = "Shuffle"
             isEnabled = false
             setOnClickListener {
                 val controller = mediaController ?: return@setOnClickListener
@@ -510,7 +511,7 @@ class MainActivity : Activity() {
         }
 
         repeatButton = Button(this).apply {
-            text = "Repeat off"
+            text = "Repeat"
             isEnabled = false
             setOnClickListener {
                 val controller = mediaController ?: return@setOnClickListener
@@ -549,23 +550,23 @@ class MainActivity : Activity() {
 
         val nowPlayingHeading = TextView(this).apply {
             text = "NOW PLAYING"
-            textSize = 11f
-            letterSpacing = 0.12f
+            textSize = 10f
+            letterSpacing = 0.16f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.rgb(30, 215, 96))
             gravity = Gravity.CENTER
         }
         val artworkSize = minOf(
-            dp(288),
-            (resources.displayMetrics.widthPixels - spacing * 2 - dp(36)).coerceAtLeast(dp(180))
+            dp(208),
+            (resources.displayMetrics.widthPixels - spacing * 2 - dp(32)).coerceAtLeast(dp(160))
         )
         val nowPlayingPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(18), dp(18), dp(18), dp(16))
+            setPadding(dp(16), dp(14), dp(16), dp(14))
             background = GradientDrawable().apply {
                 setColor(Color.rgb(25, 25, 25))
-                cornerRadius = dp(22).toFloat()
+                cornerRadius = dp(18).toFloat()
                 setStroke(dp(1), Color.rgb(48, 48, 48))
             }
             elevation = dp(3).toFloat()
@@ -573,8 +574,8 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ))
             addView(artworkView, LinearLayout.LayoutParams(artworkSize, artworkSize).apply {
-                topMargin = dp(14)
-                bottomMargin = dp(10)
+                topMargin = dp(10)
+                bottomMargin = dp(8)
                 gravity = Gravity.CENTER
             })
             addView(selectedAudioText, LinearLayout.LayoutParams(
@@ -611,7 +612,7 @@ class MainActivity : Activity() {
         content.addView(subtitle)
         content.addView(nowPlayingPanel, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(18) })
+        ).apply { bottomMargin = dp(14) })
         content.addView(queueText)
         content.addView(queueToggleButton, buttonLayout())
         content.addView(queuePanel, buttonLayout())
@@ -628,12 +629,13 @@ class MainActivity : Activity() {
     private fun styleControlButton(button: Button, primary: Boolean = false) {
         button.isAllCaps = false
         button.textSize = 14f
-        button.minHeight = dp(46)
+        button.minHeight = dp(42)
+        button.minimumHeight = dp(42)
         button.setPadding(dp(10), dp(8), dp(10), dp(8))
         val enabledText = if (primary) Color.rgb(8, 22, 13) else Color.WHITE
         button.setTextColor(ColorStateList(
             arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
-            intArrayOf(Color.rgb(128, 128, 128), enabledText)
+            intArrayOf(Color.rgb(165, 165, 165), enabledText)
         ))
         button.backgroundTintList = null
         fun shape(color: Int, focused: Boolean = false) = GradientDrawable().apply {
@@ -642,7 +644,7 @@ class MainActivity : Activity() {
             if (focused) setStroke(dp(2), Color.rgb(30, 215, 96))
         }
         val enabledColor = if (primary) Color.rgb(30, 215, 96) else Color.rgb(48, 48, 48)
-        val disabledColor = if (primary) Color.rgb(48, 78, 58) else Color.rgb(36, 36, 36)
+        val disabledColor = Color.rgb(43, 43, 43)
         val states = StateListDrawable().apply {
             addState(intArrayOf(-android.R.attr.state_enabled), shape(disabledColor))
             addState(intArrayOf(android.R.attr.state_focused), shape(enabledColor, focused = true))

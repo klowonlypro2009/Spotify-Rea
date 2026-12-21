@@ -197,3 +197,16 @@ This is a development signing key for preview builds, not a production signing k
 - First-run signing-cache logs show a cache miss followed by a successful save of `spotify-rea-preview-debug-signing-v1`. The next successful CI run must confirm a cache hit before treating repeat-install continuity as verified.
 - The Actions fallback artifact now has a 30-day retention period. The preview release is the permanent download path.
 - This verifies automated build and publication, not installation or playback on a physical device. Minimum Android version remains API 26 (Android 8.0), and device validation is still required.
+
+
+## UI screenshot review — 2026-12-21
+
+The user installed and shared a screenshot of the app on a physical phone. The first Now Playing implementation was judged visibly poor: the 288dp artwork placeholder dominated the viewport, the play glyph was oversized in the empty state, the card consumed excessive vertical space, and disabled controls looked uniformly dead. This is a confirmed visual review finding, not a hypothetical checklist item.
+
+Follow-up UI pass:
+- Reduce the maximum artwork dimension from 288dp to 208dp.
+- Tighten card padding and artwork margins.
+- Use a neutral gallery placeholder instead of a large play triangle when no art exists.
+- Use compact transport glyphs for previous/play/next and keep accessible content descriptions.
+- Improve disabled button contrast and reduce the appearance of a green disabled primary action.
+- Keep this as a first corrective pass; it is not a claim that the UI is now polished. A new phone screenshot and device validation are required.

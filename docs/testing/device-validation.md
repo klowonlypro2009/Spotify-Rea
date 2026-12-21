@@ -17,6 +17,9 @@ Record the following before testing:
 
 ## Now Playing screen
 
+- [ ] Confirm the compact artwork size and tighter Now Playing layout on a narrow portrait device; empty-state art must not dominate the screen.
+- [ ] Confirm disabled transport controls remain readable without looking active when the queue is empty.
+
 - [ ] Confirm the Now Playing card fits without horizontal clipping on the smallest supported portrait screen.
 - [ ] Rotate to landscape and confirm the card and controls remain reachable by scrolling.
 - [ ] Confirm embedded cover art fills the rounded artwork area without distortion or stale images during rapid track changes.
