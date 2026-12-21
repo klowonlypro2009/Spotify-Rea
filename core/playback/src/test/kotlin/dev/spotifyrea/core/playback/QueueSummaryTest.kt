@@ -12,6 +12,12 @@ class QueueSummaryTest {
     }
 
     @Test
+    fun emptyPlayerTimelineNormalizesTransientZeroIndex() {
+        val summary = QueueSummary.fromPlayerState(itemCount = 0, currentIndex = 0)
+        assertEquals("Queue empty", summary.label)
+    }
+
+    @Test
     fun activeTrackShowsOneBasedPosition() {
         val summary = QueueSummary(itemCount = 4, currentIndex = 2)
         assertEquals("Track 3 of 4", summary.label)

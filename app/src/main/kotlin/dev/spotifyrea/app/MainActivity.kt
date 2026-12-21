@@ -1301,7 +1301,7 @@ class MainActivity : Activity() {
             else -> "Repeat off"
         }
 
-        queueText.text = QueueSummary(
+        queueText.text = QueueSummary.fromPlayerState(
             itemCount = player.mediaItemCount,
             currentIndex = player.currentMediaItemIndex
         ).label

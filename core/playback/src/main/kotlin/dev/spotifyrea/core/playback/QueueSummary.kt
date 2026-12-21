@@ -29,7 +29,18 @@ data class QueueSummary(
             else -> "Track ${currentIndex + 1} of $itemCount"
         }
 
-    private companion object {
+    companion object {
         const val INDEX_UNSET = -1
+
+        /**
+         * MediaController can briefly expose index 0 while its empty timeline
+         * is being synchronized. Normalize that transient state at the UI
+         * boundary so an empty playlist always uses INDEX_UNSET.
+         */
+        fun fromPlayerState(itemCount: Int, currentIndex: Int): QueueSummary =
+            QueueSummary(
+                itemCount = itemCount,
+                currentIndex = if (itemCount == 0) INDEX_UNSET else currentIndex
+            )
     }
 }
