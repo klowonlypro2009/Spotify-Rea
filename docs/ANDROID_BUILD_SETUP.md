@@ -13,7 +13,7 @@ This file records the initial toolchain chosen for the native Spotify REA projec
 | Android compile SDK | 37 |
 | Android target SDK | 37 |
 | Minimum Android SDK | 26 |
-| AndroidX Media3 ExoPlayer | 1.11.1 |
+| AndroidX Media3 ExoPlayer and Session | 1.11.1 |
 
 AGP 9.6 provides built-in Kotlin support. The project intentionally does not apply the legacy `org.jetbrains.kotlin.android` plugin. The version catalog pins the Android plugin and Media3 dependency.
 
@@ -21,6 +21,7 @@ AGP 9.6 provides built-in Kotlin support. The project intentionally does not app
 
 - `:app`: Android application and launcher activity.
 - `:core:playback`: playback state model and initial Media3 adapter.
+- App dependency `androidx.media3:media3-session`: service and controller APIs.
 
 The `core/streaming`, `core/audio`, `data`, and `tests` directories remain planned areas and are not yet included as Gradle modules.
 
@@ -51,4 +52,6 @@ The expected debug APK path after a successful build is:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-A successful build has not yet been verified in this repository environment. Do not mark the scaffold build-verified until these commands pass on an Android SDK-equipped machine.
+The repository also contains `.github/workflows/android-ci.yml`. It provisions Gradle 9.9.3 directly (so it does not depend on the wrapper yet), installs Android SDK platform/build-tools 37, runs ` :core:playback:testDebugUnitTest` and ` :app:assembleDebug`, and uploads the debug APK when successful.
+
+A successful build has not yet been verified. Do not mark the scaffold build-verified until the GitHub Actions run or a local build passes.
