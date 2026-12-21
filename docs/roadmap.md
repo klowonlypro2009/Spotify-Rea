@@ -15,7 +15,7 @@ This roadmap separates research closure from implementation. A phase is complete
 
 ## Phase 1 — Android project scaffold
 
-**Status:** source scaffold passed CI; wrapper scripts and JAR are committed. Wrapper-based CI validation remains.
+**Status:** source scaffold and wrapper-based build passed CI; device validation remains.
 
 - [x] Create the Android Gradle project using Kotlin.
 - [x] Select stable Android Gradle Plugin, Gradle, Kotlin, and Media3 versions.
@@ -24,7 +24,7 @@ This roadmap separates research closure from implementation. A phase is complete
 - [x] Add initial Media3 adapter and state tests.
 - [x] Add GitHub Actions workflow for unit tests and debug APK assembly.
 - [x] Confirm first CI build and playback-core unit tests pass (workflow run #18).
-- [ ] Confirm CI builds with the committed Gradle wrapper.
+- [x] Confirm CI builds with the committed Gradle wrapper (workflow run #40).
 - [x] Generate and commit `gradlew`, `gradlew.bat`, and `gradle-wrapper.jar`.
 
 **Exit criteria:** clean checkout can sync, build, test, and install the application using the repository's wrapper.
