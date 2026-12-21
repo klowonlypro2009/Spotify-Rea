@@ -14,10 +14,10 @@ An independent native Android music-player project focused on reliable playback,
 
 ## Current toolchain
 
-- Android Gradle Plugin 9.6.0
-- Gradle 9.9.3
+- Android Gradle Plugin 9.5.3
+- Gradle 9.6.0
 - JDK 17
-- Kotlin 2.5.0 through AGP built-in Kotlin support
+- Kotlin 2.2.10 through AGP built-in Kotlin support
 - Android compile/target SDK 36; minimum SDK 26
 - AndroidX Media3 1.11.1
 
