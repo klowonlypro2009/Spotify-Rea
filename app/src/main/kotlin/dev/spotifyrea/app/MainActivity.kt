@@ -18,8 +18,8 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.Executor
-import java.util.concurrent.Future
 
 /**
  * First interactive Spotify REA screen.
@@ -30,7 +30,7 @@ import java.util.concurrent.Future
 class MainActivity : Activity() {
 
     private var mediaController: MediaController? = null
-    private var controllerFuture: Future<MediaController>? = null
+    private var controllerFuture: ListenableFuture<MediaController>? = null
     private var playbackErrorMessage: String? = null
     private var pendingUri: Uri? = null
 
