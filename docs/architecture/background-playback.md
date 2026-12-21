@@ -1,6 +1,6 @@
 # Background playback and media session
 
-**Status:** service/session and local multi-item queue implemented; CI passed in run #42; device validation remains outstanding.
+**Status:** service/session, local multi-item queue, append, shuffle, and repeat implemented; CI passed through run #44; append-after-ended edge-case patch awaits CI; device validation remains outstanding.
 
 ## Ownership model
 
@@ -23,7 +23,7 @@ The first screen supports:
 - Opening one or multiple audio documents in a single selection.
 - A Media3 playlist containing the selected items in the order returned by the document picker.
 - Play/pause, stop, previous, next, shuffle, and repeat actions through the session player.
-- Appending selected audio files to the current queue without replacing or restarting the current item.
+- Appending selected audio files to the current queue without replacing or restarting the current item. If the current queue had already ended, the newly appended range is explicitly selected and started.
 - A queue-position label that reflects the active media-item index.
 - Basic selected-track and playback-state status.
 

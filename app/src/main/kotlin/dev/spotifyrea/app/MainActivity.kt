@@ -473,8 +473,18 @@ class MainActivity : Activity() {
         playbackErrorMessage = null
 
         if (append && controller.mediaItemCount > 0) {
+            val firstAppendedIndex = controller.mediaItemCount
+            val playbackHadEnded = controller.playbackState == Player.STATE_ENDED
+
             controller.addMediaItems(mediaItems)
-            statusText.text = "Added ${uris.size} track${if (uris.size == 1) "" else "s"} to queue"
+            if (playbackHadEnded) {
+                controller.seekTo(firstAppendedIndex, 0L)
+                controller.prepare()
+                controller.play()
+                statusText.text = "Starting added tracks…"
+            } else {
+                statusText.text = "Added ${uris.size} track${if (uris.size == 1) "" else "s"} to queue"
+            }
         } else {
             controller.setMediaItems(mediaItems, 0, 0L)
             controller.prepare()

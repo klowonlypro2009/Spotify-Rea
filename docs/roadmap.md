@@ -31,7 +31,7 @@ This roadmap separates research closure from implementation. A phase is complete
 
 ## Phase 2 — Playback lifecycle and session
 
-**Status:** service/controller architecture, seek UI, multi-file queue, append, shuffle, and repeat implemented; latest controls revision awaits CI; device validation remains.
+**Status:** service/controller architecture, seek UI, multi-file queue, append, shuffle, and repeat implemented; controls passed CI in run #44; append-after-ended edge-case patch awaits CI; device validation remains.
 
 - [x] Add a Media3 `MediaSessionService` as the owner of the playback engine.
 - [x] Connect activity controls through `MediaController`.
@@ -41,8 +41,9 @@ This roadmap separates research closure from implementation. A phase is complete
 - [x] Add a seekable progress bar and elapsed/total time display.
 - [x] Confirm CI passes for the seek UI revision (workflow run #24).
 - [x] Add multi-file local selection and an in-session Media3 queue with previous/next controls (CI passed in run #42).
-- [x] Add append-to-queue without interrupting current playback (source committed; CI pending).
-- [x] Add shuffle and repeat off/all/one controls (source committed; CI pending).
+- [x] Add append-to-queue without interrupting current playback (CI passed in run #44).
+- [x] Add shuffle and repeat off/all/one controls (CI passed in run #44).
+- [ ] Verify append-after-ended behavior with the explicit seek/prepare/play path.
 - [ ] Validate background playback, notification, lock-screen, queue append/skip, shuffle, and repeat controls on a device.
 - [ ] Add audio-focus, service recreation, and lifecycle tests.
 - [ ] Add metadata artwork and persistent playlist/library browsing support.
