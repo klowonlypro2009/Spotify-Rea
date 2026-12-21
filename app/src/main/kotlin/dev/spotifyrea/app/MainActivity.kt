@@ -13,6 +13,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
+import android.text.Editable
+import android.text.TextWatcher
 import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.View
@@ -64,6 +66,7 @@ class MainActivity : Activity() {
     private lateinit var libraryToggleButton: Button
     private lateinit var libraryPanel: LinearLayout
     private lateinit var librarySummaryText: TextView
+    private lateinit var librarySearchInput: EditText
     private lateinit var libraryRows: LinearLayout
     private lateinit var queueToggleButton: Button
     private lateinit var queuePanel: LinearLayout
@@ -371,6 +374,19 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(8))
         }
 
+        librarySearchInput = EditText(this).apply {
+            hint = "Search tracks and playlists"
+            singleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    renderLibrary()
+                }
+                override fun afterTextChanged(s: Editable?) = Unit
+            })
+        }
+
         libraryRows = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
@@ -411,6 +427,7 @@ class MainActivity : Activity() {
         }
 
         libraryPanel.addView(librarySummaryText)
+        libraryPanel.addView(librarySearchInput)
         libraryPanel.addView(libraryActions)
         libraryPanel.addView(
             libraryScrollView,
@@ -713,25 +730,39 @@ class MainActivity : Activity() {
 
     private fun renderLibrary() {
         libraryRows.removeAllViews()
-        val snapshot = libraryStore.snapshot()
+        val allItems = libraryStore.snapshot()
+        val query = librarySearchInput.text?.toString().orEmpty()
+        val snapshot = LocalLibraryFilter.filter(allItems, query)
         librarySummaryText.text =
-            "${snapshot.tracks.size} saved tracks • ${snapshot.playlists.size} playlists"
+            "${allItems.tracks.size} saved tracks • ${allItems.playlists.size} playlists"
         libraryToggleButton.text = if (libraryPanel.visibility == View.VISIBLE) {
             "Close music library"
         } else {
-            "Open music library (${snapshot.tracks.size})"
+            "Open music library (${allItems.tracks.size})"
         }
 
         addLibrarySectionHeading("Your tracks")
         if (snapshot.tracks.isEmpty()) {
-            addLibraryEmptyMessage("No saved tracks yet. Import audio files to build your library.")
+            addLibraryEmptyMessage(
+                if (query.isBlank()) {
+                    "No saved tracks yet. Import audio files to build your library."
+                } else {
+                    "No tracks match “$query”."
+                }
+            )
         } else {
             snapshot.tracks.forEach(::addLibraryTrackRow)
         }
 
         addLibrarySectionHeading("Your playlists")
         if (snapshot.playlists.isEmpty()) {
-            addLibraryEmptyMessage("Create a playlist, then save your current queue into it.")
+            addLibraryEmptyMessage(
+                if (query.isBlank()) {
+                    "Create a playlist, then save your current queue into it."
+                } else {
+                    "No playlists match “$query”."
+                }
+            )
         } else {
             snapshot.playlists.forEach(::addLibraryPlaylistRow)
         }
@@ -819,6 +850,18 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(dp(48), LinearLayout.LayoutParams.WRAP_CONTENT)
         )
         row.addView(
+            createQueueActionButton("Edit", "Edit playlist ${playlist.name}", true) {
+                showEditPlaylistDialog(playlist.id)
+            },
+            LinearLayout.LayoutParams(dp(48), LinearLayout.LayoutParams.WRAP_CONTENT)
+        )
+        row.addView(
+            createQueueActionButton("Rename", "Rename playlist ${playlist.name}", true) {
+                showRenamePlaylistDialog(playlist)
+            },
+            LinearLayout.LayoutParams(dp(64), LinearLayout.LayoutParams.WRAP_CONTENT)
+        )
+        row.addView(
             createQueueActionButton("×", "Delete playlist ${playlist.name}", true) {
                 AlertDialog.Builder(this)
                     .setTitle("Delete playlist?")
@@ -856,6 +899,111 @@ class MainActivity : Activity() {
                 }
             }
             .show()
+    }
+
+    private fun showRenamePlaylistDialog(playlist: SavedPlaylist) {
+        val nameInput = EditText(this).apply {
+            setText(playlist.name)
+            selectAll()
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            isSingleLine = true
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Rename playlist")
+            .setView(nameInput)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                val updated = libraryStore.renamePlaylist(playlist.id, nameInput.text.toString())
+                if (!updated) {
+                    Toast.makeText(this, "Playlist name cannot be empty", Toast.LENGTH_SHORT).show()
+                }
+                renderLibrary()
+            }
+            .show()
+    }
+
+    private fun showEditPlaylistDialog(playlistId: String) {
+        val editorRows = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val scrollView = ScrollView(this).apply {
+            isFillViewport = false
+            addView(editorRows)
+        }
+        val playlist = libraryStore.snapshot().playlists.firstOrNull { it.id == playlistId }
+            ?: return
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Edit ${playlist.name}")
+            .setView(scrollView)
+            .setPositiveButton("Done", null)
+            .create()
+        renderPlaylistEditor(editorRows, playlistId)
+        dialog.show()
+    }
+
+    private fun renderPlaylistEditor(editorRows: LinearLayout, playlistId: String) {
+        editorRows.removeAllViews()
+        val snapshot = libraryStore.snapshot()
+        val playlist = snapshot.playlists.firstOrNull { it.id == playlistId } ?: return
+        if (playlist.trackUris.isEmpty()) {
+            editorRows.addView(TextView(this).apply {
+                text = "This playlist is empty."
+                setTextColor(Color.LTGRAY)
+                setPadding(dp(8), dp(12), dp(8), dp(12))
+            })
+            return
+        }
+
+        playlist.trackUris.forEachIndexed { index, uri ->
+            val displayName = snapshot.tracks.firstOrNull { it.uri == uri }?.displayName
+                ?: Uri.parse(uri).lastPathSegment
+                ?: "Unavailable audio"
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(4), dp(2), dp(4), dp(2))
+            }
+            row.addView(
+                TextView(this).apply {
+                    text = "${index + 1}. $displayName"
+                    textSize = 13f
+                    setTextColor(Color.WHITE)
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    gravity = Gravity.CENTER_VERTICAL
+                },
+                LinearLayout.LayoutParams(0, dp(48), 1f)
+            )
+            row.addView(
+                createQueueActionButton("↑", "Move $displayName up", index > 0) {
+                    libraryStore.movePlaylistTrack(playlistId, index, index - 1)
+                    renderLibrary()
+                    renderPlaylistEditor(editorRows, playlistId)
+                },
+                LinearLayout.LayoutParams(dp(42), LinearLayout.LayoutParams.WRAP_CONTENT)
+            )
+            row.addView(
+                createQueueActionButton(
+                    "↓",
+                    "Move $displayName down",
+                    index < playlist.trackUris.lastIndex
+                ) {
+                    libraryStore.movePlaylistTrack(playlistId, index, index + 1)
+                    renderLibrary()
+                    renderPlaylistEditor(editorRows, playlistId)
+                },
+                LinearLayout.LayoutParams(dp(42), LinearLayout.LayoutParams.WRAP_CONTENT)
+            )
+            row.addView(
+                createQueueActionButton("×", "Remove $displayName from playlist", true) {
+                    libraryStore.removeTrackFromPlaylist(playlistId, uri)
+                    renderLibrary()
+                    renderPlaylistEditor(editorRows, playlistId)
+                },
+                LinearLayout.LayoutParams(dp(42), LinearLayout.LayoutParams.WRAP_CONTENT)
+            )
+            editorRows.addView(row)
+        }
     }
 
     private fun saveCurrentQueueToPlaylist() {

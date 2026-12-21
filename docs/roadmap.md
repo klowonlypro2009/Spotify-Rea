@@ -52,7 +52,9 @@ This roadmap separates research closure from implementation. A phase is complete
 - [x] Enrich the active MediaItem's MediaSession metadata with embedded title, artist, album, and bounded cover art (CI verified; notification/lock-screen display still needs device validation).
 - [x] Add a private on-device library of imported audio document references.
 - [x] Add saved playlists with create, play, append-to-queue, save-current-queue, and delete actions.
-- [ ] Add database-backed library search/sorting and per-playlist track editing.
+- [x] Add case-insensitive local library search across track names and matching playlists.
+- [x] Add playlist rename, track removal, and track reordering.
+- [ ] Add indexed embedded-metadata search and artist/album browsing.
 
 **Exit criteria:** multiple local test media items can be queued, skipped, seeked, controlled outside the activity, and released deterministically.
 

@@ -70,7 +70,7 @@ The service is exported to allow system/external media controllers to connect. T
 - Lock-screen and notification presentation on multiple Android versions.
 - Playback resumption after the service is killed.
 - Automatic discovery of all device audio files; library contents are limited to files the user explicitly imports or plays through the document picker.
-- Database-backed metadata search/sorting and playlist track removal/reordering; the first saved-library milestone uses a compact private preference store.
+- Database-backed metadata indexing/sorting and automatic artist/album grouping. Search currently covers saved display names and playlist names; playlist content can be edited and reordered.
 - Physical-device confirmation that Android's notification and lock-screen controls display the enriched title, artist, and artwork on supported Android versions.
 - Audio-focus edge-case tests and headset unplug instrumentation tests.
 

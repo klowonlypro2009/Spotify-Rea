@@ -100,6 +100,80 @@ internal object LocalLibraryCodec {
     private const val EMPTY_LIST = "-"
 }
 
+internal object LocalLibraryFilter {
+
+    fun filter(snapshot: LocalLibrarySnapshot, query: String): LocalLibrarySnapshot {
+        val normalized = query.trim()
+        if (normalized.isEmpty()) return snapshot
+
+        val matchingTracks = snapshot.tracks.filter {
+            it.displayName.contains(normalized, ignoreCase = true)
+        }
+        val matchingUris = matchingTracks.mapTo(mutableSetOf()) { it.uri }
+        val matchingPlaylists = snapshot.playlists.filter { playlist ->
+            playlist.name.contains(normalized, ignoreCase = true) ||
+                playlist.trackUris.any { it in matchingUris }
+        }
+        return LocalLibrarySnapshot(
+            tracks = matchingTracks,
+            playlists = matchingPlaylists
+        )
+    }
+}
+
+internal object LocalLibraryEditor {
+
+    fun removeTrack(
+        snapshot: LocalLibrarySnapshot,
+        playlistId: String,
+        uri: String
+    ): LocalLibrarySnapshot = snapshot.copy(
+        playlists = snapshot.playlists.map { playlist ->
+            if (playlist.id == playlistId) {
+                playlist.copy(trackUris = playlist.trackUris.filterNot { it == uri })
+            } else playlist
+        }
+    )
+
+    fun moveTrack(
+        snapshot: LocalLibrarySnapshot,
+        playlistId: String,
+        fromIndex: Int,
+        toIndex: Int
+    ): LocalLibrarySnapshot {
+        val target = snapshot.playlists.firstOrNull { it.id == playlistId } ?: return snapshot
+        if (fromIndex !in target.trackUris.indices || toIndex !in target.trackUris.indices) {
+            return snapshot
+        }
+        if (fromIndex == toIndex) return snapshot
+
+        val reorderedUris = target.trackUris.toMutableList().apply {
+            add(toIndex, removeAt(fromIndex))
+        }
+        return snapshot.copy(
+            playlists = snapshot.playlists.map { playlist ->
+                if (playlist.id == playlistId) playlist.copy(trackUris = reorderedUris)
+                else playlist
+            }
+        )
+    }
+
+    fun renamePlaylist(
+        snapshot: LocalLibrarySnapshot,
+        playlistId: String,
+        newName: String
+    ): LocalLibrarySnapshot {
+        val normalizedName = newName.trim()
+        if (normalizedName.isEmpty()) return snapshot
+        return snapshot.copy(
+            playlists = snapshot.playlists.map { playlist ->
+                if (playlist.id == playlistId) playlist.copy(name = normalizedName)
+                else playlist
+            }
+        )
+    }
+}
+
 internal class LocalLibraryStore(context: Context) {
 
     private val preferences: SharedPreferences = context.applicationContext
@@ -149,6 +223,35 @@ internal class LocalLibraryStore(context: Context) {
         }
         if (updated.none { it.id == playlistId }) return false
         if (changed) persist(current.copy(playlists = updated))
+        return true
+    }
+
+    @Synchronized
+    fun removeTrackFromPlaylist(playlistId: String, uri: String): Boolean {
+        val current = snapshot()
+        if (current.playlists.none { it.id == playlistId && uri in it.trackUris }) return false
+        persist(LocalLibraryEditor.removeTrack(current, playlistId, uri))
+        return true
+    }
+
+    @Synchronized
+    fun movePlaylistTrack(playlistId: String, fromIndex: Int, toIndex: Int): Boolean {
+        val current = snapshot()
+        val updated = LocalLibraryEditor.moveTrack(current, playlistId, fromIndex, toIndex)
+        if (updated == current) return false
+        persist(updated)
+        return true
+    }
+
+    @Synchronized
+    fun renamePlaylist(playlistId: String, name: String): Boolean {
+        val normalized = name.trim()
+        if (normalized.isEmpty()) return false
+        val current = snapshot()
+        if (current.playlists.none { it.id == playlistId }) return false
+        val updated = LocalLibraryEditor.renamePlaylist(current, playlistId, normalized)
+        if (updated == current) return true
+        persist(updated)
         return true
     }
 

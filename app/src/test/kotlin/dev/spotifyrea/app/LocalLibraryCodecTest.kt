@@ -62,6 +62,78 @@ class LocalLibraryCodecTest {
     }
 
     @Test
+    fun searchMatchesTrackNamesAndPlaylistsContainingThoseTracks() {
+        val snapshot = LocalLibrarySnapshot(
+            tracks = listOf(
+                LocalLibraryTrack("uri-a", "Midnight Drive.mp3"),
+                LocalLibraryTrack("uri-b", "Morning Light.mp3"),
+                LocalLibraryTrack("uri-c", "Quiet Rain.mp3")
+            ),
+            playlists = listOf(
+                SavedPlaylist("p1", "Night Mix", listOf("uri-a", "uri-c")),
+                SavedPlaylist("p2", "Morning", listOf("uri-b"))
+            )
+        )
+
+        val filtered = LocalLibraryFilter.filter(snapshot, "midnight")
+
+        assertEquals(listOf("uri-a"), filtered.tracks.map { it.uri })
+        assertEquals(listOf("p1"), filtered.playlists.map { it.id })
+    }
+
+    @Test
+    fun searchIsCaseInsensitiveAndBlankSearchReturnsAll() {
+        val snapshot = LocalLibrarySnapshot(
+            tracks = listOf(LocalLibraryTrack("uri-a", "SONG.mp3")),
+            playlists = emptyList()
+        )
+
+        assertEquals(snapshot, LocalLibraryFilter.filter(snapshot, "  "))
+        assertEquals(1, LocalLibraryFilter.filter(snapshot, "song").tracks.size)
+    }
+
+    @Test
+    fun playlistTrackCanBeRemovedWithoutRemovingLibraryTrack() {
+        val snapshot = LocalLibrarySnapshot(
+            tracks = listOf(LocalLibraryTrack("uri-a", "Track A")),
+            playlists = listOf(SavedPlaylist("p1", "Mix", listOf("uri-a")))
+        )
+
+        val updated = LocalLibraryEditor.removeTrack(snapshot, "p1", "uri-a")
+
+        assertEquals(emptyList<String>(), updated.playlists.single().trackUris)
+        assertEquals(snapshot.tracks, updated.tracks)
+    }
+
+    @Test
+    fun playlistTrackCanBeMovedAndInvalidIndexesAreIgnored() {
+        val snapshot = LocalLibrarySnapshot(
+            tracks = emptyList(),
+            playlists = listOf(SavedPlaylist("p1", "Mix", listOf("a", "b", "c")))
+        )
+
+        val moved = LocalLibraryEditor.moveTrack(snapshot, "p1", 0, 2)
+        val unchanged = LocalLibraryEditor.moveTrack(snapshot, "p1", -1, 2)
+
+        assertEquals(listOf("b", "c", "a"), moved.playlists.single().trackUris)
+        assertEquals(snapshot, unchanged)
+    }
+
+    @Test
+    fun playlistCanBeRenamedButBlankNameIsIgnored() {
+        val snapshot = LocalLibrarySnapshot(
+            tracks = emptyList(),
+            playlists = listOf(SavedPlaylist("p1", "Old", emptyList()))
+        )
+
+        val renamed = LocalLibraryEditor.renamePlaylist(snapshot, "p1", "  New name ")
+        val unchanged = LocalLibraryEditor.renamePlaylist(snapshot, "p1", "  ")
+
+        assertEquals("New name", renamed.playlists.single().name)
+        assertEquals(snapshot, unchanged)
+    }
+
+    @Test
     fun malformedRecordsAreSkippedWithoutLosingValidOnes() {
         val encoded = LocalLibraryCodec.encode(
             LocalLibrarySnapshot(

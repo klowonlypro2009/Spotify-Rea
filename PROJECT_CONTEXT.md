@@ -91,7 +91,8 @@ Version source notes and wrapper setup are in `docs/ANDROID_BUILD_SETUP.md`. The
 - `PlaybackService.kt`: service-owned metadata enrichment for the active local item. It reads embedded tags/artwork off the main thread and updates the current MediaItem metadata without interrupting playback when it is still active.
 - `LocalTrackMetadataResolver.kt`: bounded embedded-tag/artwork reader. Cover art is downsampled and JPEG-compressed to a maximum 512 KiB before being published to MediaSession metadata.
 - `LocalLibraryStore.kt`: app-private persistence for imported local audio URI references and saved playlists. Audio files remain in their original locations; the library stores references only.
-- `LocalLibraryCodecTest.kt`: JVM tests for versioned library serialization, playlist ordering, duplicate URI handling, and malformed records.
+- `LocalLibraryCodecTest.kt`: JVM tests for versioned library serialization, playlist ordering, duplicate URI handling, malformed records, case-insensitive search, playlist edits, and edit boundaries.
+- `LocalLibraryFilter` and `LocalLibraryEditor`: pure Kotlin logic for searching saved track names/playlists and editing playlist names and track order.
 - `QueueSummary.kt`: pure Kotlin queue-position presentation model, covered by local unit tests.
 - `QueueSummaryTest.kt`: empty, valid, unresolved, and invalid queue-position test cases.
 - `QueueEditPolicy.kt` and `QueueEditPolicyTest.kt`: one-step queue move/remove boundary rules for the queue UI.

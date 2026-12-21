@@ -108,3 +108,13 @@ Do not upload private audio files, account tokens, or personally identifying med
 - [ ] Append a saved playlist to an active queue without interrupting the current track.
 - [ ] Delete a playlist and confirm the library audio entries remain.
 - [ ] Test a provider whose persisted URI permission has been revoked and confirm a clear playback error rather than an app crash.
+
+## Library search and playlist editing
+
+- [ ] Search by part of a track filename and confirm only matching tracks are shown.
+- [ ] Search by part of a playlist name and confirm the playlist appears.
+- [ ] Search by a track name contained in a playlist and confirm that playlist appears too.
+- [ ] Open a playlist editor, move tracks up/down, and confirm the order survives app restart.
+- [ ] Remove a track from a playlist and confirm it remains in the main library.
+- [ ] Rename a playlist and confirm the new name survives app restart.
+- [ ] Try removing the first and last tracks and confirm the playlist remains valid.
