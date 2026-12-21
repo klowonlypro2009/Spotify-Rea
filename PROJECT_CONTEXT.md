@@ -153,3 +153,20 @@ The current Activity renders queue rows directly from the connected Media3 Playe
 Embedded title, artist, and album metadata is indexed asynchronously for imported library tracks. The library codec is version 2 and reads existing version-1 preferences. Search covers filenames and embedded tags, with selectable artist and album groups. Compressed cover art is stored as separate app-private JPEG cache files; only a SHA-256-derived cache filename is stored in preferences.
 
 Playback snapshots store the local URI queue, current index and position, shuffle/repeat modes, and play intent. Activity reconnection can rebuild an empty player from the snapshot. MediaSessionService registers Media3's MediaButtonReceiver and implements onPlaybackResumption for explicit media-button requests after service recreation. The app does not yet use MediaLibraryService, so Android's dedicated System UI resumption notification is not claimed. Physical-device validation remains outstanding.
+
+## Now Playing UI polish — 2026-12-21
+
+The initial Now Playing presentation milestone is implemented on `main` (see commit `cc626de34cd64bf5a69d59fb6fe59009c419e6ec` and follow-up interaction styling commits). `MainActivity` now groups the large adaptive artwork, centered title/artist/album, seek bar, elapsed/total time, playback status, previous/play/next controls, shuffle/repeat/stop into a rounded dark card. The queue and library panels appear below the primary playback surface; file selection/import actions are grouped after them.
+
+Implementation details:
+- Artwork scales to the available screen width, clips to rounded corners, and uses a centered placeholder for missing or invalid artwork.
+- Current-track artwork descriptions update with the active title; empty state restores the generic artwork description.
+- Primary Play/Pause uses a green control surface; secondary controls use dark surfaces.
+- Buttons use bounded touch ripples, a visible keyboard-focus outline, and distinct disabled text/background states.
+- The Activity remains a MediaController client; the playback service, queue ownership, metadata resolver, seek logic, and library persistence were not replaced.
+
+Documentation:
+- `docs/roadmap.md` records the Now Playing milestone as implemented while keeping the wider UX/release work open.
+- `docs/testing/device-validation.md` has manual checks for compact/landscape layouts, artwork fallback and rapid track changes, metadata truncation, progress/status, controls, scrolling, and TalkBack.
+
+Do not call the screen device-verified until those manual checks have been performed on a physical device/emulator. CI can validate Kotlin compilation, unit tests, and APK assembly; it cannot validate the visual layout, touch/focus rendering, or TalkBack behavior. Latest UI commits at time of this note: `cc626de34cd64bf5a69d59fb6fe59009c419e6ec` (layout and docs) and `a6f6ecce0fb17c509dc6706539ec9ae3479bbe77` (touch feedback). Verify the current `main` head and latest CI run before using those as final identifiers.

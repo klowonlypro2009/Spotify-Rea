@@ -11,6 +11,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -629,10 +630,26 @@ class MainActivity : Activity() {
         button.textSize = 14f
         button.minHeight = dp(46)
         button.setPadding(dp(10), dp(8), dp(10), dp(8))
-        button.setTextColor(if (primary) Color.rgb(8, 22, 13) else Color.WHITE)
+        val enabledText = if (primary) Color.rgb(8, 22, 13) else Color.WHITE
+        button.setTextColor(ColorStateList(
+            arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
+            intArrayOf(Color.rgb(128, 128, 128), enabledText)
+        ))
         button.backgroundTintList = null
-        val shape = GradientDrawable().apply {
-            setColor(if (primary) Color.rgb(30, 215, 96) else Color.rgb(48, 48, 48))
+        fun shape(color: Int, focused: Boolean = false) = GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(12).toFloat()
+            if (focused) setStroke(dp(2), Color.rgb(30, 215, 96))
+        }
+        val enabledColor = if (primary) Color.rgb(30, 215, 96) else Color.rgb(48, 48, 48)
+        val disabledColor = if (primary) Color.rgb(48, 78, 58) else Color.rgb(36, 36, 36)
+        val states = StateListDrawable().apply {
+            addState(intArrayOf(-android.R.attr.state_enabled), shape(disabledColor))
+            addState(intArrayOf(android.R.attr.state_focused), shape(enabledColor, focused = true))
+            addState(intArrayOf(), shape(enabledColor))
+        }
+        val mask = GradientDrawable().apply {
+            setColor(Color.WHITE)
             cornerRadius = dp(12).toFloat()
         }
         val rippleColor = if (primary) {
@@ -642,8 +659,8 @@ class MainActivity : Activity() {
         }
         button.background = RippleDrawable(
             ColorStateList.valueOf(rippleColor),
-            shape,
-            null
+            states,
+            mask
         )
     }
 
