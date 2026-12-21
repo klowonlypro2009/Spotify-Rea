@@ -11,9 +11,11 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
 import android.view.Gravity
+import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.SeekBar
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -47,6 +49,10 @@ class MainActivity : Activity() {
     private lateinit var previousButton: Button
     private lateinit var nextButton: Button
     private lateinit var addQueueButton: Button
+    private lateinit var queueToggleButton: Button
+    private lateinit var queuePanel: LinearLayout
+    private lateinit var queueRows: LinearLayout
+    private lateinit var queueHintText: TextView
     private lateinit var shuffleButton: Button
     private lateinit var repeatButton: Button
     private lateinit var queueText: TextView
@@ -75,6 +81,10 @@ class MainActivity : Activity() {
         }
 
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+            mediaController?.let(::renderPlayerState)
+        }
+
+        override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
             mediaController?.let(::renderPlayerState)
         }
 
@@ -118,12 +128,17 @@ class MainActivity : Activity() {
     private fun buildScreen() {
         val spacing = (24 * resources.displayMetrics.density).toInt()
 
-        val root = LinearLayout(this).apply {
+        val root = ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(Color.rgb(15, 15, 15))
+        }
+
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(spacing, spacing, spacing, spacing)
-            setBackgroundColor(Color.rgb(15, 15, 15))
         }
+        content.addView(content)
 
         val title = TextView(this).apply {
             text = "Spotify REA"
@@ -153,6 +168,53 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(165, 165, 165))
             setPadding(0, 0, 0, spacing / 3)
         }
+
+        queueToggleButton = Button(this).apply {
+            text = "View queue"
+            setOnClickListener {
+                queuePanel.visibility =
+                    if (queuePanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                mediaController?.let(::updateQueueToggleLabel)
+            }
+        }
+
+        queuePanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(
+                (8 * resources.displayMetrics.density).toInt(),
+                (4 * resources.displayMetrics.density).toInt(),
+                (8 * resources.displayMetrics.density).toInt(),
+                (8 * resources.displayMetrics.density).toInt()
+            )
+            setBackgroundColor(Color.rgb(25, 25, 25))
+        }
+
+        queueHintText = TextView(this).apply {
+            text = "Tap a track to play. Use the arrows to reorder."
+            textSize = 12f
+            setTextColor(Color.rgb(175, 175, 175))
+            setPadding(0, 0, 0, (6 * resources.displayMetrics.density).toInt())
+        }
+
+        queueRows = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        val queueScrollView = ScrollView(this).apply {
+            isFillViewport = false
+            isNestedScrollingEnabled = false
+            addView(queueRows)
+        }
+
+        queuePanel.addView(queueHintText)
+        queuePanel.addView(
+            queueScrollView,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (220 * resources.displayMetrics.density).toInt()
+            )
+        )
 
         progressSeekBar = SeekBar(this).apply {
             max = 1000
@@ -324,19 +386,21 @@ class MainActivity : Activity() {
             setPadding(0, spacing, 0, 0)
         }
 
-        root.addView(title)
-        root.addView(subtitle)
-        root.addView(selectedAudioText)
-        root.addView(queueText)
-        root.addView(progressSeekBar)
-        root.addView(timeRow)
-        root.addView(statusText)
-        root.addView(chooseButton, buttonLayout())
-        root.addView(addQueueButton, buttonLayout())
-        root.addView(skipRow, buttonLayout())
-        root.addView(modesRow, buttonLayout())
-        root.addView(stopButton, buttonLayout())
-        root.addView(note)
+        content.addView(title)
+        content.addView(subtitle)
+        content.addView(selectedAudioText)
+        content.addView(queueText)
+        content.addView(queueToggleButton, buttonLayout())
+        content.addView(queuePanel, buttonLayout())
+        content.addView(progressSeekBar)
+        content.addView(timeRow)
+        content.addView(statusText)
+        content.addView(chooseButton, buttonLayout())
+        content.addView(addQueueButton, buttonLayout())
+        content.addView(skipRow, buttonLayout())
+        content.addView(modesRow, buttonLayout())
+        content.addView(stopButton, buttonLayout())
+        content.addView(note)
 
         setContentView(root)
     }
@@ -545,6 +609,8 @@ class MainActivity : Activity() {
             itemCount = player.mediaItemCount,
             currentIndex = player.currentMediaItemIndex
         ).label
+        updateQueueToggleLabel(player)
+        renderQueue(player)
 
         playPauseButton.text =
             if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) {
@@ -571,6 +637,186 @@ class MainActivity : Activity() {
             selectedAudioText.text = it
         }
     }
+
+    private fun updateQueueToggleLabel(player: Player) {
+        val count = player.mediaItemCount
+        queueToggleButton.text = when {
+            queuePanel.visibility == View.VISIBLE -> "Hide queue (" + count + ")"
+            count > 0 -> "View queue (" + count + ")"
+            else -> "View queue"
+        }
+    }
+
+    /**
+     * Render directly from the MediaController playlist. The Activity never
+     * keeps a second mutable copy of the playback queue.
+     */
+    private fun renderQueue(player: Player) {
+        queueRows.removeAllViews()
+        val itemCount = player.mediaItemCount
+        val canEdit = player.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)
+        val canSelect = player.isCommandAvailable(Player.COMMAND_SEEK_TO_MEDIA_ITEM)
+
+        queueHintText.text = if (player.shuffleModeEnabled) {
+            "Shuffle is on. Turn it off to reorder the playlist; play and remove still work."
+        } else {
+            "Tap a track to play. Use the arrows to reorder, or remove a track."
+        }
+
+        if (itemCount == 0) {
+            val emptyText = TextView(this).apply {
+                text = "No tracks in the queue"
+                textSize = 14f
+                setTextColor(Color.rgb(180, 180, 180))
+                setPadding(0, dp(12), 0, dp(12))
+            }
+            queueRows.addView(emptyText)
+            return
+        }
+
+        val canReorder = canEdit && !player.shuffleModeEnabled
+        for (index in 0 until itemCount) {
+            val mediaItem = player.getMediaItemAt(index)
+            val title = mediaItem.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() }
+                ?: mediaItem.localConfiguration?.uri?.let(::displayName)
+                ?: ("Track " + (index + 1))
+            val isCurrent = index == player.currentMediaItemIndex
+
+            val itemRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(56)
+                setPadding(dp(6), dp(3), dp(6), dp(3))
+                setBackgroundColor(
+                    if (isCurrent) Color.rgb(31, 62, 43) else Color.rgb(38, 38, 38)
+                )
+            }
+
+            val titleView = TextView(this).apply {
+                text = if (isCurrent) "▶  " + title else (index + 1).toString() + ".  " + title
+                textSize = 14f
+                setTextColor(
+                    if (isCurrent) Color.rgb(80, 220, 130) else Color.WHITE
+                )
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(6), 0, dp(4), 0)
+                isSingleLine = true
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                isClickable = canSelect
+                isFocusable = canSelect
+                contentDescription = if (isCurrent) {
+                    "Currently playing: " + title + ". Tap to restart this track."
+                } else {
+                    "Play " + title
+                }
+                setOnClickListener {
+                    val active = mediaController
+                    if (
+                        active != null &&
+                        active.isCommandAvailable(Player.COMMAND_SEEK_TO_MEDIA_ITEM) &&
+                        index in 0 until active.mediaItemCount
+                    ) {
+                        active.seekTo(index, 0L)
+                        active.play()
+                    }
+                }
+            }
+            itemRow.addView(
+                titleView,
+                LinearLayout.LayoutParams(0, dp(50), 1f)
+            )
+
+            itemRow.addView(
+                createQueueActionButton(
+                    label = "↑",
+                    description = "Move " + title + " up",
+                    enabled = canReorder && QueueEditPolicy.canMoveUp(index, itemCount)
+                ) {
+                    val active = mediaController
+                    if (
+                        active != null &&
+                        active.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) &&
+                        !active.shuffleModeEnabled &&
+                        index in 1 until active.mediaItemCount
+                    ) {
+                        active.moveMediaItem(index, index - 1)
+                    }
+                },
+                queueActionLayout()
+            )
+
+            itemRow.addView(
+                createQueueActionButton(
+                    label = "↓",
+                    description = "Move " + title + " down",
+                    enabled = canReorder && QueueEditPolicy.canMoveDown(index, itemCount)
+                ) {
+                    val active = mediaController
+                    if (
+                        active != null &&
+                        active.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) &&
+                        !active.shuffleModeEnabled &&
+                        index >= 0 &&
+                        index + 1 < active.mediaItemCount
+                    ) {
+                        active.moveMediaItem(index, index + 1)
+                    }
+                },
+                queueActionLayout()
+            )
+
+            itemRow.addView(
+                createQueueActionButton(
+                    label = "×",
+                    description = "Remove " + title + " from queue",
+                    enabled = canEdit
+                ) {
+                    val active = mediaController
+                    if (
+                        active != null &&
+                        active.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) &&
+                        index in 0 until active.mediaItemCount
+                    ) {
+                        active.removeMediaItem(index)
+                    }
+                },
+                queueActionLayout()
+            )
+
+            val rowParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(4)
+            }
+            queueRows.addView(itemRow, rowParams)
+        }
+    }
+
+    private fun createQueueActionButton(
+        label: String,
+        description: String,
+        enabled: Boolean,
+        onClick: () -> Unit
+    ): Button = Button(this).apply {
+        text = label
+        contentDescription = description
+        isEnabled = enabled
+        isAllCaps = false
+        textSize = 13f
+        minWidth = 0
+        minimumWidth = 0
+        setPadding(0, 0, 0, 0)
+        setOnClickListener { onClick() }
+    }
+
+    private fun queueActionLayout(): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(dp(42), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            marginStart = dp(2)
+        }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
 
     private fun updateProgress(player: Player) {
         val duration = player.duration

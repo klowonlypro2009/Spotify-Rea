@@ -87,9 +87,10 @@ Version source notes and wrapper setup are in `docs/ANDROID_BUILD_SETUP.md`. The
 - `Media3PlaybackEngine.kt`: initial ExoPlayer adapter with set-media, play, pause, seek, stop, state callbacks, and idempotent release.
 - `PlaybackStateTest.kt`: basic state-value/invariant tests.
 - `PlaybackService.kt`: service-owned Media3 `MediaSessionService` that owns the engine and session.
-- `MainActivity.kt`: multi-select local audio document picker and a `MediaController` client with play/pause/stop, previous/next, append-to-queue, shuffle/repeat, queue position label, seek bar, elapsed/total time, and visible-screen progress polling.
+- `MainActivity.kt`: multi-select local audio document picker and a `MediaController` client with play/pause/stop, previous/next, append-to-queue, shuffle/repeat, queue position label, a player-backed queue panel with highlighting/select/remove/reorder controls, seek bar, elapsed/total time, and visible-screen progress polling.
 - `QueueSummary.kt`: pure Kotlin queue-position presentation model, covered by local unit tests.
 - `QueueSummaryTest.kt`: empty, valid, unresolved, and invalid queue-position test cases.
+- `QueueEditPolicy.kt` and `QueueEditPolicyTest.kt`: one-step queue move/remove boundary rules for the queue UI.
 - `gradle/libs.versions.toml`: central versions for AGP, Media3, Media3 Session, and JUnit.
 - `.github/workflows/android-ci.yml`: CI workflow that installs Android SDK platform 36 and Build Tools 36.0.0, runs playback-core unit tests, and assembles a debug APK. It uses concurrency cancellation to prevent redundant main-branch builds.
 
@@ -134,3 +135,7 @@ docs/research/
 - Do not implement DRM circumvention. Use legitimate provider licensing and supported Android media interfaces.
 - Keep class names from the analyzed APK in research notes only where useful for evidence traceability; do not mechanically port obfuscated structures into Kotlin.
 - Keep the public-facing project independent and do not imply affiliation with Spotify.
+
+## Queue management UI
+
+The current Activity renders queue rows directly from the connected Media3 Player; it does not maintain a duplicate mutable queue. Rows identify the current item, allow selecting a track, and expose remove plus one-step move-up/move-down controls. All mutating actions check `COMMAND_CHANGE_MEDIA_ITEMS`; selecting a non-current row checks `COMMAND_SEEK_TO_MEDIA_ITEM`. Manual reorder controls are disabled while shuffle is active because the panel presents playlist order, not a separately resolved shuffle traversal. Queue action boundary rules are covered by pure Kotlin tests. Physical-device validation is still required.

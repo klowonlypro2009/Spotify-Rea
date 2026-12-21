@@ -1,0 +1,41 @@
+package dev.spotifyrea.core.playback
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class QueueEditPolicyTest {
+
+    @Test
+    fun firstItemCannotMoveUp() {
+        assertFalse(QueueEditPolicy.canMoveUp(index = 0, itemCount = 3))
+    }
+
+    @Test
+    fun lastItemCannotMoveDown() {
+        assertFalse(QueueEditPolicy.canMoveDown(index = 2, itemCount = 3))
+    }
+
+    @Test
+    fun middleItemCanMoveInEitherDirection() {
+        assertTrue(QueueEditPolicy.canMoveUp(index = 1, itemCount = 3))
+        assertTrue(QueueEditPolicy.canMoveDown(index = 1, itemCount = 3))
+    }
+
+    @Test
+    fun onlyExistingItemsCanBeRemoved() {
+        assertTrue(QueueEditPolicy.canRemove(index = 0, itemCount = 2))
+        assertTrue(QueueEditPolicy.canRemove(index = 1, itemCount = 2))
+        assertFalse(QueueEditPolicy.canRemove(index = -1, itemCount = 2))
+        assertFalse(QueueEditPolicy.canRemove(index = 2, itemCount = 2))
+    }
+
+    @Test
+    fun emptyOrInvalidQueueHasNoEditActions() {
+        assertFalse(QueueEditPolicy.canMoveUp(index = 0, itemCount = 0))
+        assertFalse(QueueEditPolicy.canMoveDown(index = 0, itemCount = 0))
+        assertFalse(QueueEditPolicy.canRemove(index = 0, itemCount = 0))
+        assertFalse(QueueEditPolicy.canMoveUp(index = 0, itemCount = -1))
+        assertFalse(QueueEditPolicy.canMoveDown(index = -1, itemCount = -1))
+    }
+}

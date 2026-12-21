@@ -60,9 +60,10 @@ Spotify-Rea/
 - Activity-side `MediaController` connection.
 - Multi-select local audio document picker that loads selected files into a Media3 queue.
 - Add-to-queue action that appends files without interrupting the current track.
+- A live queue panel with current-track highlighting, tap-to-play selection, remove actions, and move-up/move-down controls.
 - Previous/next, shuffle, repeat (off/all/one), queue position, and play/pause/stop controls.
 - Seekable progress bar with elapsed and total time display.
-- Basic unit tests for playback-state value invariants.
+- Pure Kotlin queue-edit boundary tests plus playback-state and queue-summary invariant tests.
 - GitHub Actions workflow for playback-core unit tests and debug APK assembly.
 
 ## Build verification
@@ -72,7 +73,7 @@ The first complete CI build and playback-core unit-test run passed in [workflow 
 ## Current limitations
 
 - Background playback, notification, lock-screen, and headset behavior need physical-device/emulator validation.
-- Streaming sources, playlists, media-library browsing, metrics, and custom recovery are not implemented yet.
+- Streaming sources, saved playlists/media-library browsing, metadata artwork, metrics, and custom recovery are not implemented yet.
 
 ## Research baseline
 
@@ -102,6 +103,7 @@ Start with:
 - [x] Multi-file local queue and previous/next controls (CI passed in run #42).
 - [x] Append-to-queue, shuffle, and repeat controls (CI passed in run #44).
 - [x] Append-after-ended recovery explicitly starts the first newly appended track (CI passed in run #45).
+- [x] Add a player-backed queue panel with current-track highlighting, tap-to-play, remove, and one-step reorder controls (shuffle-aware; CI verification runs on this commit).
 - [x] Generate and commit Gradle wrapper scripts/JAR.
 - [x] Verify the committed wrapper in CI (workflow run #40).
 - [ ] Validate background playback and system controls on a device.

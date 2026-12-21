@@ -31,7 +31,7 @@ This roadmap separates research closure from implementation. A phase is complete
 
 ## Phase 2 — Playback lifecycle and session
 
-**Status:** service/controller architecture, seek UI, multi-file queue, append, shuffle, and repeat implemented; latest code passed CI through run #45; device validation remains.
+**Status:** service/controller architecture, seek UI, multi-file queue, append, shuffle, repeat, and an editable queue panel implemented; device validation remains.
 
 - [x] Add a Media3 `MediaSessionService` as the owner of the playback engine.
 - [x] Connect activity controls through `MediaController`.
@@ -44,6 +44,8 @@ This roadmap separates research closure from implementation. A phase is complete
 - [x] Add append-to-queue without interrupting current playback (CI passed in run #44).
 - [x] Add shuffle and repeat off/all/one controls (CI passed in run #44).
 - [x] Verify append-after-ended code path compiles and passes CI (run #45); runtime device validation remains in the device checklist.
+- [x] Add a player-backed queue panel with current-track highlighting, track selection, remove, and move-up/move-down controls; manual reordering is disabled while shuffle is enabled.
+- [x] Add unit tests for queue edit boundary rules.
 - [ ] Validate background playback, notification, lock-screen, queue append/skip, shuffle, and repeat controls on a device.
 - [ ] Add audio-focus, service recreation, and lifecycle tests.
 - [ ] Add metadata artwork and persistent playlist/library browsing support.

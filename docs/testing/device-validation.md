@@ -78,3 +78,16 @@ For reproducible issues, record:
 - Relevant Logcat excerpt with private file paths and identifiers removed.
 
 Do not upload private audio files, account tokens, or personally identifying media metadata to the public repository.
+
+## Queue panel and editing
+
+- [ ] Open the queue panel and confirm every queued track appears in playlist order.
+- [ ] Confirm the current track is visibly highlighted and the highlight follows track transitions.
+- [ ] Tap a different queue row and confirm playback switches to that track.
+- [ ] Move a middle item up and down; confirm playback continues and the row order updates.
+- [ ] Confirm the first item cannot move up and the last item cannot move down.
+- [ ] Remove an upcoming item and confirm the remaining queue order is correct.
+- [ ] Remove the current item and confirm Media3 advances or clears the queue consistently.
+- [ ] Remove the final item and confirm the queue panel shows the empty state.
+- [ ] Enable shuffle and confirm manual reorder controls are disabled while play/remove remain usable.
+- [ ] Disable shuffle and confirm manual reorder controls become available again.

@@ -67,3 +67,7 @@ The service is exported to allow system/external media controllers to connect. T
 - Audio-focus edge-case tests and headset unplug instrumentation tests.
 
 The implementation is committed but should not be called device-verified until tested on a physical Android device or emulator with an audio file.
+
+## Queue editing in the Activity
+
+The queue panel reads each row from the connected `MediaController`, so playlist changes and current-item transitions are reflected by the player listener rather than a local mirrored queue. Selecting a row uses the player command for seeking to a media item. Move and remove actions are enabled only when `COMMAND_CHANGE_MEDIA_ITEMS` is available. Since the panel displays underlying playlist order, move controls are disabled while shuffle mode is enabled; this avoids presenting playlist indices as the active shuffled traversal order. Device testing must still verify behavior for removal of the currently playing item and for service/controller reconnection.
