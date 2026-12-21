@@ -7,7 +7,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
-import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -71,7 +70,7 @@ class MainActivity : Activity() {
     private var userSeeking = false
     private var metadataRequestId = 0L
     private val mainExecutor = Executor { command -> runOnUiThread(command) }
-    private val metadataExecutor = Executors.newSingleThreadExecutor { runnable ->
+    private val artworkExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "track-metadata").apply { isDaemon = true }
     }
     private val progressHandler = Handler(Looper.getMainLooper())
@@ -102,6 +101,11 @@ class MainActivity : Activity() {
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             loadTrackPresentation(mediaItem)
+            mediaController?.let(::renderPlayerState)
+        }
+
+        override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
+            mediaController?.currentMediaItem?.let(::loadTrackPresentation)
             mediaController?.let(::renderPlayerState)
         }
 
@@ -136,7 +140,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         metadataRequestId++
-        metadataExecutor.shutdownNow()
+        artworkExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -679,16 +683,9 @@ class MainActivity : Activity() {
 
     }
 
-    private data class TrackPresentation(
-        val title: String? = null,
-        val artist: String? = null,
-        val album: String? = null,
-        val artwork: Bitmap? = null
-    )
-
     /**
-     * Read tags and embedded cover art off the main thread. The player remains
-     * authoritative; this is presentation-only metadata for the active item.
+     * The playback service enriches the active MediaItem with embedded tags and
+     * bounded artwork bytes. The Activity only renders that session metadata.
      */
     private fun loadTrackPresentation(mediaItem: MediaItem?) {
         val uri = mediaItem?.localConfiguration?.uri
@@ -702,75 +699,45 @@ class MainActivity : Activity() {
 
         val requestId = ++metadataRequestId
         val mediaId = mediaItem.mediaId
-        val fallbackTitle = mediaItem.mediaMetadata.title?.toString()
+        val metadata = mediaItem.mediaMetadata
+        val title = metadata.title?.toString()
             ?.takeIf { it.isNotBlank() } ?: displayName(uri)
+        val artist = metadata.artist?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+        val album = metadata.albumTitle?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+        val artworkBytes = metadata.artworkData
+            ?.takeIf { it.isNotEmpty() && it.size <= MAX_ARTWORK_BYTES }
 
-        selectedAudioText.text = fallbackTitle
-        trackDetailsText.text = "Reading track details…"
+        selectedAudioText.text = title
+        trackDetailsText.text = listOfNotNull(artist, album)
+            .joinToString(" • ")
+            .ifBlank { "Local audio" }
+
+        if (artworkBytes == null) {
+            artworkView.setImageResource(android.R.drawable.ic_media_play)
+            return
+        }
+
         artworkView.setImageResource(android.R.drawable.ic_media_play)
-
-        metadataExecutor.execute {
-            val presentation = readTrackPresentation(uri)
+        artworkExecutor.execute {
+            val bitmap = decodeArtwork(artworkBytes)
             runOnUiThread {
-                if (
-                    isFinishing ||
+                val isStale = isFinishing ||
                     isDestroyed ||
                     requestId != metadataRequestId ||
                     mediaController?.currentMediaItem?.mediaId != mediaId
-                ) {
+                if (isStale) {
+                    bitmap?.takeUnless { it.isRecycled }?.recycle()
                     return@runOnUiThread
                 }
 
-                selectedAudioText.text = presentation.title ?: fallbackTitle
-                trackDetailsText.text = listOfNotNull(
-                    presentation.artist,
-                    presentation.album
-                ).joinToString(" • ").ifBlank { "Local audio" }
-
-                if (presentation.artwork != null) {
-                    artworkView.setImageBitmap(presentation.artwork)
+                if (bitmap != null) {
+                    artworkView.setImageBitmap(bitmap)
                 } else {
                     artworkView.setImageResource(android.R.drawable.ic_media_play)
                 }
             }
         }
     }
-
-    private fun readTrackPresentation(uri: Uri): TrackPresentation {
-        val retriever = MediaMetadataRetriever()
-        return try {
-            retriever.setDataSource(applicationContext, uri)
-            val title = readMetadataValue(retriever, MediaMetadataRetriever.METADATA_KEY_TITLE)
-            val artist = readMetadataValue(retriever, MediaMetadataRetriever.METADATA_KEY_ARTIST)
-                ?: readMetadataValue(
-                    retriever,
-                    MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST
-                )
-            val album = readMetadataValue(retriever, MediaMetadataRetriever.METADATA_KEY_ALBUM)
-            val artworkBytes = runCatching { retriever.embeddedPicture }
-                .getOrNull()
-                ?.takeIf { it.isNotEmpty() && it.size <= MAX_ARTWORK_BYTES }
-            TrackPresentation(
-                title = title,
-                artist = artist,
-                album = album,
-                artwork = artworkBytes?.let(::decodeArtwork)
-            )
-        } catch (_: Exception) {
-            TrackPresentation()
-        } finally {
-            runCatching { retriever.release() }
-        }
-    }
-
-    private fun readMetadataValue(
-        retriever: MediaMetadataRetriever,
-        key: Int
-    ): String? = runCatching {
-        retriever.extractMetadata(key)
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() && !it.equals("<unknown>", ignoreCase = true) }
-    }.getOrNull()
 
     private fun decodeArtwork(bytes: ByteArray): Bitmap? = runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -1027,7 +994,7 @@ class MainActivity : Activity() {
     private companion object {
         const val REQUEST_OPEN_AUDIO = 4101
         const val REQUEST_ADD_TO_QUEUE = 4102
-        const val MAX_ARTWORK_BYTES = 8 * 1024 * 1024
+        const val MAX_ARTWORK_BYTES = 512 * 1024
         const val MAX_ARTWORK_DIMENSION = 512
     }
 }

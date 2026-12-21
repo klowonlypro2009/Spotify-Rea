@@ -49,7 +49,8 @@ This roadmap separates research closure from implementation. A phase is complete
 - [ ] Validate background playback, notification, lock-screen, queue append/skip, shuffle, and repeat controls on a device.
 - [ ] Add audio-focus, service recreation, and lifecycle tests.
 - [x] Add Activity-side embedded title, artist, album, and artwork presentation for the current local track (CI verified; device behavior remains to be checked).
-- [ ] Enrich MediaSession/notification metadata and add persistent playlist/library browsing support.
+- [x] Enrich the active MediaItem's MediaSession metadata with embedded title, artist, album, and bounded cover art (CI verified; notification/lock-screen display still needs device validation).
+- [ ] Add persistent playlist/library browsing support.
 
 **Exit criteria:** multiple local test media items can be queued, skipped, seeked, controlled outside the activity, and released deterministically.
 

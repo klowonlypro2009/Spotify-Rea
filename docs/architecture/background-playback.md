@@ -1,6 +1,6 @@
 # Background playback and media session
 
-**Status:** service/session, local multi-item queue, append, shuffle, repeat, queue editing, and Activity-side Now Playing metadata/artwork implemented; CI and physical-device validation status are tracked separately.
+**Status:** service/session, local multi-item queue, append, shuffle, repeat, queue editing, Activity-side Now Playing presentation, and service-owned MediaSession metadata/artwork enrichment implemented; CI and physical-device validation status are tracked separately.
 
 ## Ownership model
 
@@ -25,7 +25,9 @@ The first screen supports:
 - Play/pause, stop, previous, next, shuffle, and repeat actions through the session player.
 - Appending selected audio files to the current queue without replacing or restarting the current item. If the current queue had already ended, the newly appended range is explicitly selected and started.
 - A queue-position label that reflects the active media-item index.
-- A Now Playing presentation that reads embedded title, artist, album, and cover art from the active local audio URI on a background executor, with filename/placeholder fallbacks.
+- A Now Playing presentation that renders the current MediaItem's title, artist, album, and cover art.
+- A service-owned metadata resolver that reads embedded tags/artwork off the main thread and updates the active MediaItem. This keeps the MediaSession's current metadata accurate even when the Activity is backgrounded.
+- Embedded artwork is downsampled and JPEG-compressed to a maximum 512 KiB payload before it is attached to session metadata.
 
 The app attempts to persist read permission for document URIs when the provider supports it. It does not scan the user's library or request broad storage permissions.
 
@@ -37,6 +39,8 @@ The ExoPlayer builder is configured with:
 - Automatic pause when audio is rerouted from a headset to the device speaker.
 
 The implementation relies on Media3's supported player behavior rather than adding a second competing Android audio-focus manager.
+
+The service updates metadata on the active MediaItem rather than constructing a separate notification. Media3's default session notification consumes current-item metadata; on Android 13 and later, System UI media notifications are populated from the MediaSession. See the [Media3 background playback guide](https://developer.android.com/media/media3/session/background-playback) and [Player.replaceMediaItem reference](https://developer.android.com/reference/androidx/media3/common/Player#replaceMediaItem(int,androidx.media3.common.MediaItem)).
 
 ## Manifest requirements
 
@@ -55,7 +59,8 @@ The service is exported to allow system/external media controllers to connect. T
 3. The activity connects/disconnects only a controller, never the player itself.
 4. Service destruction closes the playback engine and releases the session.
 5. A source change is sent through the controller to the service-owned player.
-6. The player handles audio focus and noisy-route pause behavior.
+6. The service resolves embedded tags for the active local item off the main thread, then updates its MediaItem metadata with `Player.replaceMediaItem` when the item is still current.
+7. The player handles audio focus and noisy-route pause behavior.
 
 ## Not yet implemented or verified
 
@@ -63,7 +68,7 @@ The service is exported to allow system/external media controllers to connect. T
 - Lock-screen and notification presentation on multiple Android versions.
 - Playback resumption after the service is killed.
 - A persistent or editable playlist library. The current queue exists only in the active Media3 player session.
-- Enriched MediaSession/notification metadata. The current artwork and tags are Activity presentation only; the MediaItem sent to the session still carries its filename fallback.
+- Physical-device confirmation that Android's notification and lock-screen controls display the enriched title, artist, and artwork on supported Android versions.
 - Audio-focus edge-case tests and headset unplug instrumentation tests.
 
 The implementation is committed but should not be called device-verified until tested on a physical Android device or emulator with an audio file.

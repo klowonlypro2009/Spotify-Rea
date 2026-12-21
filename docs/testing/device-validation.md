@@ -47,7 +47,9 @@ Record the following before testing:
 - [ ] Start playback and press Home. Confirm audio continues.
 - [ ] Return to the app. Confirm the current item and position are reflected.
 - [ ] Lock the device while playing. Confirm audio continues.
-- [ ] Confirm Android's media controls show the current track and play/pause controls.
+- [ ] Confirm Android's media controls show the embedded track title, artist, and album where supported.
+- [ ] Confirm Android's media controls show embedded cover art where supported.
+- [ ] Background the Activity immediately after starting a track and confirm the service still enriches the system media metadata.
 - [ ] Pause and resume from the system media controls.
 - [ ] Use the system media controls to skip to the next and previous queued items.
 - [ ] Swipe the activity away from Recents while playing. Record whether audio continues as expected.
