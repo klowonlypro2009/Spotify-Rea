@@ -86,13 +86,18 @@ Version source notes and wrapper setup are in `docs/ANDROID_BUILD_SETUP.md`. The
 - `PlaybackState.kt`: app-facing states (Idle, Buffering, Playing, Paused, Ended, Failed) and listener contract.
 - `Media3PlaybackEngine.kt`: initial ExoPlayer adapter with set-media, play, pause, seek, stop, state callbacks, and idempotent release.
 - `PlaybackStateTest.kt`: basic state-value/invariant tests.
-- `gradle/libs.versions.toml`: central versions for AGP, Media3, and JUnit.
+- `PlaybackService.kt`: service-owned Media3 `MediaSessionService` that owns the engine and session.
+- `MainActivity.kt`: local audio document picker and a `MediaController` client with play/pause/stop controls.
+- `gradle/libs.versions.toml`: central versions for AGP, Media3, Media3 Session, and JUnit.
+- `.github/workflows/android-ci.yml`: CI workflow that installs Android SDK 37, runs playback-core unit tests, and assembles a debug APK.
 
-The app shell does not yet expose a media picker or playback controls. The playback engine is not yet owned by a `MediaSessionService`, so background playback is not implemented. Streaming, audio-focus coordination, retries, and telemetry are still future tasks.
+The app now has an initial service/controller background-playback architecture. The service owns the player; the activity owns only its controller connection. The ExoPlayer builder enables Media3 audio-focus handling and automatic pause when a headset route becomes noisy. Device testing is still required.
+
+Streaming, playlists, a browseable media library, retry/recovery policy, playback metrics, and advanced audio controls remain future tasks.
 
 ### Build verification status
 
-`gradle/wrapper/gradle-wrapper.properties` pins Gradle 9.9.3, but `gradlew`, `gradlew.bat`, and `gradle-wrapper.jar` have not yet been generated/committed. A clean-machine Gradle build and test run have therefore **not** been verified. Follow `docs/ANDROID_BUILD_SETUP.md` to generate the standard wrapper files, then run the documented test and assemble commands on a machine with Android SDK platform 37 installed.
+`gradle/wrapper/gradle-wrapper.properties` pins Gradle 9.9.3, but `gradlew`, `gradlew.bat`, and `gradle-wrapper.jar` have not yet been generated/committed. The new GitHub Actions workflow provisions Gradle 9.9.3 directly and runs the unit tests and debug assembly without a wrapper. The first passing workflow run has not yet been confirmed. On a local machine, generate the standard wrapper files as described in `docs/ANDROID_BUILD_SETUP.md`, then run the documented commands with Android SDK platform 37 installed.
 
 ## Important unresolved research questions
 
@@ -107,14 +112,18 @@ These are unresolved, not confirmed absent. Do not guess. A targeted code inspec
 ## Directory plan
 
 ```text
-app/
+app/src/main/kotlin/dev/spotifyrea/app/
+  MainActivity.kt
+  PlaybackService.kt
 core/playback/
 core/streaming/     (planned)
 core/audio/         (planned)
 data/               (planned)
-tests/              (planned)
 docs/architecture/
+  background-playback.md
 docs/research/
+.github/workflows/
+  android-ci.yml
 ```
 
 ## Continuity and safety rules
