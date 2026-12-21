@@ -28,19 +28,13 @@ The `core/streaming`, `core/audio`, `data`, and `tests` directories remain plann
 
 ## Gradle wrapper note
 
-The Gradle distribution is pinned in `gradle/wrapper/gradle-wrapper.properties`. The wrapper launcher scripts and wrapper JAR still need to be generated and committed before this repository can be built with `./gradlew` on a clean machine.
+The Gradle 9.6.0 distribution is pinned in `gradle/wrapper/gradle-wrapper.properties`. The standard `gradlew`, `gradlew.bat`, and `gradle/wrapper/gradle-wrapper.jar` files are committed. A clean checkout can use the wrapper directly; the first invocation downloads the pinned Gradle distribution.
 
-From a machine with Gradle 9.6.0 installed, generate the standard wrapper files from the repository root:
-
-```bash
-gradle wrapper --gradle-version 9.6.0 --distribution-type bin
-```
-
-Then commit the generated `gradlew`, `gradlew.bat`, and `gradle/wrapper/gradle-wrapper.jar`. Do not substitute a different Gradle version without rechecking AGP compatibility.
+Do not replace the wrapper JAR or change the distribution URL casually. Keep the wrapper files and `gradle-wrapper.properties` aligned to the same Gradle release.
 
 ## First validation commands
 
-After the wrapper files have been generated:
+From the repository root:
 
 ```bash
 ./gradlew :core:playback:test
@@ -53,6 +47,6 @@ The expected debug APK path after a successful build is:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The repository also contains `.github/workflows/android-ci.yml`. It provisions Gradle 9.6.0 directly (so it does not depend on the wrapper yet), installs stable Android SDK platform 36 and Build Tools 36.0.0, runs `:core:playback:testDebugUnitTest` and `:app:assembleDebug`, and uploads the debug APK when successful.
+The repository also contains `.github/workflows/android-ci.yml`. It installs stable Android SDK platform 36 and Build Tools 36.0.0, uses `gradle/actions/setup-gradle` for caching, runs `./gradlew :core:playback:testDebugUnitTest :app:assembleDebug`, and uploads the debug APK when successful. The CI workflow therefore tests the committed wrapper rather than a separately installed Gradle command.
 
 The initial scaffold build and playback-core unit tests passed in [GitHub Actions run #18](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787151722). The later seek-bar UI revision also passed unit tests and debug APK assembly in [GitHub Actions run #24](https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50787694690), which uploaded the `spotify-rea-debug` artifact (artifact ID `17431744136`). Device playback still needs manual validation.
