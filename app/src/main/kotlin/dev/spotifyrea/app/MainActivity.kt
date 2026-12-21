@@ -3,6 +3,7 @@ package dev.spotifyrea.app
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -33,6 +34,7 @@ import android.widget.SeekBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.speech.RecognizerIntent
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -94,6 +96,15 @@ class MainActivity : Activity() {
     private lateinit var libraryPage: ScrollView
     private lateinit var playerPage: ScrollView
     private lateinit var searchPageContent: LinearLayout
+    private lateinit var searchInput: EditText
+    private lateinit var searchResultsRows: LinearLayout
+    private lateinit var browseGridPanel: LinearLayout
+    private lateinit var libraryFilterRow: LinearLayout
+    private lateinit var librarySortLabel: TextView
+    private lateinit var libraryGridToggle: TextView
+    private var libraryMode: String = "Playlists"
+    private var libraryGridMode: Boolean = false
+    private var librarySortMode: String = "Custom order"
     private lateinit var libraryPageContent: LinearLayout
     private lateinit var playerContent: LinearLayout
     private lateinit var homeContent: LinearLayout
@@ -228,14 +239,14 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         homeGreeting.addView(TextView(this).apply {
-            text = "Good evening"
-            textSize = 28f
+            text = "Spotify REA"
+            textSize = 16f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
         })
         homeGreeting.addView(TextView(this).apply {
             text = "Your music, all in one place"
-            textSize = 13f
+            textSize = 11f
             setTextColor(Color.rgb(170, 170, 170))
             setPadding(0, dp(3), 0, 0)
         })
@@ -273,8 +284,8 @@ class MainActivity : Activity() {
                 setPadding(dp(17), dp(9), dp(17), dp(9))
                 setOnClickListener {
                     when (label) {
-                        "Playlists" -> showPage("library")
-                        "Music" -> showPage("search")
+                        "Playlists" -> openLibraryMode("Playlists")
+                        "Music" -> openLibraryMode("By me")
                         else -> showPage("home")
                     }
                 }
@@ -371,6 +382,94 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             setPadding(0, 0, 0, dp(12))
         })
+        val searchBarRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val searchBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), 0, dp(10), 0)
+            background = roundedBackground(Color.rgb(43, 43, 43), dp(9))
+        }
+        searchBar.addView(TextView(this).apply {
+            text = "⌕"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+        }, LinearLayout.LayoutParams(dp(30), dp(52)))
+        searchInput = EditText(this).apply {
+            hint = "What do you want to listen to?"
+            textSize = 14f
+            isSingleLine = true
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.rgb(185, 185, 185))
+            inputType = InputType.TYPE_CLASS_TEXT
+            background = null
+            setPadding(dp(5), 0, dp(3), 0)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    renderSearchResults()
+                }
+                override fun afterTextChanged(s: Editable?) = Unit
+            })
+        }
+        searchBar.addView(searchInput, LinearLayout.LayoutParams(0, dp(52), 1f))
+        searchBarRow.addView(searchBar, LinearLayout.LayoutParams(0, dp(52), 1f))
+        val voiceButton = TextView(this).apply {
+            text = "🎙"
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = roundedBackground(Color.rgb(43, 43, 43), dp(28))
+            contentDescription = "Search by voice"
+            setOnClickListener { startVoiceSearch() }
+        }
+        searchBarRow.addView(voiceButton, LinearLayout.LayoutParams(dp(52), dp(52)).apply {
+            marginStart = dp(10)
+        })
+        searchPageContent.addView(searchBarRow)
+
+        searchPageContent.addView(sectionHeading("Browse all").apply {
+            textSize = 21f
+            setPadding(0, dp(22), 0, dp(12))
+        })
+        browseGridPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val browseRows = listOf(
+            listOf(
+                createBrowseCard("New releases", Color.rgb(235, 18, 98), "♫", "By me"),
+                createBrowseCard("Music", Color.rgb(194, 14, 128), "♬", "By me")
+            ),
+            listOf(
+                createBrowseCard("Artists", Color.rgb(0, 104, 80), "♩", "Artists"),
+                createBrowseCard("Albums", Color.rgb(42, 69, 164), "▣", "Albums")
+            ),
+            listOf(
+                createBrowseCard("Playlists", Color.rgb(31, 49, 93), "☷", "Playlists"),
+                createBrowseCard("Local files", Color.rgb(140, 91, 70), "♫", "By me")
+            )
+        )
+        browseRows.forEach { cards ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            cards.forEachIndexed { index, card ->
+                row.addView(card, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
+                    if (index == 0) marginEnd = dp(6) else marginStart = dp(6)
+                })
+            }
+            browseGridPanel.addView(row, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(104)
+            ).apply { bottomMargin = dp(8) })
+        }
+        searchPageContent.addView(browseGridPanel)
+        searchResultsRows = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        searchPageContent.addView(searchResultsRows)
         searchPage = ScrollView(this).apply {
             isFillViewport = true
             addView(searchPageContent)
@@ -387,6 +486,88 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             setPadding(0, 0, 0, dp(12))
         })
+        val libraryHeaderActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(8))
+        }
+        libraryHeaderActions.addView(TextView(this).apply {
+            text = "＋"
+            textSize = 25f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setItems(arrayOf("Import local music", "Create playlist", "Save current queue")) { _, which ->
+                        when (which) {
+                            0 -> openAudioPicker(REQUEST_IMPORT_LIBRARY)
+                            1 -> showCreatePlaylistDialog()
+                            2 -> saveCurrentQueueToPlaylist()
+                        }
+                    }.show()
+            }
+        }, LinearLayout.LayoutParams(dp(42), dp(40)))
+        libraryHeaderActions.addView(TextView(this).apply {
+            text = "⌕"
+            textSize = 25f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setOnClickListener { showPage("search") }
+        }, LinearLayout.LayoutParams(dp(42), dp(40)))
+        libraryHeaderActions.addView(TextView(this).apply {
+            text = "⋮"
+            textSize = 24f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setItems(arrayOf("Import local music", "Create playlist", "Save current queue")) { _, which ->
+                        when (which) {
+                            0 -> openAudioPicker(REQUEST_IMPORT_LIBRARY)
+                            1 -> showCreatePlaylistDialog()
+                            2 -> saveCurrentQueueToPlaylist()
+                        }
+                    }.show()
+            }
+        }, LinearLayout.LayoutParams(dp(36), dp(40)))
+        libraryPageContent.addView(libraryHeaderActions)
+
+        libraryFilterRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val libraryFilterScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(libraryFilterRow)
+        }
+        libraryPageContent.addView(libraryFilterScroll)
+        val librarySortRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(12), 0, dp(8))
+        }
+        librarySortLabel = TextView(this).apply {
+            text = "↕  Custom order"
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            setOnClickListener { showLibrarySortMenu() }
+        }
+        librarySortRow.addView(librarySortLabel, LinearLayout.LayoutParams(0,
+            LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        libraryGridToggle = TextView(this).apply {
+            text = "▦"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            contentDescription = "Switch list or grid"
+            setOnClickListener {
+                libraryGridMode = !libraryGridMode
+                updateLibraryGridToggle()
+                renderLibrary()
+            }
+        }
+        librarySortRow.addView(libraryGridToggle, LinearLayout.LayoutParams(dp(42), dp(36)))
+        libraryPageContent.addView(librarySortRow)
         libraryPage = ScrollView(this).apply {
             isFillViewport = true
             addView(libraryPageContent)
@@ -434,6 +615,10 @@ class MainActivity : Activity() {
             isAllCaps = false
             setOnClickListener { saveCurrentQueueToPlaylist() }
         }
+        createPlaylistButton.setTextColor(Color.WHITE)
+        createPlaylistButton.background = roundedBackground(Color.rgb(43, 43, 43), dp(22))
+        saveQueueButton.setTextColor(Color.WHITE)
+        saveQueueButton.background = roundedBackground(Color.rgb(43, 43, 43), dp(22))
         val libraryActions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(createPlaylistButton, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
@@ -444,9 +629,7 @@ class MainActivity : Activity() {
             })
         }
         libraryPanel.addView(librarySummaryText)
-        libraryPanel.addView(librarySearchInput, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
-        ).apply { bottomMargin = dp(10) })
+        librarySearchInput.visibility = View.GONE
         libraryPanel.addView(libraryActions)
         libraryPanel.addView(libraryScrollView, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
@@ -877,11 +1060,7 @@ class MainActivity : Activity() {
         currentPage = page
         pageHost.removeAllViews()
         when (page) {
-            "search" -> {
-                (libraryPanel.parent as? ViewGroup)?.removeView(libraryPanel)
-                searchPageContent.addView(libraryPanel)
-                pageHost.addView(searchPage)
-            }
+            "search" -> pageHost.addView(searchPage)
             "library" -> {
                 (libraryPanel.parent as? ViewGroup)?.removeView(libraryPanel)
                 libraryPageContent.addView(libraryPanel)
@@ -896,7 +1075,6 @@ class MainActivity : Activity() {
             View.GONE
         } else View.VISIBLE
         updateNavigationSelection()
-        if (page == "search") librarySearchInput.requestFocus()
         if (page == "player") mediaController?.let(::renderPlayerState)
         if (page == "home") renderHomeFeed()
     }
