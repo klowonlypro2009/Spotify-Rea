@@ -1,0 +1,154 @@
+package dev.spotifyrea.core.playback
+
+import android.content.Context
+import android.net.Uri
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+
+/**
+ * Small Media3 adapter for the first playback-core milestone.
+ *
+ * The caller owns this object and must release it when its playback owner is
+ * destroyed. Calls should be made on the player's application looper (the
+ * main looper by default). A future MediaSessionService will own this engine
+ * for background playback.
+ */
+class Media3PlaybackEngine(context: Context) : AutoCloseable {
+
+    private val player: ExoPlayer =
+        ExoPlayer.Builder(context.applicationContext).build()
+
+    private var listener: PlaybackStateListener? = null
+    private var terminalFailure: PlaybackState.Failed? = null
+    private var released = false
+
+    var state: PlaybackState = PlaybackState.Idle
+        private set
+
+    val currentPositionMs: Long
+        get() {
+            checkActive()
+            return player.currentPosition.coerceAtLeast(0L)
+        }
+
+    val durationMs: Long?
+        get() {
+            checkActive()
+            return player.duration.takeIf { it != C.TIME_UNSET && it >= 0L }
+        }
+
+    private val playerListener = object : Player.Listener {
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            publishPlayerState()
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            publishPlayerState()
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            val failure = PlaybackState.Failed(
+                message = error.message ?: "Playback failed",
+                errorCode = error.errorCode
+            )
+            terminalFailure = failure
+            publish(failure)
+        }
+    }
+
+    init {
+        player.addListener(playerListener)
+    }
+
+    fun setListener(newListener: PlaybackStateListener?) {
+        checkActive()
+        listener = newListener
+        newListener?.onStateChanged(state)
+    }
+
+    fun setMedia(uri: Uri, autoPlay: Boolean = true) {
+        checkActive()
+        terminalFailure = null
+        player.setMediaItem(MediaItem.fromUri(uri))
+        player.playWhenReady = autoPlay
+        player.prepare()
+        publishPlayerState()
+    }
+
+    fun play() {
+        checkActive()
+        terminalFailure = null
+        player.play()
+    }
+
+    fun pause() {
+        checkActive()
+        player.pause()
+    }
+
+    fun seekTo(positionMs: Long) {
+        checkActive()
+        require(positionMs >= 0L) { "positionMs must not be negative" }
+        player.seekTo(positionMs)
+    }
+
+    fun stop() {
+        checkActive()
+        terminalFailure = null
+        player.stop()
+        player.clearMediaItems()
+        publish(PlaybackState.Idle)
+    }
+
+    override fun close() {
+        if (released) return
+
+        released = true
+        player.removeListener(playerListener)
+        player.release()
+        listener = null
+        state = PlaybackState.Idle
+    }
+
+    private fun publishPlayerState() {
+        if (released) return
+
+        terminalFailure?.let {
+            publish(it)
+            return
+        }
+
+        val position = player.currentPosition.coerceAtLeast(0L)
+        val duration = player.duration.takeIf {
+            it != C.TIME_UNSET && it >= 0L
+        }
+
+        val nextState = when (player.playbackState) {
+            Player.STATE_BUFFERING -> PlaybackState.Buffering(position)
+            Player.STATE_READY -> {
+                if (player.isPlaying) {
+                    PlaybackState.Playing(position, duration)
+                } else {
+                    PlaybackState.Paused(position, duration)
+                }
+            }
+            Player.STATE_ENDED -> PlaybackState.Ended
+            else -> PlaybackState.Idle
+        }
+
+        publish(nextState)
+    }
+
+    private fun publish(nextState: PlaybackState) {
+        if (released) return
+        state = nextState
+        listener?.onStateChanged(nextState)
+    }
+
+    private fun checkActive() {
+        check(!released) { "Media3PlaybackEngine has already been released" }
+    }
+}
