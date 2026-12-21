@@ -52,6 +52,6 @@ The expected debug APK path after a successful build is:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The repository also contains `.github/workflows/android-ci.yml`. It provisions Gradle 9.9.3 directly (so it does not depend on the wrapper yet), installs Android SDK platform/build-tools 37, runs ` :core:playback:testDebugUnitTest` and ` :app:assembleDebug`, and uploads the debug APK when successful.
+The repository also contains `.github/workflows/android-ci.yml`. It provisions Gradle 9.9.3 directly (so it does not depend on the wrapper yet), installs stable Android SDK platform 36 and Build Tools 37.0.0, runs `:core:playback:testDebugUnitTest` and `:app:assembleDebug`, and uploads the debug APK when successful.
 
 A successful build has not yet been verified. Do not mark the scaffold build-verified until the GitHub Actions run or a local build passes.
