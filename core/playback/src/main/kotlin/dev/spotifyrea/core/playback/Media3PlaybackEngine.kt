@@ -14,8 +14,8 @@ import androidx.media3.exoplayer.ExoPlayer
  *
  * The caller owns this object and must release it when its playback owner is
  * destroyed. Calls should be made on the player's application looper (the
- * main looper by default). A future MediaSessionService will own this engine
- * for background playback.
+ * main looper by default). PlaybackService owns this engine and exposes the
+ * Player interface to MediaSession for background playback.
  */
 class Media3PlaybackEngine(context: Context) : AutoCloseable {
 
