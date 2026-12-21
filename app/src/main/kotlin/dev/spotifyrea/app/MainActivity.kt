@@ -1,6 +1,7 @@
 package dev.spotifyrea.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
@@ -11,15 +12,18 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -56,6 +60,11 @@ class MainActivity : Activity() {
     private lateinit var previousButton: Button
     private lateinit var nextButton: Button
     private lateinit var addQueueButton: Button
+    private lateinit var importLibraryButton: Button
+    private lateinit var libraryToggleButton: Button
+    private lateinit var libraryPanel: LinearLayout
+    private lateinit var librarySummaryText: TextView
+    private lateinit var libraryRows: LinearLayout
     private lateinit var queueToggleButton: Button
     private lateinit var queuePanel: LinearLayout
     private lateinit var queueRows: LinearLayout
@@ -69,6 +78,7 @@ class MainActivity : Activity() {
 
     private var userSeeking = false
     private var metadataRequestId = 0L
+    private lateinit var libraryStore: LocalLibraryStore
     private val mainExecutor = Executor { command -> runOnUiThread(command) }
     private val artworkExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "track-metadata").apply { isDaemon = true }
@@ -117,7 +127,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        libraryStore = LocalLibraryStore(applicationContext)
         buildScreen()
+        renderLibrary()
     }
 
     override fun onStart() {
@@ -331,13 +343,82 @@ class MainActivity : Activity() {
 
         val chooseButton = Button(this).apply {
             text = "Play selected audio files"
-            setOnClickListener { openAudioPicker(append = false) }
+            setOnClickListener { openAudioPicker(REQUEST_OPEN_AUDIO) }
         }
 
         addQueueButton = Button(this).apply {
             text = "Add files to queue"
-            setOnClickListener { openAudioPicker(append = true) }
+            setOnClickListener { openAudioPicker(REQUEST_ADD_TO_QUEUE) }
         }
+
+        importLibraryButton = Button(this).apply {
+            text = "Import files to library"
+            setOnClickListener { openAudioPicker(REQUEST_IMPORT_LIBRARY) }
+        }
+
+        libraryToggleButton = Button(this).apply {
+            text = "Open music library"
+            setOnClickListener {
+                libraryPanel.visibility =
+                    if (libraryPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                renderLibrary()
+            }
+        }
+
+        librarySummaryText = TextView(this).apply {
+            textSize = 13f
+            setTextColor(Color.rgb(180, 180, 180))
+            setPadding(0, 0, 0, dp(8))
+        }
+
+        libraryRows = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        val libraryScrollView = ScrollView(this).apply {
+            isFillViewport = false
+            isNestedScrollingEnabled = false
+            addView(libraryRows)
+        }
+
+        libraryPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setBackgroundColor(Color.rgb(25, 25, 25))
+        }
+
+        val createPlaylistButton = Button(this).apply {
+            text = "Create playlist"
+            setOnClickListener { showCreatePlaylistDialog() }
+        }
+
+        val saveQueueButton = Button(this).apply {
+            text = "Save current queue to playlist"
+            setOnClickListener { saveCurrentQueueToPlaylist() }
+        }
+
+        val libraryActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(
+                createPlaylistButton,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            )
+            addView(
+                saveQueueButton,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            )
+        }
+
+        libraryPanel.addView(librarySummaryText)
+        libraryPanel.addView(libraryActions)
+        libraryPanel.addView(
+            libraryScrollView,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(280)
+            )
+        )
 
         playPauseButton = Button(this).apply {
             text = "Play"
@@ -438,6 +519,9 @@ class MainActivity : Activity() {
         content.addView(queueText)
         content.addView(queueToggleButton, buttonLayout())
         content.addView(queuePanel, buttonLayout())
+        content.addView(importLibraryButton, buttonLayout())
+        content.addView(libraryToggleButton, buttonLayout())
+        content.addView(libraryPanel, buttonLayout())
         content.addView(progressSeekBar)
         content.addView(timeRow)
         content.addView(statusText)
@@ -490,7 +574,7 @@ class MainActivity : Activity() {
         }, mainExecutor)
     }
 
-    private fun openAudioPicker(append: Boolean) {
+    private fun openAudioPicker(requestCode: Int) {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "audio/*"
@@ -501,10 +585,7 @@ class MainActivity : Activity() {
             )
         }
         @Suppress("DEPRECATION")
-        startActivityForResult(
-            intent,
-            if (append) REQUEST_ADD_TO_QUEUE else REQUEST_OPEN_AUDIO
-        )
+        startActivityForResult(intent, requestCode)
     }
 
     @Deprecated("Using the platform document picker keeps the initial scaffold dependency-light.")
@@ -514,10 +595,12 @@ class MainActivity : Activity() {
 
         if (
             requestCode != REQUEST_OPEN_AUDIO &&
-            requestCode != REQUEST_ADD_TO_QUEUE
+            requestCode != REQUEST_ADD_TO_QUEUE &&
+            requestCode != REQUEST_IMPORT_LIBRARY
         ) return
         if (resultCode != RESULT_OK) return
         val append = requestCode == REQUEST_ADD_TO_QUEUE
+        val importOnly = requestCode == REQUEST_IMPORT_LIBRARY
 
         val clipData = data?.clipData
         val selectedUris = buildList {
@@ -543,6 +626,18 @@ class MainActivity : Activity() {
             }
         }
 
+        val importedTracks = selectedUris.map { uri ->
+            LocalLibraryTrack(uri = uri.toString(), displayName = displayName(uri))
+        }
+        libraryStore.addTracks(importedTracks)
+        renderLibrary()
+
+        if (importOnly) {
+            statusText.text = "Imported ${selectedUris.size} track${if (selectedUris.size == 1) "" else "s"} into your library"
+            Toast.makeText(this, "Added to your music library", Toast.LENGTH_SHORT).show()
+            return
+        }
+
         pendingUris = selectedUris
         pendingAppend = append
         selectedAudioText.text = displayName(selectedUris.first())
@@ -565,6 +660,13 @@ class MainActivity : Activity() {
         }
 
         if (uris.isEmpty()) return
+
+        libraryStore.addTracks(
+            uris.map { uri ->
+                LocalLibraryTrack(uri = uri.toString(), displayName = displayName(uri))
+            }
+        )
+        renderLibrary()
 
         val mediaItems = uris.map { uri ->
             val metadata = MediaMetadata.Builder()
@@ -607,6 +709,196 @@ class MainActivity : Activity() {
             ?: displayName(uris.first())
         loadTrackPresentation(controller.currentMediaItem)
         renderPlayerState(controller)
+    }
+
+    private fun renderLibrary() {
+        libraryRows.removeAllViews()
+        val snapshot = libraryStore.snapshot()
+        librarySummaryText.text =
+            "${snapshot.tracks.size} saved tracks • ${snapshot.playlists.size} playlists"
+        libraryToggleButton.text = if (libraryPanel.visibility == View.VISIBLE) {
+            "Close music library"
+        } else {
+            "Open music library (${snapshot.tracks.size})"
+        }
+
+        addLibrarySectionHeading("Your tracks")
+        if (snapshot.tracks.isEmpty()) {
+            addLibraryEmptyMessage("No saved tracks yet. Import audio files to build your library.")
+        } else {
+            snapshot.tracks.forEach(::addLibraryTrackRow)
+        }
+
+        addLibrarySectionHeading("Your playlists")
+        if (snapshot.playlists.isEmpty()) {
+            addLibraryEmptyMessage("Create a playlist, then save your current queue into it.")
+        } else {
+            snapshot.playlists.forEach(::addLibraryPlaylistRow)
+        }
+    }
+
+    private fun addLibrarySectionHeading(label: String) {
+        libraryRows.addView(TextView(this).apply {
+            text = label
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(30, 215, 96))
+            setPadding(0, dp(10), 0, dp(4))
+        })
+    }
+
+    private fun addLibraryEmptyMessage(message: String) {
+        libraryRows.addView(TextView(this).apply {
+            text = message
+            textSize = 13f
+            setTextColor(Color.rgb(165, 165, 165))
+            setPadding(dp(4), dp(6), dp(4), dp(8))
+        })
+    }
+
+    private fun addLibraryTrackRow(track: LocalLibraryTrack) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(2), dp(4), dp(2))
+        }
+        row.addView(
+            TextView(this).apply {
+                text = track.displayName
+                textSize = 13f
+                setTextColor(Color.WHITE)
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                gravity = Gravity.CENTER_VERTICAL
+            },
+            LinearLayout.LayoutParams(0, dp(46), 1f)
+        )
+        row.addView(
+            createQueueActionButton("Play", "Play ${track.displayName}", true) {
+                startQueue(listOf(Uri.parse(track.uri)))
+            },
+            LinearLayout.LayoutParams(dp(58), LinearLayout.LayoutParams.WRAP_CONTENT)
+        )
+        row.addView(
+            createQueueActionButton("+Q", "Add ${track.displayName} to queue", true) {
+                startQueue(listOf(Uri.parse(track.uri)), append = true)
+            },
+            LinearLayout.LayoutParams(dp(48), LinearLayout.LayoutParams.WRAP_CONTENT)
+        )
+        libraryRows.addView(row)
+    }
+
+    private fun addLibraryPlaylistRow(playlist: SavedPlaylist) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(2), dp(4), dp(2))
+        }
+        row.addView(
+            TextView(this).apply {
+                text = "${playlist.name}\n${playlist.trackUris.size} tracks"
+                textSize = 13f
+                setTextColor(Color.WHITE)
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                gravity = Gravity.CENTER_VERTICAL
+            },
+            LinearLayout.LayoutParams(0, dp(54), 1f)
+        )
+        val hasTracks = playlist.trackUris.isNotEmpty()
+        row.addView(
+            createQueueActionButton("Play", "Play playlist ${playlist.name}", hasTracks) {
+                startQueue(playlist.trackUris.map(Uri::parse))
+            },
+            LinearLayout.LayoutParams(dp(58), LinearLayout.LayoutParams.WRAP_CONTENT)
+        )
+        row.addView(
+            createQueueActionButton("+Q", "Add playlist ${playlist.name} to queue", hasTracks) {
+                startQueue(playlist.trackUris.map(Uri::parse), append = true)
+            },
+            LinearLayout.LayoutParams(dp(48), LinearLayout.LayoutParams.WRAP_CONTENT)
+        )
+        row.addView(
+            createQueueActionButton("×", "Delete playlist ${playlist.name}", true) {
+                AlertDialog.Builder(this)
+                    .setTitle("Delete playlist?")
+                    .setMessage("Delete ${playlist.name}? The audio files in your library will not be deleted.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Delete") { _, _ ->
+                        libraryStore.deletePlaylist(playlist.id)
+                        renderLibrary()
+                    }
+                    .show()
+            },
+            LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.WRAP_CONTENT)
+        )
+        libraryRows.addView(row)
+    }
+
+    private fun showCreatePlaylistDialog(onCreated: ((SavedPlaylist) -> Unit)? = null) {
+        val nameInput = EditText(this).apply {
+            hint = "Playlist name"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            isSingleLine = true
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Create playlist")
+            .setView(nameInput)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Create") { _, _ ->
+                val name = nameInput.text.toString().trim()
+                if (name.isEmpty()) {
+                    Toast.makeText(this, "Enter a playlist name", Toast.LENGTH_SHORT).show()
+                } else {
+                    val playlist = libraryStore.createPlaylist(name)
+                    renderLibrary()
+                    onCreated?.invoke(playlist)
+                }
+            }
+            .show()
+    }
+
+    private fun saveCurrentQueueToPlaylist() {
+        val controller = mediaController
+        if (controller == null || controller.mediaItemCount == 0) {
+            Toast.makeText(this, "There is no queue to save", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val tracks = buildList {
+            for (index in 0 until controller.mediaItemCount) {
+                val uri = controller.getMediaItemAt(index).localConfiguration?.uri ?: continue
+                add(LocalLibraryTrack(uri.toString(), displayName(uri)))
+            }
+        }.distinctBy { it.uri }
+        if (tracks.isEmpty()) {
+            Toast.makeText(this, "The current queue has no local audio files", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        libraryStore.addTracks(tracks)
+        val playlists = libraryStore.snapshot().playlists
+        if (playlists.isEmpty()) {
+            showCreatePlaylistDialog { playlist ->
+                addTracksToPlaylist(playlist, tracks)
+            }
+            return
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Save queue to playlist")
+            .setItems(playlists.map { "${it.name} (${it.trackUris.size})" }.toTypedArray()) { _, index ->
+                playlists.getOrNull(index)?.let { addTracksToPlaylist(it, tracks) }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun addTracksToPlaylist(playlist: SavedPlaylist, tracks: List<LocalLibraryTrack>) {
+        libraryStore.addTracks(tracks)
+        libraryStore.addTracksToPlaylist(playlist.id, tracks.map { it.uri })
+        renderLibrary()
+        Toast.makeText(this, "Saved queue to ${playlist.name}", Toast.LENGTH_SHORT).show()
     }
 
     private fun togglePlayback() {
@@ -994,6 +1286,7 @@ class MainActivity : Activity() {
     private companion object {
         const val REQUEST_OPEN_AUDIO = 4101
         const val REQUEST_ADD_TO_QUEUE = 4102
+        const val REQUEST_IMPORT_LIBRARY = 4103
         const val MAX_ARTWORK_BYTES = 512 * 1024
         const val MAX_ARTWORK_DIMENSION = 512
     }

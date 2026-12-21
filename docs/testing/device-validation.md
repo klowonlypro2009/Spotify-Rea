@@ -96,3 +96,15 @@ Do not upload private audio files, account tokens, or personally identifying med
 - [ ] Remove the final item and confirm the queue panel shows the empty state.
 - [ ] Enable shuffle and confirm manual reorder controls are disabled while play/remove remain usable.
 - [ ] Disable shuffle and confirm manual reorder controls become available again.
+
+## Local library and saved playlists
+
+- [ ] Import multiple files into the library without starting playback.
+- [ ] Confirm files selected for playback are also remembered in the library.
+- [ ] Close and reopen the app; confirm imported tracks remain listed.
+- [ ] Create a playlist and confirm its name remains after restarting the app.
+- [ ] Save the current queue to a playlist and confirm track order is retained.
+- [ ] Play a saved playlist and confirm all items load in order.
+- [ ] Append a saved playlist to an active queue without interrupting the current track.
+- [ ] Delete a playlist and confirm the library audio entries remain.
+- [ ] Test a provider whose persisted URI permission has been revoked and confirm a clear playback error rather than an app crash.

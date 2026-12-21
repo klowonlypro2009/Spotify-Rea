@@ -90,6 +90,8 @@ Version source notes and wrapper setup are in `docs/ANDROID_BUILD_SETUP.md`. The
 - `MainActivity.kt`: multi-select local audio document picker and a `MediaController` client with play/pause/stop, previous/next, append-to-queue, shuffle/repeat, queue editing, seek/progress UI, and a Now Playing panel that renders the current MediaItem's metadata.
 - `PlaybackService.kt`: service-owned metadata enrichment for the active local item. It reads embedded tags/artwork off the main thread and updates the current MediaItem metadata without interrupting playback when it is still active.
 - `LocalTrackMetadataResolver.kt`: bounded embedded-tag/artwork reader. Cover art is downsampled and JPEG-compressed to a maximum 512 KiB before being published to MediaSession metadata.
+- `LocalLibraryStore.kt`: app-private persistence for imported local audio URI references and saved playlists. Audio files remain in their original locations; the library stores references only.
+- `LocalLibraryCodecTest.kt`: JVM tests for versioned library serialization, playlist ordering, duplicate URI handling, and malformed records.
 - `QueueSummary.kt`: pure Kotlin queue-position presentation model, covered by local unit tests.
 - `QueueSummaryTest.kt`: empty, valid, unresolved, and invalid queue-position test cases.
 - `QueueEditPolicy.kt` and `QueueEditPolicyTest.kt`: one-step queue move/remove boundary rules for the queue UI.
@@ -98,7 +100,7 @@ Version source notes and wrapper setup are in `docs/ANDROID_BUILD_SETUP.md`. The
 
 The app now has an initial service/controller background-playback architecture. The service owns the player; the activity owns only its controller connection. The ExoPlayer builder enables Media3 audio-focus handling and automatic pause when a headset route becomes noisy. Device testing is still required.
 
-The initial in-session local queue is implemented. The queue integration and queue-summary tests passed in CI run #42: https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50792356047. The run uploaded `spotify-rea-debug` (artifact ID 17434306942, about 5.28 MB). A persistent playlist library, remote streaming, retry/recovery policy, playback metrics, and advanced audio controls remain future tasks. A device validation checklist is at `docs/testing/device-validation.md`.
+The initial in-session local queue is implemented. The queue integration and queue-summary tests passed in CI run #42: https://github.com/klowonlypro2009/Spotify-Rea/actions/runs/50792356047. The run uploaded `spotify-rea-debug` (artifact ID 17434306942, about 5.28 MB). Remote streaming, retry/recovery policy, playback metrics, and advanced audio controls remain future tasks. The first persistent local-library and saved-playlist implementation is now present; device validation remains outstanding. A device validation checklist is at `docs/testing/device-validation.md`.
 
 ### Build verification status
 

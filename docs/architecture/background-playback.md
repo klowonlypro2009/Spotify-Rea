@@ -31,6 +31,8 @@ The first screen supports:
 
 The app attempts to persist read permission for document URIs when the provider supports it. It does not scan the user's library or request broad storage permissions.
 
+A private on-device library stores imported document references and display names in app-private preferences; it does not copy or upload audio files. Saved playlists contain ordered URI references to library items. Users can play a playlist, append it to the active queue, add the current queue to a playlist, and delete playlists without deleting source audio.
+
 ## Audio focus and route changes
 
 The ExoPlayer builder is configured with:
@@ -67,7 +69,8 @@ The service is exported to allow system/external media controllers to connect. T
 - Device-tested playback while the app is in the background.
 - Lock-screen and notification presentation on multiple Android versions.
 - Playback resumption after the service is killed.
-- A persistent or editable playlist library. The current queue exists only in the active Media3 player session.
+- Automatic discovery of all device audio files; library contents are limited to files the user explicitly imports or plays through the document picker.
+- Database-backed metadata search/sorting and playlist track removal/reordering; the first saved-library milestone uses a compact private preference store.
 - Physical-device confirmation that Android's notification and lock-screen controls display the enriched title, artist, and artwork on supported Android versions.
 - Audio-focus edge-case tests and headset unplug instrumentation tests.
 
