@@ -177,3 +177,5 @@ Do not upload private audio files, account tokens, or personally identifying med
 - [ ] Try dragging onto itself and outside the list; confirm no item is lost or duplicated.
 - [ ] Confirm drag is disabled while shuffle is active and the existing up/down controls remain available when shuffle is off.
 - [ ] Confirm the active track remains the active track after moving another item around it.
+
+- [ ] Confirm queue drag-and-drop does not interfere with scroll gestures in a long queue and works on both gesture and three-button navigation devices.

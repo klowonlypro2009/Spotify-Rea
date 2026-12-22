@@ -381,3 +381,10 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Added an explicit long-press drag grip to each queue row. Drop targets call Media3 `moveMediaItem` only when the queue edit command is available and shuffle is off.
 - Existing accessible up/down controls remain. Drag indexes are checked by `QueueEditPolicy.dropTarget`; invalid, out-of-range and same-position drops are no-ops.
 - The current queue order is still owned by Media3. Persisting a custom queue order across service/process restarts is a separate unfinished task. This change is pending CI and device validation.
+
+
+## Queue drag reorder CI result — 2026-12-22
+
+- The test placement fix landed in `a20a137235eaa54d44bb0a2e94f9e364a58b2ad9`. GitHub Actions run #96 (`50981234733`) passed all unit tests and debug APK assembly; the persistent preview publish job was skipped.
+- Drag reorder is implemented in the queue UI alongside the existing move-up/move-down controls. It is disabled while shuffle is active and guarded against invalid indexes.
+- The queue order remains owned by Media3; saving a custom user order across process restarts is not implemented. Physical-device gesture/scroll validation remains pending.
