@@ -5,7 +5,7 @@ import org.junit.Test
 
 class CrossfadeAudioFocusPolicyTest {
 
-    private val policy get() = CrossfadeAudioFocusPolicy
+    private val policy = CrossfadeAudioFocusPolicy()
 
     @Test
     fun initialStateIsIdleWithoutPlaybackIntent() {
