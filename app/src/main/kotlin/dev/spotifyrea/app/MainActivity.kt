@@ -4597,12 +4597,19 @@ class MainActivity : Activity() {
                     if (
                         active == null ||
                         !active.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) ||
-                        active.shuffleModeEnabled ||
-                        index !in 0 until active.mediaItemCount
+                        active.shuffleModeEnabled
                     ) {
                         return@setOnLongClickListener false
                     }
-                    val clip = ClipData.newPlainText("spotify-rea-queue-index", index.toString())
+                    val liveQueueIds = (0 until active.mediaItemCount)
+                        .map { active.getMediaItemAt(it).mediaId }
+                    val liveIndex = QueueEditPolicy.resolveIndex(
+                        liveQueueIds,
+                        mediaItem.mediaId,
+                        index
+                    ) ?: return@setOnLongClickListener false
+                    val clip = ClipData.newPlainText("spotify-rea-queue-index", liveIndex.toString())
+                    clip.addItem(ClipData.Item(mediaItem.mediaId))
                     itemRow.startDragAndDrop(clip, View.DragShadowBuilder(itemRow), null, 0)
                 }
             }
@@ -4624,16 +4631,38 @@ class MainActivity : Activity() {
                         true
                     }
                     android.view.DragEvent.ACTION_DROP -> {
-                        val from = event.clipData?.getItemAt(0)?.text?.toString()?.toIntOrNull()
+                        val clip = event.clipData
+                        val from = clip?.getItemAt(0)?.text?.toString()?.toIntOrNull()
+                        val draggedMediaId = clip?.takeIf { it.itemCount > 1 }
+                            ?.getItemAt(1)?.text?.toString()
                         val active = mediaController
                         if (
                             from != null &&
+                            !draggedMediaId.isNullOrBlank() &&
                             active != null &&
                             active.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) &&
                             !active.shuffleModeEnabled
                         ) {
-                            QueueEditPolicy.dropTarget(from, index, active.mediaItemCount)?.let { target ->
-                                active.moveMediaItem(from, target)
+                            val liveQueueIds = (0 until active.mediaItemCount)
+                                .map { active.getMediaItemAt(it).mediaId }
+                            val liveFrom = QueueEditPolicy.resolveIndex(
+                                liveQueueIds,
+                                draggedMediaId,
+                                from
+                            )
+                            val liveTarget = QueueEditPolicy.resolveIndex(
+                                liveQueueIds,
+                                mediaItem.mediaId,
+                                index
+                            )
+                            if (liveFrom != null && liveTarget != null) {
+                                QueueEditPolicy.dropTarget(
+                                    liveFrom,
+                                    liveTarget,
+                                    active.mediaItemCount
+                                )?.let { target ->
+                                    active.moveMediaItem(liveFrom, target)
+                                }
                             }
                         }
                         true
@@ -4669,11 +4698,19 @@ class MainActivity : Activity() {
                     val active = mediaController
                     if (
                         active != null &&
-                        active.isCommandAvailable(Player.COMMAND_SEEK_TO_MEDIA_ITEM) &&
-                        index in 0 until active.mediaItemCount
+                        active.isCommandAvailable(Player.COMMAND_SEEK_TO_MEDIA_ITEM)
                     ) {
-                        active.seekTo(index, 0L)
-                        active.play()
+                        val liveQueueIds = (0 until active.mediaItemCount)
+                            .map { active.getMediaItemAt(it).mediaId }
+                        val liveIndex = QueueEditPolicy.resolveIndex(
+                            liveQueueIds,
+                            mediaItem.mediaId,
+                            index
+                        )
+                        if (liveIndex != null) {
+                            active.seekTo(liveIndex, 0L)
+                            active.play()
+                        }
                     }
                 }
             }
