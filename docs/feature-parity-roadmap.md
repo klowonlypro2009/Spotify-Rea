@@ -29,7 +29,7 @@
 - [x] Skip silence toggle through a trusted MediaSession command, using ExoPlayer's supported local playback capability and a persisted preference (CI run #79 passed; physical-device behavior pending).
 - [x] 10-band equalizer with a PCM AudioProcessor, independent RBJ peaking filters, presets, editable bands/preamp, persisted state, and flat/off bit-preserving bypass (CI run #82 passed; physical-device audio validation pending).
 - [x] Read-only playback diagnostics ("Stats for nerds") with decoder-reported codec/container/rate/channels/bitrate, buffer ahead, seek/live state, processing options, and carefully labeled connected-output/mixer information (CI run #83 passed; device-specific output validation pending).
-- [ ] Crossfade for local queues with overlap handling and audio-focus safety (design spike and pure `CrossfadePolicy` eligibility/window logic implemented; CI run #123 passed; dual-player audio integration and device validation remain pending).
+- [ ] Crossfade for local queues with overlap handling and audio-focus safety (design spike, pure `CrossfadePolicy` logic, and boundary tests are implemented; CI runs #123, #124 and #126 passed; PR #1 merged; dual-player audio integration and device validation remain pending).
 - [x] Smart shuffle: service-owned randomized cycle anchored at the current item, with every other queue entry visited once before wrap; Media3 forward/backward traversal and snapshot v2 restoration tests pass CI runs #116 and #120 (physical-device traversal/queue-edit validation pending).
 - [x] Queue drag-and-drop with guarded drop indexes and existing arrow controls retained (CI run #96 passed). Queue order and current index are written by the service playback snapshot on player events and restored through MediaSession resumption; snapshot round-trip and malformed-state tests cover ordering and validation. Manual device validation remains pending.
 
@@ -42,7 +42,7 @@
 - [x] Dedicated album detail pages with release-backed tracklists (CI run #87 passed).
 - [x] Recording detail pages with duration, ISRCs and associated release links (CI run #90 passed; manual device validation pending).
 - [ ] Catalog-to-local-file matching: read-only heuristic suggestions and explicit Play confirmation implemented (CI run #92 passed); persistent verified links, manual override and tag-write policy remain planned.
-- [ ] Search filters.
+- [ ] Search filters (local results now support All/Songs/Playlists scopes; PR #2 CI run #130 passed on main commit `56e9f8c`; advanced catalog filters and physical-device UI/accessibility validation remain planned).
 - [x] Public catalog search pagination (MusicBrainz offset pages, guarded Load more and retry, automated page-boundary tests; CI run #88 passed; manual device validation pending).
 
 ### 3. Lyrics and song information
