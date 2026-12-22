@@ -374,10 +374,6 @@ class CrossfadeTransitionMachineTest {
             id, seek.seekRequestId, "wrong-next", 10L,
             "current-track", 0L, 16_000L
         ).isEmpty())
-        assertTrue(machine.onIncomingSeekCompleted(
-            id, seek.seekRequestId, "next-track", 11L,
-            "current-track", 0L, 16_000L
-        ).isEmpty())
         assertEquals(CrossfadeTransitionMachine.Phase.SEEKING, machine.snapshot.phase)
 
         assertEquals(
@@ -392,6 +388,85 @@ class CrossfadeTransitionMachineTest {
                 "current-track", 0L, 16_000L
             )
         )
+    }
+
+    @Test
+    fun activeQueueGenerationChangeDuringSeekAcknowledgementCancelsAndReleasesHold() {
+        val machine = CrossfadeTransitionMachine()
+        val id = machine.armPrepared(
+            request(), 10L, "current-track", "next-track"
+        )!!
+        val seek = machine.onPosition(16_000L, 10L, "current-track")
+            .single { it is CrossfadeTransitionMachine.Command.SeekIncoming }
+            as CrossfadeTransitionMachine.Command.SeekIncoming
+
+        assertEquals(
+            listOf(
+                CrossfadeTransitionMachine.Command.SetGains(
+                    id, outgoing = 1f, incoming = 0f, progress = 0f
+                ),
+                CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd(id, enabled = false),
+                CrossfadeTransitionMachine.Command.CancelIncoming(id, "next-track")
+            ),
+            machine.onIncomingSeekCompleted(
+                id, seek.seekRequestId, "next-track", 11L,
+                "current-track", 0L, 16_000L
+            )
+        )
+        assertEquals(CrossfadeTransitionMachine.Phase.IDLE, machine.snapshot.phase)
+    }
+
+    @Test
+    fun activeMediaIdChangeDuringSeekAcknowledgementCancelsAndReleasesHold() {
+        val machine = CrossfadeTransitionMachine()
+        val id = machine.armPrepared(
+            request(), 10L, "current-track", "next-track"
+        )!!
+        val seek = machine.onPosition(16_000L, 10L, "current-track")
+            .single { it is CrossfadeTransitionMachine.Command.SeekIncoming }
+            as CrossfadeTransitionMachine.Command.SeekIncoming
+
+        assertEquals(
+            listOf(
+                CrossfadeTransitionMachine.Command.SetGains(
+                    id, outgoing = 1f, incoming = 0f, progress = 0f
+                ),
+                CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd(id, enabled = false),
+                CrossfadeTransitionMachine.Command.CancelIncoming(id, "next-track")
+            ),
+            machine.onIncomingSeekCompleted(
+                id, seek.seekRequestId, "next-track", 10L,
+                "different-current-track", 0L, 16_000L
+            )
+        )
+        assertEquals(CrossfadeTransitionMachine.Phase.IDLE, machine.snapshot.phase)
+    }
+
+    @Test
+    fun staleOutgoingPositionAtSeekCompletionCancelsInsteadOfStartingMisalignedAudio() {
+        val machine = CrossfadeTransitionMachine()
+        val id = machine.armPrepared(
+            request(), 10L, "current-track", "next-track"
+        )!!
+        val seek = machine.onPosition(16_000L, 10L, "current-track")
+            .single { it is CrossfadeTransitionMachine.Command.SeekIncoming }
+            as CrossfadeTransitionMachine.Command.SeekIncoming
+        assertTrue(machine.onPosition(16_500L, 10L, "current-track").isEmpty())
+
+        assertEquals(
+            listOf(
+                CrossfadeTransitionMachine.Command.SetGains(
+                    id, outgoing = 1f, incoming = 0f, progress = 0f
+                ),
+                CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd(id, enabled = false),
+                CrossfadeTransitionMachine.Command.CancelIncoming(id, "next-track")
+            ),
+            machine.onIncomingSeekCompleted(
+                id, seek.seekRequestId, "next-track", 10L,
+                "current-track", 0L, 16_000L
+            )
+        )
+        assertEquals(CrossfadeTransitionMachine.Phase.IDLE, machine.snapshot.phase)
     }
 
     @Test
