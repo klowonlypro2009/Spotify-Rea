@@ -41,7 +41,7 @@ These limits are tracked in the [roadmap](docs/roadmap.md) and [device-validatio
 Run from the repository root:
 
 ```bash
-./gradlew :core:playback:testDebugUnitTest :core:streaming:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug
+./gradlew :core:playback:testDebugUnitTest :core:lyrics:testDebugUnitTest :core:streaming:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug
 ```
 
 The debug APK is written to:
@@ -71,3 +71,6 @@ Spotify REA is an independent project and is not affiliated with, endorsed by, o
 
 
 Local imported lyrics behavior and limits: [docs/architecture/local-lyrics.md](docs/architecture/local-lyrics.md).
+
+
+- [Local synced lyrics](docs/architecture/local-lyrics.md)
