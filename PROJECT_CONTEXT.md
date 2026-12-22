@@ -693,3 +693,12 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Added `CrossfadeTransitionMachine.armPrepared(...)`: called after exact queue mirroring and standby reaches READY, with a request built from measured active/standby durations. It enters READY without emitting another `PrepareIncoming` command. It returns null when eligibility/window cannot be computed and rejects identical IDs, negative queue revision and replacing a still-pending transition.
 - Coordinator contract: explicitly cancel/execute old transition cleanup before replacing standby; verify the captured queue revision/current item still match when READY arrives; read measured durations; call `armPrepared`; if null, clear standby and continue normal playback. Never guess duration from file size/title/catalog.
 - Existing `arm()` remains for cases where both durations are already known. No PlaybackService wiring or audible crossfade has been introduced.
+
+
+## Crossfade MediaSession command interception — 2026-12-22
+
+- Created isolated branch `work/crossfade-session-command-interception` from main commit `7943a860fc5a82e76721dd962319fa6b20664b82`.
+- Added optional `CrossfadeSessionCommandInterceptor` to `CrossfadeSessionPlayer`. With it installed, MediaSession Play/Pause route to the coordinator (instead of direct single-player forwarding), Stop is intercepted before active stop, and Seek/Next/Previous, queue set/add/move/remove/replace, repeat/shuffle, playback parameters and track-selection changes notify coordinator before delegating. No interceptor means transparent forwarding as before.
+- Added master-volume separation to `CrossfadeExoPlayerPair`: `masterVolume` is independent from outgoing/incoming source gains and actual player volumes are master × gain. `CrossfadeSessionPlayer` reports master volume through its logical state provider, and MediaSession volume command calls coordinator hook so the pair stays balanced during the fade.
+- Added Robolectric tests for Play/Pause interception (neither ExoPlayer starts until coordinator action), Stop, seek/queue events, repeat/shuffle/settings events, transparent fallback, and master-volume persistence when crossfade gains change.
+- No service coordinator/interceptor installation or audible Crossfade integration has been added yet. The next coordinator should route Play/Pause/Stop through `CrossfadeAudioFocusController`, pair methods, cancel on seek/queue changes, increment revision for repeat/shuffle, mirror speed/track selection, and route volume to `pair.setMasterVolume`.
