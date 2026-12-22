@@ -22,6 +22,8 @@ Other non-layout resource groups in the ZIP include 2,144 drawable paths, 242 co
 
 No `res/menu` or `res/navigation` paths were present in this particular resource ZIP. That does not prove that menus or navigation are absent at runtime: the extracted material is a UI-resource subset, and code-built, Compose, SDK-provided, or dynamically generated UI may not be represented as those XML resource types.
 
+A filename scan of the supplied resource archive also found no `res/layout*` basename containing `crossfade` or `automix`. The only timer-named layout is `sleep_timer_nudge_bottom_sheet.xml`, accompanied by the sleep-timer-nudge drawable family. This is a statement about resource filenames, not feature absence: the crossfade/Automix controls may be composed from generic settings components or Compose, and the full sleep-timer picker may be code-built or outside this resource subset.
+
 This census broadens the resource map; it does not reconstruct complete visual screens. Exact runtime text, colors, typography, asset-to-view assignment, component visibility, Compose trees, and screen transitions still require resolved resource references plus runtime screenshots/state capture. Spotify resources remain evidence only and are not assets to transplant into REA.
 
 ## 2. Selected screen structures directly observed
