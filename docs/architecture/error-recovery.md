@@ -69,3 +69,17 @@ The exact retry limits should be selected during implementation and documented a
 ## 7. Next research task
 
 Inspect the exact Media3 load-error policy references and search the application-level error-event consumer for retry/reload calls. Record the class/method evidence and distinguish source-level behavior from configured library defaults.
+
+
+## 8. Spotify REA current runtime audit (2026-12-23)
+
+The current branch's Media3PlaybackEngine has a terminal-error latch, not an application recovery loop:
+
+- Player.Listener.onPlayerError creates PlaybackState.Failed from the Media3 message and error code, stores it in terminalFailure, and publishes it.
+- Subsequent playback-state callbacks continue publishing that stored failure until setMedia() or stop() clears it. close() releases the player and removes listeners.
+- No retry counter, scheduled retry, source reload, alternate-item advance, or retry classification is implemented in this engine.
+- PlaybackService attaches metadata, snapshot, and audio-effect listeners, but the inspected service path does not install a player-error recovery coordinator.
+
+This is a source-level statement about Spotify REA's current branch. It does not imply Media3 never performs internal load retries: the configured LoadErrorHandlingPolicy and the pinned library's effective defaults still need separate inspection. Endpoint failover, Media3 load retry, engine recovery, and UI/application recovery remain distinct layers.
+
+**Current implementation gap:** transient errors become a stable terminal Failed state until a new media item is selected or Stop is issued. There is no automatic retry or user-facing retry action established by this audit. Keep the current behavior rather than adding speculative retries until error taxonomy, cancellation, stale-session protection, and service/UI ownership are specified and tested.
