@@ -89,6 +89,7 @@ class CrossfadeTransitionMachine {
     private var nextTransitionId = 1L
     private var nextSeekRequestId = 1L
     private var pendingSeekRequestId: Long? = null
+    private var pendingSeekAttemptCount = 0
     private var latestActivePositionMs: Long? = null
     private var plan: Plan? = null
     private var phase = Phase.IDLE
@@ -138,6 +139,7 @@ class CrossfadeTransitionMachine {
         plan = newPlan
         phase = Phase.PREPARING
         pendingSeekRequestId = null
+        pendingSeekAttemptCount = 0
         latestActivePositionMs = null
         progress = 0f
 
@@ -199,6 +201,7 @@ class CrossfadeTransitionMachine {
         )
         phase = Phase.READY
         pendingSeekRequestId = null
+        pendingSeekAttemptCount = 0
         latestActivePositionMs = null
         progress = 0f
         return id
@@ -268,6 +271,8 @@ class CrossfadeTransitionMachine {
             desiredIncomingPositionMs - incomingPositionMs
         }
         if (seekDriftMs > SEEK_ALIGNMENT_TOLERANCE_MS) {
+            if (pendingSeekAttemptCount >= MAX_SEEK_ALIGNMENT_ATTEMPTS) return cancel()
+            pendingSeekAttemptCount += 1
             val nextSeekId = allocateSeekRequestId()
             pendingSeekRequestId = nextSeekId
             return listOf(
@@ -286,6 +291,7 @@ class CrossfadeTransitionMachine {
         phase = Phase.FADING
         progress = alignedProgress
         pendingSeekRequestId = null
+        pendingSeekAttemptCount = 0
         val gains = CrossfadeGainPolicy.at(progress)
         return listOf(
             Command.SetGains(
@@ -350,6 +356,7 @@ class CrossfadeTransitionMachine {
             latestActivePositionMs = positionMs
             val seekRequestId = allocateSeekRequestId()
             pendingSeekRequestId = seekRequestId
+            pendingSeekAttemptCount = 1
             // Hold the outgoing playlist boundary before the asynchronous standby seek starts.
             // Incoming remains at zero gain until onIncomingSeekCompleted confirms alignment.
             return listOf(
@@ -418,6 +425,7 @@ class CrossfadeTransitionMachine {
             plan = null
             phase = Phase.IDLE
             pendingSeekRequestId = null
+            pendingSeekAttemptCount = 0
             latestActivePositionMs = null
             progress = 0f
             return emptyList()
@@ -444,6 +452,7 @@ class CrossfadeTransitionMachine {
         plan = null
         phase = Phase.IDLE
         pendingSeekRequestId = null
+        pendingSeekAttemptCount = 0
         latestActivePositionMs = null
         progress = 0f
         return commands
@@ -453,6 +462,7 @@ class CrossfadeTransitionMachine {
         if (plan?.transitionId != activePlan.transitionId) return emptyList()
         phase = Phase.COMPLETED
         pendingSeekRequestId = null
+        pendingSeekAttemptCount = 0
         latestActivePositionMs = null
         progress = 1f
         return listOf(
@@ -480,5 +490,6 @@ class CrossfadeTransitionMachine {
     private companion object {
         const val PROGRESS_EPSILON = 0.000001f
         const val SEEK_ALIGNMENT_TOLERANCE_MS = 100L
+        const val MAX_SEEK_ALIGNMENT_ATTEMPTS = 3
     }
 }
