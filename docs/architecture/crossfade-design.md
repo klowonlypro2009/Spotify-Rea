@@ -128,3 +128,14 @@ Important limits to preserve in a prototype:
 - The wrapper's state/listener handoff does not solve audio focus, clock drift, sample-accurate synchronization, equalizer pipeline behavior, or the end-of-track sleep-timer boundary.
 
 This confirms a viable *logical player abstraction* for the next prototype, not a validated audio crossfade implementation. Keep the existing player as the fallback until the full service and device acceptance gates pass.
+
+
+## Deterministic transition coordinator state machine added
+
+`core/playback/CrossfadeTransitionMachine.kt` now expresses the service-side transition lifecycle as a pure command-producing state machine. It accepts a queue-revision token, current/next media IDs, the caller-supplied traversal index and the existing `CrossfadePolicy` request. It requests incoming preparation, rejects stale readiness callbacks, begins only after the incoming source is ready and the current position reaches the computed window, maps normalized progress through `CrossfadeGainPolicy`, and emits promotion/release commands at the end.
+
+Pause/resume preserves the accepted overlap progress. Queue revision changes, explicit cancellation (for example manual Next/Previous, seek, source error, timer stop or service teardown), and backwards position movement during the fade cancel the incoming source and restore the outgoing gain. Re-arming cancels an old prepared item before requesting the new one.
+
+This remains a pure coordinator contract: no Player, ExoPlayer, Handler, audio focus, or UI is touched. The future service owner must serialize all calls on the player application looper and execute commands safely. In particular, it must not promote an incoming player until the relevant media item and queue state have been synchronized with the logical MediaSession player. The state machine does not solve clock drift or synchronize the incoming position; those remain explicit prototype tasks.
+
+JVM tests cover readiness gating, queue traversal index handoff, start/midpoint/completion, exactly-once promotion, pause/resume, stale callbacks, queue mutation, backward seek, cancellation, and re-arming. It is orchestration groundwork, not an audible crossfade feature.
