@@ -8,13 +8,13 @@ Spotify REA supports user-imported, timestamped LRC files for local tracks. It d
 
 - Import is available from the Now Playing panel.
 - The picker opens for the current local track; the selected LRC is parsed before it is saved.
-- Source size is limited to 256 KiB. The parser also caps line count and rejects files with no timestamped lines.
+- Source size is limited to 256 KiB. The parser caps physical source lines and expanded timed lyric entries at 10,000 each, and rejects files with no timestamped lines.
 - The raw LRC text is stored under the app's private files directory. The filename is a SHA-256 hash of the local track URI; the lyric text is not placed in shared storage or uploaded.
 - A different local media URI has a different lyrics record. Moving a file or importing the same recording under a different URI does not automatically match existing lyrics.
 
 ## LRC model
 
-LrcParser handles line timestamps in mm:ss.xx format with one, two, or three fractional digits; multiple timestamps on a single line; title, artist, album, by, offset, and additional metadata tags; positive/negative offset adjustment clamped to ten minutes; out-of-order source timestamps (stably sorted); and empty/duplicate lyric lines without merging repeated lines.
+LrcParser handles line timestamps in mm:ss.xx format with one, two, or three fractional digits; multiple timestamps on a single line; title, artist, album, by, offset, and additional metadata tags; positive/negative offset adjustment clamped to ten minutes; out-of-order source timestamps (stably sorted); and empty/duplicate lyric lines without merging repeated lines. Unrepresentable raw timestamps are rejected; an offset addition that would overflow saturates to Long.MAX_VALUE rather than wrapping into a negative time.
 
 LyricTimeline.currentIndex uses binary search to find the last line whose timestamp is at or before the Media3 current position. MainActivity refreshes on the existing progress update and displays a five-line rolling window, emphasizing the active line. Seeking therefore updates the visible line without a separate timing clock. Lyrics are loaded/imported on a background executor, with request IDs preventing stale loads from overwriting the current track.
 
