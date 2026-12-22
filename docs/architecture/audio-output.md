@@ -28,6 +28,21 @@ This is a handoff to compatible external effect-control applications; it does no
 - Do not assume that a positive audio-session ID proves a specific hardware route or output format.
 - Physical-device validation is required to confirm whether a particular ROM or vendor effect app responds.
 
+
+## Underrun diagnostics
+
+The playback engine registers a Media3 `AnalyticsListener` and records `onAudioUnderrun` callbacks in a thread-safe `AudioUnderrunTracker`.
+
+The playback-statistics command exposes:
+- the number of underrun callbacks observed since this playback-engine instance was created;
+- the last reported output buffer size in bytes;
+- the last buffer duration when Media3 reports a known PCM duration;
+- the last elapsed time since audio was written to the output buffer.
+
+The diagnostics panel displays these values under **Audio output health**. A missing buffer duration is represented as unavailable; Media3 reports an unset duration for non-PCM output. The count is an event count, not an underrun rate and not a measurement of audible glitch duration. An underrun callback should be interpreted as an output-starvation signal, not proof that a user heard a glitch.
+
+The tracker is reset when the playback engine is recreated. It does not persist history to disk and does not change playback, retry policy, buffer sizes, or audio routing.
+
 ## Research relationship
 
 The analyzed APK contains a native AudioEffectsListener that tracks output session IDs and sends the same Android open/close control-session broadcasts when playback becomes active or paused. Its AudioTrackAdapterImpl exposes the platform session ID and routed device, and its alternate Oboe renderer maintains its own session/route state. REA independently uses Media3 and only adopts the public Android effect-session contract, not the APK's proprietary playback implementation. Static call-site tracing also found the listener being registered through the playback coordinator with AudioRenderer; both the Java AudioTrack adapter and OboeRenderer implement the shared AudioTrackAdapter interface.
