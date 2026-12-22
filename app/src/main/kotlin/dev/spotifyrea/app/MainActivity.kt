@@ -59,6 +59,7 @@ import dev.spotifyrea.core.playback.EqualizerBands
 import dev.spotifyrea.core.playback.EqualizerPreset
 import dev.spotifyrea.core.lyrics.LrcParser
 import dev.spotifyrea.core.lyrics.LyricTimeline
+import dev.spotifyrea.core.lyrics.LyricsOffsetPolicy
 import dev.spotifyrea.core.lyrics.ParsedLyrics
 import java.util.Locale
 import java.util.concurrent.Executor
@@ -161,8 +162,15 @@ class MainActivity : Activity() {
     private val localLyricsStore by lazy { LocalLyricsStore(applicationContext) }
     private lateinit var lyricsImportButton: Button
     private lateinit var lyricsStatusText: TextView
+    private lateinit var lyricsOffsetRow: LinearLayout
+    private lateinit var lyricsOffsetText: TextView
+    private lateinit var lyricsOffsetMinusButton: Button
+    private lateinit var lyricsOffsetPlusButton: Button
+    private lateinit var lyricsOffsetResetButton: Button
     private lateinit var lyricsLinesContainer: LinearLayout
+    private var currentLyricsSource: ParsedLyrics? = null
     private var currentLyrics: ParsedLyrics? = null
+    private var currentLyricsManualOffsetMs: Long = 0L
     private var currentLyricsTrackUri: String? = null
     private var renderedLyricsIndex: Int = Int.MIN_VALUE
     private var lyricsRequestId: Long = 0L
@@ -997,6 +1005,47 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(165, 165, 165))
             setPadding(dp(8), dp(8), dp(8), dp(5))
         }
+        lyricsOffsetText = TextView(this).apply {
+            text = "Offset: 0 ms"
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(190, 190, 190))
+            contentDescription = "Manual lyric timing offset"
+        }
+        lyricsOffsetMinusButton = Button(this).apply {
+            text = "−250 ms"
+            textSize = 11f
+            isAllCaps = false
+            isEnabled = false
+            setOnClickListener {
+                adjustLyricsOffset(-LyricsOffsetPolicy.STEP_MS)
+            }
+        }
+        lyricsOffsetPlusButton = Button(this).apply {
+            text = "+250 ms"
+            textSize = 11f
+            isAllCaps = false
+            isEnabled = false
+            setOnClickListener {
+                adjustLyricsOffset(LyricsOffsetPolicy.STEP_MS)
+            }
+        }
+        lyricsOffsetResetButton = Button(this).apply {
+            text = "Reset"
+            textSize = 11f
+            isAllCaps = false
+            isEnabled = false
+            setOnClickListener { setLyricsOffset(0L) }
+        }
+        lyricsOffsetRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            addView(lyricsOffsetMinusButton, LinearLayout.LayoutParams(0, dp(42), 1f))
+            addView(lyricsOffsetText, LinearLayout.LayoutParams(0, dp(42), 1.5f))
+            addView(lyricsOffsetPlusButton, LinearLayout.LayoutParams(0, dp(42), 1f))
+            addView(lyricsOffsetResetButton, LinearLayout.LayoutParams(0, dp(42), 0.8f))
+        }
         lyricsLinesContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -1048,6 +1097,9 @@ class MainActivity : Activity() {
             addView(lyricsStatusText, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ))
+            addView(lyricsOffsetRow, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
+            ).apply { topMargin = dp(2) })
             addView(lyricsLinesContainer, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ))
@@ -2927,18 +2979,25 @@ class MainActivity : Activity() {
                 check(localLyricsStore.save(trackUri, source)) {
                     "Could not save lyrics in the app's private storage."
                 }
-                parsed
+                parsed to localLyricsStore.readOffset(trackUri)
             }
             runOnUiThread {
                 if (isFinishing || isDestroyed || lyricsRequestId != requestId ||
                     mediaController?.currentMediaItem?.localConfiguration?.uri?.toString() != trackUri
                 ) return@runOnUiThread
 
-                result.onSuccess { parsed ->
+                result.onSuccess { (sourceLyrics, manualOffsetMs) ->
                     currentLyricsTrackUri = trackUri
-                    currentLyrics = parsed
+                    currentLyricsSource = sourceLyrics
+                    currentLyricsManualOffsetMs = manualOffsetMs
+                    currentLyrics = LyricsOffsetPolicy.applyManualOffset(
+                        sourceLyrics,
+                        manualOffsetMs
+                    )
                     renderedLyricsIndex = Int.MIN_VALUE
-                    lyricsStatusText.text = "Synced lyrics • ${parsed.lines.size} lines • tap a line to seek"
+                    lyricsOffsetRow.visibility = View.VISIBLE
+                    updateLyricsOffsetControls()
+                    lyricsStatusText.text = "Synced lyrics • ${sourceLyrics.lines.size} lines • tap a line to seek"
                     mediaController?.let(::updateLyricsPosition)
                     Toast.makeText(this, "Lyrics saved for this track", Toast.LENGTH_SHORT).show()
                 }.onFailure { error ->
@@ -4413,9 +4472,13 @@ class MainActivity : Activity() {
 
         currentLyricsTrackUri = trackUri
         val requestId = ++lyricsRequestId
+        currentLyricsSource = null
         currentLyrics = null
+        currentLyricsManualOffsetMs = 0L
         renderedLyricsIndex = Int.MIN_VALUE
         lyricsLinesContainer.removeAllViews()
+        lyricsOffsetRow.visibility = View.GONE
+        updateLyricsOffsetControls()
         lyricsStatusText.text = if (trackUri == null) {
             "Choose a local track to import synced lyrics."
         } else {
@@ -4429,6 +4492,7 @@ class MainActivity : Activity() {
             val parsed = source?.let { text ->
                 runCatching { LrcParser.parse(text) }.getOrNull()
             }
+            val manualOffsetMs = localLyricsStore.readOffset(trackUri)
             runOnUiThread {
                 if (isFinishing || isDestroyed ||
                     lyricsRequestId != requestId ||
@@ -4441,13 +4505,52 @@ class MainActivity : Activity() {
                         "Saved lyrics could not be parsed. Import a valid .lrc file."
                     }
                     lyricsLinesContainer.removeAllViews()
+                    lyricsOffsetRow.visibility = View.GONE
+                    updateLyricsOffsetControls()
                     return@runOnUiThread
                 }
-                currentLyrics = parsed
+                currentLyricsSource = parsed
+                currentLyricsManualOffsetMs = manualOffsetMs
+                currentLyrics = LyricsOffsetPolicy.applyManualOffset(parsed, manualOffsetMs)
+                lyricsOffsetRow.visibility = View.VISIBLE
+                updateLyricsOffsetControls()
                 lyricsStatusText.text = "Synced lyrics • ${parsed.lines.size} lines • tap a line to seek"
                 mediaController?.let(::updateLyricsPosition)
             }
         }
+    }
+
+    private fun updateLyricsOffsetControls() {
+        if (!::lyricsOffsetRow.isInitialized) return
+        val hasLyrics = currentLyricsSource != null && !currentLyricsTrackUri.isNullOrBlank()
+        lyricsOffsetRow.visibility = if (hasLyrics) View.VISIBLE else View.GONE
+        val offset = currentLyricsManualOffsetMs
+        lyricsOffsetText.text = when {
+            offset > 0L -> " ${offset} ms later"
+            offset < 0L -> " ${-offset} ms earlier"
+            else -> "Default timing"
+        }
+        lyricsOffsetMinusButton.isEnabled = hasLyrics &&
+            offset > -LyricsOffsetPolicy.MAX_MANUAL_OFFSET_MS
+        lyricsOffsetPlusButton.isEnabled = hasLyrics &&
+            offset < LyricsOffsetPolicy.MAX_MANUAL_OFFSET_MS
+        lyricsOffsetResetButton.isEnabled = hasLyrics && offset != 0L
+    }
+
+    private fun adjustLyricsOffset(deltaMs: Long) {
+        setLyricsOffset(LyricsOffsetPolicy.adjustOffset(currentLyricsManualOffsetMs, deltaMs))
+    }
+
+    private fun setLyricsOffset(offsetMs: Long) {
+        val trackUri = currentLyricsTrackUri ?: return
+        val sourceLyrics = currentLyricsSource ?: return
+        val adjustedOffset = LyricsOffsetPolicy.clampOffset(offsetMs)
+        currentLyricsManualOffsetMs = adjustedOffset
+        localLyricsStore.saveOffset(trackUri, adjustedOffset)
+        currentLyrics = LyricsOffsetPolicy.applyManualOffset(sourceLyrics, adjustedOffset)
+        renderedLyricsIndex = Int.MIN_VALUE
+        updateLyricsOffsetControls()
+        mediaController?.let(::updateLyricsPosition)
     }
 
     private fun updateLyricsPosition(player: Player) {
