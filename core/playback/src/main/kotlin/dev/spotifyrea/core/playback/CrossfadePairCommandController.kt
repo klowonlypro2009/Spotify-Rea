@@ -16,8 +16,9 @@ import androidx.media3.common.util.UnstableApi
  * preparation, standby mirroring, transition scheduling and promotion remain separate coordinator
  * responsibilities; until those are installed, this class never starts the standby player.
  *
- * Closing this controller detaches its interceptor and abandons focus, but does not release [pair].
- * The service remains the single owner responsible for closing the pair after releasing MediaSession.
+ * Closing this controller abandons focus but deliberately leaves its interceptor installed in a
+ * fail-closed state until MediaSession releases the logical player. The service must release
+ * MediaSession first, then close this controller, then close [pair].
  */
 @OptIn(UnstableApi::class)
 @UnstableApi
@@ -33,6 +34,20 @@ class CrossfadePairCommandController(
         onCommands = ::handleAudioFocusCommand
     )
 
+    enum class Event {
+        USER_PAUSED,
+        FOCUS_TRANSIENT_LOSS,
+        FOCUS_PERMANENT_LOSS,
+        FOCUS_PLAYED,
+        STOPPED,
+        SEEKED,
+        QUEUE_CHANGED,
+        TRAVERSAL_CHANGED
+    }
+
+    private var transitionEventListener: ((Event) -> Unit)? = null
+    private var requestedPauseEvent: Event? = null
+    private var suppressFocusPauseEvent = false
     private var closed = false
     private var queueRevision = 0L
 
@@ -63,28 +78,49 @@ class CrossfadePairCommandController(
 
     override fun onPauseRequested() {
         checkActiveAndPlayerLooper()
-        audioFocusController.pausePlayback()
+        requestedPauseEvent = Event.USER_PAUSED
+        try {
+            audioFocusController.pausePlayback()
+        } finally {
+            requestedPauseEvent = null
+        }
     }
 
     override fun onStopRequested() {
         checkActiveAndPlayerLooper()
-        cancelStandbyAndBoundary()
-        audioFocusController.stopPlayback()
+        // Clear logical play intent/focus before releasing a held item boundary.
+        suppressFocusPauseEvent = true
+        try {
+            audioFocusController.stopPlayback()
+        } finally {
+            suppressFocusPauseEvent = false
+        }
+        cancelStandbyAndBoundary(resumeActiveIfEligible = false)
+        transitionEventListener?.invoke(Event.STOPPED)
     }
 
     override fun onSeekRequested() {
         checkActiveAndPlayerLooper()
         cancelStandbyAndBoundary()
+        transitionEventListener?.invoke(Event.SEEKED)
     }
 
     override fun onQueueMutationRequested() {
         checkActiveAndPlayerLooper()
         invalidateQueueAndStandby()
+        transitionEventListener?.invoke(Event.QUEUE_CHANGED)
     }
 
     override fun onTraversalChanged() {
         checkActiveAndPlayerLooper()
         invalidateQueueAndStandby()
+        transitionEventListener?.invoke(Event.TRAVERSAL_CHANGED)
+    }
+
+    /** Installs the optional transition-machine observer. Only one service coordinator may own it. */
+    fun setTransitionEventListener(listener: ((Event) -> Unit)?) {
+        checkActiveAndPlayerLooper()
+        transitionEventListener = listener
     }
 
     /**
@@ -95,6 +131,33 @@ class CrossfadePairCommandController(
     fun onLogicalMediaItemChanged() {
         checkActiveAndPlayerLooper()
         invalidateQueueAndStandby()
+    }
+
+    /**
+     * Clears the standby stream and outgoing boundary hold.
+     *
+     * The active player is resumed only when removing a boundary hold had actually stopped it,
+     * the user still has playback requested, and the shared focus request is currently focused.
+     * This prevents cancellation from stranding playback at the outgoing boundary without
+     * restarting after a user pause, Stop, or transient/permanent focus loss.
+     */
+    fun cancelStandbyAndBoundary(
+        resumeActiveIfEligible: Boolean = true,
+        boundaryWasReachedBeforeClear: Boolean? = null
+    ) {
+        checkActiveAndPlayerLooper()
+        val boundaryWasReached =
+            boundaryWasReachedBeforeClear ?: pair.setOutgoingPauseAtEnd(false)
+        pair.setGains(outgoing = 1f, incoming = 0f)
+        pair.cancelIncoming()
+
+        val focus = audioFocusController.snapshot
+        if (resumeActiveIfEligible && boundaryWasReached &&
+            focus.playbackRequested &&
+            focus.phase == CrossfadeAudioFocusPolicy.Phase.FOCUSED
+        ) {
+            pair.activePlayer.play()
+        }
     }
 
     override fun onPlaybackParametersRequested(parameters: PlaybackParameters) {
@@ -125,16 +188,33 @@ class CrossfadePairCommandController(
     override fun close() {
         if (closed) return
         checkPlayerLooper()
-        cancelStandbyAndBoundary()
+        // Abandon focus before releasing the boundary so teardown can never resume playback.
         audioFocusController.close()
+        cancelStandbyAndBoundary(resumeActiveIfEligible = false)
         closed = true
     }
 
     private fun handleAudioFocusCommand(command: CrossfadeAudioFocusPolicy.Command) {
         checkPlayerLooper()
         when (command) {
-            CrossfadeAudioFocusPolicy.Command.PlayPlayers -> pair.playForFocusGain()
-            CrossfadeAudioFocusPolicy.Command.PausePlayers -> pair.pauseForFocusLoss()
+            CrossfadeAudioFocusPolicy.Command.PlayPlayers -> {
+                pair.playForFocusGain()
+                transitionEventListener?.invoke(Event.FOCUS_PLAYED)
+            }
+            CrossfadeAudioFocusPolicy.Command.PausePlayers -> {
+                pair.pauseForFocusLoss()
+                val event = requestedPauseEvent ?: when (audioFocusController.snapshot.phase) {
+                    CrossfadeAudioFocusPolicy.Phase.TRANSIENT_LOSS ->
+                        Event.FOCUS_TRANSIENT_LOSS
+                    CrossfadeAudioFocusPolicy.Phase.IDLE ->
+                        Event.FOCUS_PERMANENT_LOSS
+                    CrossfadeAudioFocusPolicy.Phase.FOCUSED,
+                    CrossfadeAudioFocusPolicy.Phase.WAITING_FOR_FOCUS -> null
+                }
+                if (!suppressFocusPauseEvent) {
+                    event?.let { transitionEventListener?.invoke(it) }
+                }
+            }
             is CrossfadeAudioFocusPolicy.Command.SetDucked,
             CrossfadeAudioFocusPolicy.Command.RequestFocus,
             CrossfadeAudioFocusPolicy.Command.AbandonFocus -> {
@@ -148,12 +228,6 @@ class CrossfadePairCommandController(
         cancelStandbyAndBoundary()
         check(queueRevision != Long.MAX_VALUE) { "Crossfade queue revision is exhausted" }
         queueRevision += 1L
-    }
-
-    private fun cancelStandbyAndBoundary() {
-        pair.setGains(outgoing = 1f, incoming = 0f)
-        pair.setOutgoingPauseAtEnd(false)
-        pair.cancelIncoming()
     }
 
     private fun checkActiveAndPlayerLooper() {

@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -42,6 +43,8 @@ class CrossfadeExoPlayerPair(
     private var active = firstPlayer
     private var standby = secondPlayer
     private var incomingStarted = false
+    private var outgoingPauseAtEndEnabled = false
+    private var outgoingBoundaryReached = false
     private var released = false
     private var masterVolume = 1f
     private var lastNonZeroMasterVolume = 1f
@@ -50,6 +53,19 @@ class CrossfadeExoPlayerPair(
 
     /** The single Player instance to attach to MediaSession. */
     val sessionPlayer: CrossfadeSessionPlayer = CrossfadeSessionPlayer(active)
+
+    private val outgoingBoundaryListener = object : Player.Listener {
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (!outgoingPauseAtEndEnabled) return
+            if (!playWhenReady &&
+                reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM
+            ) {
+                outgoingBoundaryReached = true
+            } else if (playWhenReady) {
+                outgoingBoundaryReached = false
+            }
+        }
+    }
 
     /** Current audible/foreground ExoPlayer. All access must use [applicationLooper]. */
     val activePlayer: ExoPlayer
@@ -75,6 +91,7 @@ class CrossfadeExoPlayerPair(
             unmuteVolumeProvider = { lastNonZeroMasterVolume },
             onSetVolume = ::applyMasterVolumeOperation
         )
+        sessionPlayer.addListener(outgoingBoundaryListener)
     }
 
     /**
@@ -140,10 +157,26 @@ class CrossfadeExoPlayerPair(
         standby.volume = masterVolume * incomingGain
     }
 
-    /** Prevents the outgoing playlist from auto-advancing underneath an active overlap. */
-    fun setOutgoingPauseAtEnd(enabled: Boolean) {
+    /**
+     * Enables/disables the outgoing end-of-item hold.
+     *
+     * Returns true only when disabling a hold that had already paused at the item boundary. The
+     * caller may resume the outgoing player only if user play intent remains active and the shared
+     * audio-focus controller currently owns focus. A user pause or focus loss must never be undone.
+     */
+    fun setOutgoingPauseAtEnd(enabled: Boolean): Boolean {
         checkActiveAndLooper()
-        active.setPauseAtEndOfMediaItems(enabled)
+        if (enabled) {
+            outgoingPauseAtEndEnabled = true
+            outgoingBoundaryReached = false
+            active.setPauseAtEndOfMediaItems(true)
+            return false
+        }
+        val shouldResume = outgoingPauseAtEndEnabled && outgoingBoundaryReached
+        active.setPauseAtEndOfMediaItems(false)
+        outgoingPauseAtEndEnabled = false
+        outgoingBoundaryReached = false
+        return shouldResume
     }
 
     /**
@@ -210,6 +243,8 @@ class CrossfadeExoPlayerPair(
         val oldActive = active
         active = standby
         standby = oldActive
+        outgoingPauseAtEndEnabled = false
+        outgoingBoundaryReached = false
         outgoingGain = 1f
         incomingGain = 0f
         applyPlayerVolumes()
@@ -227,6 +262,8 @@ class CrossfadeExoPlayerPair(
         standby.stop()
         standby.clearMediaItems()
         standby.setPauseAtEndOfMediaItems(false)
+        outgoingPauseAtEndEnabled = false
+        outgoingBoundaryReached = false
         outgoingGain = 1f
         incomingGain = 0f
         applyPlayerVolumes()
@@ -236,6 +273,7 @@ class CrossfadeExoPlayerPair(
         if (released) return
         checkLooper()
         released = true
+        sessionPlayer.removeListener(outgoingBoundaryListener)
         // The logical facade releases its active delegate; this pair releases the inactive player.
         sessionPlayer.release()
         standby.release()
