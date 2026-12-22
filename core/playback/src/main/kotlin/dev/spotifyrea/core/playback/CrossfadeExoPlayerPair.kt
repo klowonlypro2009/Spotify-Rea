@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -132,6 +131,7 @@ class CrossfadeExoPlayerPair(
         standby.pause()
         standby.stop()
         standby.clearMediaItems()
+        standby.setPauseAtEndOfMediaItems(false)
         standby.volume = 0f
         incomingStarted = false
     }
