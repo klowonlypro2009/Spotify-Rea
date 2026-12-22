@@ -610,3 +610,6 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 
 
 - Refinement: if standby preparation completes during the overlap, the machine seeks the incoming item to the elapsed overlap offset before starting it with the current gain. If readiness arrives at or after the window end, it cancels instead of emitting an artificial instantaneous promotion. Added tests for both cases.
+
+
+- Refinement: the startup command sequence is now explicitly `SeekIncoming` → `SetGains` → `StartIncoming`, so the incoming player's volume is set before it can become audible. Tests assert this order.
