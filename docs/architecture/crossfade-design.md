@@ -214,3 +214,14 @@ The adapter deliberately selects platform automatic ducking: Android 8+ ducks ev
 This component is not wired into `PlaybackService`, and it does not create or control ExoPlayers. The future service must call `requestPlayback()` from the MediaSession play path immediately before starting the pair; both players must set `handleAudioFocus=false` and receive the pair commands through the same handler. API 35+ requires the app to be topmost or running a foreground service when it requests focus. Android guidance: https://developer.android.com/media/optimize/audio-focus.
 
 Robolectric tests cover granted/delayed/failed requests, shared request identity on abandon, transient loss/regain, automatic duck behavior, pause cancellation of delayed gain, and idempotent close. Physical interruption behavior still requires device validation.
+
+
+## Two-ExoPlayer ownership primitive added
+
+`core/playback/CrossfadeExoPlayerPair.kt` now creates and owns two ExoPlayers with the same explicit application looper, media/music audio attributes, and ten-band EQ renderer pipeline. Both players are configured with `handleAudioFocus=false`; the pair must use the single service-owned `CrossfadeAudioFocusController`. The active player starts at unity volume and the standby player starts muted. The class exposes a single `CrossfadeSessionPlayer` façade for MediaSession.
+
+The pair provides bounded outgoing/incoming gain updates, outgoing pause-at-media-item-end control, incoming start after the standby is confirmed READY and on the expected media ID, pair pause/resume for focus changes, cancellation of incoming playback, logical promotion, and clearing/resetting the old outgoing player before it is reused as standby. Both players are released exactly once by the pair owner: the logical facade releases its active delegate and the pair releases the inactive player.
+
+This primitive intentionally does not synchronize queues, reconstruct the active player's shuffle order, mirror metadata/playback parameters, schedule the transition machine, or wire audio focus. The service coordinator must mirror the complete queue and traversal semantics before preparing the standby player, feed transition commands in order, and preserve logical playback intent when cancelling. Do not attach this façade to the existing service until those queue/session requirements are implemented and tested.
+
+Robolectric tests cover distinct players/shared looper, initial active/standby gain, bounded gain changes, active-only boundary hold, standby cancellation/muting, outgoing clear-before-hold-reset, and idempotent release. No audible overlap is asserted by these tests.
