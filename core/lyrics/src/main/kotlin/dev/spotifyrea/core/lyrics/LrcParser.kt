@@ -62,7 +62,15 @@ object LrcParser {
                     2 -> fraction.toLong() * 10L
                     else -> fraction.toLong()
                 }
-                timestamps += minutes * 60_000L + seconds * 1_000L + fractionMs
+                val timestampMs = try {
+                    Math.addExact(
+                        Math.addExact(Math.multiplyExact(minutes, 60_000L), seconds * 1_000L),
+                        fractionMs
+                    )
+                } catch (_: ArithmeticException) {
+                    throw IllegalArgumentException("An LRC timestamp is too large.")
+                }
+                timestamps += timestampMs
                 remainder = remainder.substring(match.range.last + 1)
             }
 
