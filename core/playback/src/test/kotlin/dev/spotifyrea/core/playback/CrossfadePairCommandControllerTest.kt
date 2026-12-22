@@ -146,11 +146,55 @@ class CrossfadePairCommandControllerTest {
         pair.sessionPlayer.pause()
         assertFalse(pair.activePlayer.playWhenReady)
 
-        fixture.controller.cancelStandbyAndBoundary()
+        fixture.controller.cancelStandbyAndBoundary(boundaryWasReachedBeforeClear = true)
 
         assertFalse(pair.activePlayer.playWhenReady)
         assertFalse(pair.activePlayer.pauseAtEndOfMediaItems)
         assertEquals(CrossfadeAudioFocusPolicy.Phase.IDLE, fixture.controller.audioFocusSnapshot.phase)
+    }
+
+    @Test
+    fun clearingReachedBoundaryResumesOnlyWhileFocusAndPlayIntentRemainActive() = withFixture { fixture ->
+        val pair = fixture.pair
+        pair.activePlayer.setMediaItem(MediaItem.fromUri("file:///music/current.mp3"))
+        pair.sessionPlayer.play()
+        assertEquals(
+            CrossfadeAudioFocusPolicy.Phase.FOCUSED,
+            fixture.controller.audioFocusSnapshot.phase
+        )
+
+        pair.activePlayer.pause()
+        assertFalse(pair.activePlayer.playWhenReady)
+
+        fixture.controller.cancelStandbyAndBoundary(boundaryWasReachedBeforeClear = true)
+
+        assertTrue(pair.activePlayer.playWhenReady)
+        assertEquals(
+            CrossfadeAudioFocusPolicy.Phase.FOCUSED,
+            fixture.controller.audioFocusSnapshot.phase
+        )
+    }
+
+    @Test
+    fun clearingReachedBoundaryAfterTransientFocusLossDoesNotResume() = withFixture { fixture ->
+        val pair = fixture.pair
+        pair.activePlayer.setMediaItem(MediaItem.fromUri("file:///music/current.mp3"))
+        pair.sessionPlayer.play()
+        val listener = shadowOf(fixture.audioManager).lastAudioFocusRequest.listener
+        listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        assertEquals(
+            CrossfadeAudioFocusPolicy.Phase.TRANSIENT_LOSS,
+            fixture.controller.audioFocusSnapshot.phase
+        )
+        assertFalse(pair.activePlayer.playWhenReady)
+
+        fixture.controller.cancelStandbyAndBoundary(boundaryWasReachedBeforeClear = true)
+
+        assertFalse(pair.activePlayer.playWhenReady)
+        assertEquals(
+            CrossfadeAudioFocusPolicy.Phase.TRANSIENT_LOSS,
+            fixture.controller.audioFocusSnapshot.phase
+        )
     }
 
     @Test
