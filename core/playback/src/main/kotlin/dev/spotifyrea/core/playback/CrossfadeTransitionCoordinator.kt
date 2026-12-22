@@ -148,6 +148,7 @@ class CrossfadeTransitionCoordinator(
         }
         check(commandController.currentQueueRevision >= 0L)
         pair.sessionPlayer.addListener(logicalPlayerListener)
+        commandController.setTransitionEventListener(::onCommandControllerEvent)
         attachPhysicalListeners(pair.activePlayer)
         attachPhysicalListeners(pair.standbyPlayer)
     }
@@ -255,6 +256,7 @@ class CrossfadeTransitionCoordinator(
         if (closed) return
         checkPlayerLooper()
         cancelTransition()
+        commandController.setTransitionEventListener(null)
         pair.sessionPlayer.removeListener(logicalPlayerListener)
         preparedListeners.forEach { (player, listener) -> player.removeListener(listener) }
         preparedListeners.clear()
@@ -339,6 +341,36 @@ class CrossfadeTransitionCoordinator(
             return
         }
         scheduleTickIfNeeded()
+    }
+
+    private fun onCommandControllerEvent(event: CrossfadePairCommandController.Event) {
+        checkPlayerLooper()
+        if (closed) return
+        when (event) {
+            CrossfadePairCommandController.Event.FOCUS_PAUSED -> {
+                val phase = machine.snapshot.phase
+                if (phase == CrossfadeTransitionMachine.Phase.FADING ||
+                    phase == CrossfadeTransitionMachine.Phase.SEEKING
+                ) {
+                    execute(machine.pause())
+                } else {
+                    removeTick()
+                }
+            }
+            CrossfadePairCommandController.Event.FOCUS_PLAYED -> {
+                if (machine.snapshot.phase == CrossfadeTransitionMachine.Phase.PAUSED) {
+                    execute(machine.resume())
+                } else if (machine.snapshot.phase == CrossfadeTransitionMachine.Phase.IDLE) {
+                    prepareNext()
+                } else {
+                    scheduleTickIfNeeded()
+                }
+            }
+            CrossfadePairCommandController.Event.STOPPED,
+            CrossfadePairCommandController.Event.SEEKED,
+            CrossfadePairCommandController.Event.QUEUE_CHANGED,
+            CrossfadePairCommandController.Event.TRAVERSAL_CHANGED -> cancelTransition()
+        }
     }
 
     private fun handleLogicalMediaItemTransition(mediaItem: MediaItem?) {
