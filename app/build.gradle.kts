@@ -17,6 +17,7 @@ android {
 
 dependencies {
     implementation(project(":core:playback"))
+    implementation(project(":core:lyrics"))
     implementation(libs.androidx.media3.session)
 
     testImplementation(libs.junit)
