@@ -101,6 +101,7 @@ class PlaybackService : MediaSessionService() {
                 .add(SessionCommand(ACTION_GET_SLEEP_TIMER, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_SET_SLEEP_TIMER_END_OF_TRACK, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_SET_SKIP_SILENCE, Bundle.EMPTY))
+                .add(SessionCommand(ACTION_SET_NEXT_ITEM_PRELOADING, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_SET_SMART_SHUFFLE, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_GET_PLAYBACK_STATS, Bundle.EMPTY))
                 .build()
@@ -154,6 +155,17 @@ class PlaybackService : MediaSessionService() {
                         SessionResult(
                             SessionResult.RESULT_SUCCESS,
                             Bundle().apply { putBoolean(EXTRA_SKIP_SILENCE_ENABLED, enabled) }
+                        )
+                    } else {
+                        SessionResult(SessionResult.RESULT_INFO_SKIPPED)
+                    }
+                }
+                ACTION_SET_NEXT_ITEM_PRELOADING -> {
+                    val enabled = args.getBoolean(EXTRA_NEXT_ITEM_PRELOADING_ENABLED, false)
+                    if (setNextItemPreloadingEnabled(enabled)) {
+                        SessionResult(
+                            SessionResult.RESULT_SUCCESS,
+                            Bundle().apply { putBoolean(EXTRA_NEXT_ITEM_PRELOADING_ENABLED, enabled) }
                         )
                     } else {
                         SessionResult(SessionResult.RESULT_INFO_SKIPPED)
@@ -236,6 +248,7 @@ class PlaybackService : MediaSessionService() {
         val player = engine.sessionPlayer
         restorePlaybackSpeed(player)
         restoreSkipSilence(engine)
+        restoreNextItemPreloading(engine)
         player.addListener(metadataListener)
         player.addListener(snapshotListener)
         mediaSession = MediaSession.Builder(this, player).setCallback(sessionCallback).build()
@@ -330,6 +343,20 @@ class PlaybackService : MediaSessionService() {
         return runCatching {
             engine.setSkipSilenceEnabled(enabled)
             playbackPreferences.edit().putBoolean(KEY_SKIP_SILENCE_ENABLED, enabled).apply()
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun restoreNextItemPreloading(engine: Media3PlaybackEngine) {
+        val enabled = playbackPreferences.getBoolean(KEY_NEXT_ITEM_PRELOADING_ENABLED, false)
+        runCatching { engine.setNextItemPreloadingEnabled(enabled) }
+    }
+
+    private fun setNextItemPreloadingEnabled(enabled: Boolean): Boolean {
+        val engine = playbackEngine ?: return false
+        return runCatching {
+            engine.setNextItemPreloadingEnabled(enabled)
+            playbackPreferences.edit().putBoolean(KEY_NEXT_ITEM_PRELOADING_ENABLED, enabled).apply()
             true
         }.getOrDefault(false)
     }
@@ -565,6 +592,8 @@ class PlaybackService : MediaSessionService() {
         const val EXTRA_SLEEP_TIMER_REMAINING_MS = "sleep_timer_remaining_ms"
         const val ACTION_SET_SKIP_SILENCE = "dev.spotifyrea.action.SET_SKIP_SILENCE"
         const val EXTRA_SKIP_SILENCE_ENABLED = "skip_silence_enabled"
+        const val ACTION_SET_NEXT_ITEM_PRELOADING = "dev.spotifyrea.action.SET_NEXT_ITEM_PRELOADING"
+        const val EXTRA_NEXT_ITEM_PRELOADING_ENABLED = "next_item_preloading_enabled"
         const val ACTION_SET_SMART_SHUFFLE = "dev.spotifyrea.action.SET_SMART_SHUFFLE"
         const val EXTRA_SMART_SHUFFLE_ENABLED = "smart_shuffle_enabled"
         const val EXTRA_SMART_SHUFFLE_ORDER = "smart_shuffle_order"
@@ -601,5 +630,6 @@ class PlaybackService : MediaSessionService() {
         private const val PLAYBACK_PREFERENCES = "playback_preferences"
         private const val KEY_PLAYBACK_SPEED = "playback_speed"
         private const val KEY_SKIP_SILENCE_ENABLED = "skip_silence_enabled"
+        private const val KEY_NEXT_ITEM_PRELOADING_ENABLED = "next_item_preloading_enabled"
     }
 }
