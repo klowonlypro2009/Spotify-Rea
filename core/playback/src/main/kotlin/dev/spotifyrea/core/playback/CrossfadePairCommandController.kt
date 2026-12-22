@@ -87,6 +87,16 @@ class CrossfadePairCommandController(
         invalidateQueueAndStandby()
     }
 
+    /**
+     * Invalidates standby state after the logical current MediaItem changes through normal
+     * traversal or player promotion. The service must call this from its logical Player listener
+     * for an actual media-item transition, not for a metadata-only event.
+     */
+    fun onLogicalMediaItemChanged() {
+        checkActiveAndPlayerLooper()
+        invalidateQueueAndStandby()
+    }
+
     override fun onPlaybackParametersRequested(parameters: PlaybackParameters) {
         checkActiveAndPlayerLooper()
         pair.standbyPlayer.playbackParameters = parameters
