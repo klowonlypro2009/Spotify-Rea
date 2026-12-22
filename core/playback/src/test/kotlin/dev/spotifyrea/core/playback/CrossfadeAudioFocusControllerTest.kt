@@ -28,7 +28,7 @@ class CrossfadeAudioFocusControllerTest {
     )
 
     private fun fixture(): Fixture {
-        val context = RuntimeEnvironment.getApplication<Context>()
+        val context = RuntimeEnvironment.getApplication()
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val commands = mutableListOf<CrossfadeAudioFocusPolicy.Command>()
         val controller = CrossfadeAudioFocusController(
