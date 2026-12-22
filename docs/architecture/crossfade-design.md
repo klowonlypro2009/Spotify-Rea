@@ -174,3 +174,12 @@ Relevant platform contracts:
 - Media3's multiple-ExoPlayer audio-focus report documents a case where two players each handling focus interfered; the reporter said a manager-level focus handler resolved their product case: https://github.com/androidx/media/issues/1798.
 
 JVM tests cover initial state, single outstanding request, granted/delayed/failed results, transient pause/resume, duck/restore, permanent loss, explicit pause/stop, stale gain callbacks, and re-request after permanent loss. This policy is not itself an Android audio-focus implementation or audible crossfade.
+
+
+#### Automatic versus manual ducking
+
+Android 8+ automatically ducks all active players belonging to an app when another app requests `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`, provided the focus request did not opt into `setWillPauseWhenDucked(true)`. In that default mode the app normally receives no duck callback, and the platform also restores the volume. The future adapter must therefore choose one path deliberately:
+- Prefer platform automatic ducking and do not also apply `SetDucked(true)` for the same focus loss; or
+- Opt into receiving the duck callback and implement the pair-wide duck/pause behavior itself, with no automatic platform duck applied on top.
+
+The pure policy's `LOSS_TRANSIENT_CAN_DUCK` branch represents the second/manual path when a callback is actually delivered. The Android adapter must not infer that every duck request produces this callback. Android also requires focus to be requested immediately before playback (the MediaSession `onPlay` path), and apps targeting API 35+ must be topmost or running a foreground service when requesting focus.
