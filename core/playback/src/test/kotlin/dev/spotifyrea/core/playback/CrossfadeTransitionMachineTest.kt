@@ -39,6 +39,120 @@ class CrossfadeTransitionMachineTest {
         return command.transitionId
     }
 
+
+    @Test
+    fun armPreparedEntersReadyWithoutRequestingPreparationAgain() {
+        val machine = CrossfadeTransitionMachine()
+
+        val transitionId = machine.armPrepared(
+            request = request(),
+            queueRevision = 10L,
+            currentMediaId = "current-track",
+            nextMediaId = "next-track"
+        )
+
+        assertEquals(1L, transitionId)
+        assertEquals(CrossfadeTransitionMachine.Phase.READY, machine.snapshot.phase)
+        assertEquals("current-track", machine.snapshot.currentMediaId)
+        assertEquals("next-track", machine.snapshot.nextMediaId)
+        assertEquals(0f, machine.snapshot.progress, 0.00001f)
+
+        assertEquals(
+            listOf(
+                CrossfadeTransitionMachine.Command.SeekIncoming(transitionId!!, 0L),
+                CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd(
+                    transitionId,
+                    enabled = true
+                ),
+                CrossfadeTransitionMachine.Command.SetGains(
+                    transitionId = transitionId,
+                    outgoing = 1f,
+                    incoming = 0f,
+                    progress = 0f
+                ),
+                CrossfadeTransitionMachine.Command.StartIncoming(transitionId)
+            ),
+            machine.onPosition(16_000L, 10L, "current-track")
+        )
+    }
+
+    @Test
+    fun armPreparedUsesTheMeasuredNextTrackDurationToClampTheWindow() {
+        val machine = CrossfadeTransitionMachine()
+        val measuredRequest = request(
+            currentDurationMs = 20_000L,
+            nextDurationMs = 6_000L,
+            configuredDurationMs = 10_000L
+        )
+        val id = machine.armPrepared(
+            measuredRequest,
+            queueRevision = 10L,
+            currentMediaId = "current-track",
+            nextMediaId = "next-track"
+        )
+        assertTrue(id != null)
+
+        // The next item is only 6 seconds, so the overlap is clamped to 3 seconds.
+        assertTrue(machine.onPosition(16_999L, 10L, "current-track").isEmpty())
+        assertEquals(
+            listOf(
+                CrossfadeTransitionMachine.Command.SeekIncoming(id!!, 0L),
+                CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd(id, enabled = true),
+                CrossfadeTransitionMachine.Command.SetGains(
+                    transitionId = id,
+                    outgoing = 1f,
+                    incoming = 0f,
+                    progress = 0f
+                ),
+                CrossfadeTransitionMachine.Command.StartIncoming(id)
+            ),
+            machine.onPosition(17_000L, 10L, "current-track")
+        )
+    }
+
+    @Test
+    fun armPreparedRejectsUnknownNextDurationInsteadOfGuessing() {
+        val machine = CrossfadeTransitionMachine()
+        val id = machine.armPrepared(
+            request = request(nextDurationMs = null),
+            queueRevision = 10L,
+            currentMediaId = "current-track",
+            nextMediaId = "next-track"
+        )
+
+        assertEquals(null, id)
+        assertEquals(CrossfadeTransitionMachine.Phase.IDLE, machine.snapshot.phase)
+        assertEquals(0f, machine.snapshot.progress, 0.00001f)
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun armPreparedCannotOverwriteAnUnfinishedTransition() {
+        val machine = CrossfadeTransitionMachine()
+        machine.arm(
+            request = request(),
+            queueRevision = 10L,
+            currentMediaId = "current-track",
+            nextMediaId = "next-track"
+        )
+
+        machine.armPrepared(
+            request = request(currentIndex = 2, nextIndex = 3),
+            queueRevision = 11L,
+            currentMediaId = "next-track",
+            nextMediaId = "third-track"
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun armPreparedRejectsAmbiguousCurrentAndNextMediaIds() {
+        CrossfadeTransitionMachine().armPrepared(
+            request = request(),
+            queueRevision = 10L,
+            currentMediaId = "same-track",
+            nextMediaId = "same-track"
+        )
+    }
+
     @Test
     fun armRequestsTheTraversalSelectedNextEntry() {
         val machine = CrossfadeTransitionMachine()
