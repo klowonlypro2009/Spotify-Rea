@@ -616,3 +616,12 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 
 
 - Refinement: transition position updates now require both the queue revision and the logical current media ID to match the armed plan. A natural track transition can occur without a queue edit; the machine cancels stale work when the current ID changes. Added a regression test for this case.
+
+
+## Crossfade MediaSession facade prototype — 2026-12-22
+
+- Created isolated branch `work/crossfade-session-player` from main commit `41b064405e878761dfb9c80edc0c6c5a4bb34e2d`.
+- Added `CrossfadeSessionPlayer`, a thin `ForwardingSimpleBasePlayer` subclass using the exact Media3 1.11.1 `setPlayer` delegate-swap API. It rejects self-promotion and changes after release.
+- The facade's release path releases only its currently delegated player. The service-owned pair manager must release the other (standby) player separately and exactly once.
+- Added Robolectric tests for logical current-item handoff, active delegate release, self-promotion rejection, and promotion-after-release rejection. Added `media3-test-utils` and Robolectric 4.18.1 test dependencies; no production runtime code or MediaSession wiring has changed yet.
+- This facade is an isolated prototype component, not an audible crossfade implementation. Audio focus, queue synchronization, command routing to both players, EQ/speed parity, clock drift and physical-device listening remain outstanding.
