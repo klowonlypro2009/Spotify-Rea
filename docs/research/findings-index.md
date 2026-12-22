@@ -100,6 +100,10 @@ The APK's timer command/state bridge, three independent restriction flags, nudge
 The APK's media-route service, Cast configuration, Connect device/group state schemas and Android Auto service component are analyzed in section 5.10 of the main APK report. REA's supported-provider boundary and current non-implementation are recorded in ../architecture/device-output.md.
 
 
+## Audio-normalization sink mode selection
+
+The pipeline builder uses a three-state enum—DISABLED, ENABLED_NO_NORMALIZATION, ENABLED_WITH_NORMALIZATION—to select a sink-processing stage. It can construct either a native audio-sink chain or an Esperanto service-wrapper chain, depending on the separate mode inputs and dependency availability. Both paths pass two float configuration values when present; their exact semantics are not inferred. The wrapper has explicit Create/Write/Read/Flush/EOF/Destroy calls and pass-through behavior when no request ID is available. This proves client-side wiring, not live backend acceptance or a specific normalization algorithm. See the detailed subsection in [spotify-apk-9.2.8.2987-analysis.md](spotify-apk-9.2.8.2987-analysis.md).
+
 ## Confirmed native audio-sink pipeline reachability
 
 The native audio-sink factory is retrieved from the native authenticated scope, adapted by `p/pi8`, and injected into the `p/d5w` audio-processing stage assembled by `p/xue0`. The stage passes input ByteBuffers through native `write`/ `read` calls, validates output alignment/capacity, handles flush/EOF, and falls back to unprocessed pass-through when the native chain is unavailable or rejects input. This confirms a native audio-processing stage is integrated into the media pipeline, but does not reveal its DSP algorithms or establish that it performs decoding or the entire output path. See the corresponding subsection in [spotify-apk-9.2.8.2987-analysis.md](spotify-apk-9.2.8.2987-analysis.md).
