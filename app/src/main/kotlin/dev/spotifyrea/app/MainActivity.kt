@@ -317,7 +317,8 @@ class MainActivity : Activity() {
                         "Import to library",
                         "Create playlist",
                         "Save current queue",
-                        "Sleep timer"
+                        "Sleep timer",
+                        "Playback speed"
                     )) { _, which ->
                         when (which) {
                             0 -> openAudioPicker(REQUEST_OPEN_AUDIO)
@@ -325,6 +326,7 @@ class MainActivity : Activity() {
                             2 -> showCreatePlaylistDialog()
                             3 -> saveCurrentQueueToPlaylist()
                             4 -> showSleepTimerDialog()
+                            5 -> showPlaybackSpeedDialog()
                         }
                     }.show()
             }
@@ -597,12 +599,13 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             setOnClickListener {
                 AlertDialog.Builder(this@MainActivity)
-                    .setItems(arrayOf("View queue", "Save queue to playlist", "Sleep timer", "Stop playback")) { _, which ->
+                    .setItems(arrayOf("View queue", "Save queue to playlist", "Sleep timer", "Playback speed", "Stop playback")) { _, which ->
                         when (which) {
                             0 -> { queuePanel.visibility = View.VISIBLE; showPage("player") }
                             1 -> saveCurrentQueueToPlaylist()
                             2 -> showSleepTimerDialog()
-                            3 -> stopPlayback()
+                            3 -> showPlaybackSpeedDialog()
+                            4 -> stopPlayback()
                         }
                     }.show()
             }
@@ -2157,6 +2160,44 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.WRAP_CONTENT)
         )
         libraryRows.addView(row)
+    }
+
+    private fun showPlaybackSpeedDialog() {
+        val controller = mediaController
+        if (controller == null) {
+            Toast.makeText(this, "Playback service is not connected yet", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!controller.isCommandAvailable(Player.COMMAND_SET_SPEED_AND_PITCH)) {
+            Toast.makeText(this, "Playback speed is unavailable right now", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val speeds = PlaybackSpeedPolicy.PRESETS
+        val labels = speeds.map(PlaybackSpeedPolicy::formatLabel).toTypedArray()
+        val current = controller.playbackParameters.speed
+        val selected = speeds.indices.minByOrNull { index ->
+            kotlin.math.abs(speeds[index] - current)
+        } ?: PlaybackSpeedPolicy.DEFAULT_INDEX
+
+        AlertDialog.Builder(this)
+            .setTitle("Playback speed")
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                val speed = speeds[which]
+                if (controller.isCommandAvailable(Player.COMMAND_SET_SPEED_AND_PITCH)) {
+                    controller.setPlaybackSpeed(speed)
+                    Toast.makeText(
+                        this,
+                        "Playback speed: " + PlaybackSpeedPolicy.formatLabel(speed),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    Toast.makeText(this, "Playback speed is unavailable right now", Toast.LENGTH_SHORT).show()
+                }
+                dialog.dismiss()
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun showSleepTimerDialog() {

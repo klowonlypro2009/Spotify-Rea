@@ -25,7 +25,7 @@
 
 - [x] Sleep timer with service-owned countdown, presets, cancellation, queue-preserving pause, persisted deadline, and trusted-controller-only custom commands.
 - [ ] End-of-current-track timer mode.
-- [ ] Playback speed control with persistent preference.
+- [x] Playback speed presets (0.5× to 2×), MediaController control, and service-persisted preference; CI verification in progress.
 - [ ] Skip silence where the active decoder/player supports it.
 - [ ] 10-band equalizer with safe hardware capability checks and presets.
 - [ ] Track/stream statistics ("Stats for nerds"): codec, sample rate, channel count, bitrate where the source exposes it.

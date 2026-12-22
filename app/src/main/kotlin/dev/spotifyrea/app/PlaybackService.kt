@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
@@ -30,6 +31,9 @@ class PlaybackService : MediaSessionService() {
     }
     private var sleepTimerDeadlineEpochMs: Long? = null
     private val sleepTimerRunnable = Runnable { checkSleepTimerDeadline() }
+    private val playbackPreferences by lazy {
+        getSharedPreferences(PLAYBACK_PREFERENCES, MODE_PRIVATE)
+    }
     private val metadataExecutor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "session-track-metadata").apply { isDaemon = true }
     }
@@ -42,6 +46,10 @@ class PlaybackService : MediaSessionService() {
     private val snapshotListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             persistPlaybackSnapshot()
+        }
+
+        override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+            persistPlaybackSpeed(playbackParameters.speed)
         }
     }
     private val snapshotWriter = object : Runnable {
@@ -143,6 +151,7 @@ class PlaybackService : MediaSessionService() {
         playbackEngine = engine
         metadataResolver = LocalTrackMetadataResolver(applicationContext)
         val player = engine.sessionPlayer
+        restorePlaybackSpeed(player)
         player.addListener(metadataListener)
         player.addListener(snapshotListener)
         mediaSession = MediaSession.Builder(this, player).setCallback(sessionCallback).build()
@@ -152,6 +161,19 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+
+    private fun restorePlaybackSpeed(player: Player) {
+        val saved = playbackPreferences.getFloat(KEY_PLAYBACK_SPEED, PlaybackSpeedPolicy.DEFAULT_SPEED)
+        val speed = PlaybackSpeedPolicy.normalize(saved) ?: PlaybackSpeedPolicy.DEFAULT_SPEED
+        if (player.isCommandAvailable(Player.COMMAND_SET_SPEED_AND_PITCH)) {
+            player.setPlaybackSpeed(speed)
+        }
+    }
+
+    private fun persistPlaybackSpeed(speed: Float) {
+        val normalized = PlaybackSpeedPolicy.normalize(speed) ?: return
+        playbackPreferences.edit().putFloat(KEY_PLAYBACK_SPEED, normalized).apply()
+    }
 
     private fun setSleepTimer(durationMs: Long): Boolean {
         val deadline = SleepTimerPolicy.deadline(System.currentTimeMillis(), durationMs) ?: return false
@@ -284,5 +306,7 @@ class PlaybackService : MediaSessionService() {
         private const val SLEEP_TIMER_PREFERENCES = "playback_sleep_timer"
         private const val KEY_SLEEP_TIMER_DEADLINE = "deadline_epoch_ms"
         private const val SLEEP_TIMER_CHECK_INTERVAL_MS = 60_000L
+        private const val PLAYBACK_PREFERENCES = "playback_preferences"
+        private const val KEY_PLAYBACK_SPEED = "playback_speed"
     }
 }

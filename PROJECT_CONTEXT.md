@@ -266,3 +266,13 @@ The full staged feature inventory and dependency order are in `docs/feature-pari
 
 
 Sleep Timer permissions were tightened in the follow-up review commit: private timer custom commands are added only for trusted controllers. Untrusted/system media controllers retain Media3's default read-only command set.
+
+
+## Feature 2 — Playback speed
+
+- Added speed presets: 0.5×, 0.75×, 1×, 1.25×, 1.5×, 1.75×, 2×.
+- Activity uses MediaController.setPlaybackSpeed only when COMMAND_SET_SPEED_AND_PITCH is available.
+- PlaybackService restores the saved speed on service creation and persists changes from onPlaybackParametersChanged.
+- Speed options are accessible from Home overflow and the Now Playing overflow.
+- Pure preset validation and label formatting are unit tested.
+- Do not publish a public APK automatically during feature development. GitHub Actions must continue testing/assembling and uploading temporary CI artifacts, but publish-preview now requires manual workflow_dispatch with publish_preview=true. Keep release disabled until the user explicitly requests release.
