@@ -30,7 +30,7 @@
 - [x] 10-band equalizer with a PCM AudioProcessor, independent RBJ peaking filters, presets, editable bands/preamp, persisted state, and flat/off bit-preserving bypass (CI run #82 passed; physical-device audio validation pending).
 - [x] Read-only playback diagnostics ("Stats for nerds") with decoder-reported codec/container/rate/channels/bitrate, buffer ahead, seek/live state, processing options, and carefully labeled connected-output/mixer information (CI run #83 passed; device-specific output validation pending).
 - [ ] Crossfade for local queues with overlap handling and audio-focus safety (design spike: [`docs/architecture/crossfade-design.md`](architecture/crossfade-design.md); implementation intentionally deferred pending a dual-player prototype and device tests).
-- [x] Smart shuffle: service-owned randomized cycle anchored at the current item, with every other queue entry visited once before wrap (CI run #113 `50988016482` passed; physical-device traversal/queue-edit validation pending).
+- [x] Smart shuffle: service-owned randomized cycle anchored at the current item, with every other queue entry visited once before wrap; Media3 forward/backward traversal and snapshot v2 restoration tests pass CI runs #116 and #120 (physical-device traversal/queue-edit validation pending).
 - [x] Queue drag-and-drop with guarded drop indexes and existing arrow controls retained (CI run #96 passed). Queue order and current index are written by the service playback snapshot on player events and restored through MediaSession resumption; snapshot round-trip and malformed-state tests cover ordering and validation. Manual device validation remains pending.
 
 ### 2. Discovery and catalog metadata

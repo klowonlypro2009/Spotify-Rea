@@ -517,7 +517,7 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - The full shuffled index permutation is persisted in playback snapshot v2. The decoder accepts legacy v1 snapshots and rejects a malformed v2 permutation rather than silently using a partial or duplicate order.
 - The Activity and MediaSession resumption paths preserve the saved current item, position, and order while mapping old queue indexes to the filtered restored queue. If a queue URI is unavailable, the current position resets only when the saved current URI itself could not be restored.
 - The engine detects queue membership/order changes while shuffle is active and starts a fresh cycle from the active item. This behavior avoids stale index permutations but must still be verified against real queue mutation and player event ordering on device.
-- The latest combined implementation commit is `3cc77bee490489f87775213a4a6c5c7356671bdc`; CI run #118 is being used to validate the snapshot v2 codec, restoration wiring, and debug APK assembly.
+- The combined snapshot v2 and restoration implementation plus corrected test fixtures is commit `3b0fd15a384b4165c6416fdd96da5e1848154354`. GitHub Actions run #120 (`50990092718`) passed all unit tests and debug APK assembly; the temporary `spotify-rea-debug` artifact uploaded and the persistent preview publication job was skipped.
 
 
 ## Smart Shuffle snapshot test correction — 2026-12-22
