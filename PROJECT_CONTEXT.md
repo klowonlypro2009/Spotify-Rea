@@ -859,3 +859,11 @@ These findings establish subsystem components and schema shapes, not successful 
 - Now Playing exposes −250 ms / +250 ms / Reset controls only after valid local LRC is available. Manual offset is layered on top of the LRC metadata offset; the stored source text is not modified.
 - Per-track offsets are stored in private SharedPreferences under a SHA-256-derived media-URI key. Switching tracks restores the corresponding offset. Malformed preference values safely default to zero.
 - Physical-device checks for perceived timing, persistence, small-screen layout, and rapid track switching are required before marking the UI validated.
+
+
+### Playback quality model analysis — 2026-12-22
+
+- Traced `BitrateLevel`, `BitrateStrategy`, and `PlaybackQuality` in the supplied Smali. The state model distinguishes current/target/highest quality, source strategy, HiFi status, file origin, sample rate, bit depth, hardware sample rate, resampling state, and restrictions.
+- Confirmed strategy values include backend-advised, best-matching, cached, offlined, and local-file modes. Enum labels do not provide numeric bitrate mappings or prove a given quality tier was played.
+- The `p/nki0` adapter consumes player quality and source context; `p/arg1` also checks the current tier. These are active consumption call paths, but exact UI strings and delivered kbps remain unverified.
+- Spotify REA continues to show actual Media3 decoder-reported format for local files rather than pretending to support Spotify streaming-quality tiers.
