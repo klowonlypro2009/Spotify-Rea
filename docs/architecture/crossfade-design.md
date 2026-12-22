@@ -159,3 +159,18 @@ Position updates also carry the logical current media ID, not only the queue rev
 The facade deliberately releases only its current delegate when `release()` is called. The future service-owned pair manager must release the inactive player separately, exactly once. This keeps player ownership explicit and avoids assuming the wrapper owns both player instances. This is an isolated component; it has not replaced the service's existing single-player session.
 
 Robolectric tests use a small local `SimpleBasePlayer` fake to cover current-item state before/after promotion, active-delegate release semantics, rejection of self-promotion, and rejection of promotion after release. The test harness avoids depending on Media3's full test-utils bundle. It does not validate audio focus, queue mirroring, player synchronization, or audible overlap.
+
+
+## Service-owned audio-focus policy groundwork
+
+`core/playback/CrossfadeAudioFocusPolicy.kt` now models the focus lifecycle for a future service-owned group of players. It emits commands for requesting/abandoning focus, playing/pausing the pair, and applying/removing ducking. The policy distinguishes granted, delayed and failed focus requests; does not start audio before a grant; preserves user playback intent through transient loss; resumes only when focus returns; ducks both players together; and clears playback intent on permanent loss or explicit pause/stop.
+
+This is intentionally a pure, instance-owned policy. It has no Android `AudioManager` adapter and is not wired into `PlaybackService` yet. The future adapter must create one reusable `AudioFocusRequest` at service scope, use the same request object when abandoning focus, serialize callbacks/commands on the player looper, and fan focus changes to both players. It must not let either ExoPlayer independently request focus.
+
+Relevant platform contracts:
+- Android requires an `AudioFocusRequest` for requests from API 26 onward and the same request object when abandoning focus: https://developer.android.com/media/optimize/audio-focus.
+- Delayed focus must not start playback until a later gain callback; request failure must not start audio: https://developer.android.com/reference/android/media/AudioFocusRequest.
+- Android describes transient ducking and transient/permanent loss behavior: https://developer.android.com/reference/android/media/AudioFocusRequest.
+- Media3's multiple-ExoPlayer audio-focus report documents a case where two players each handling focus interfered; the reporter said a manager-level focus handler resolved their product case: https://github.com/androidx/media/issues/1798.
+
+JVM tests cover initial state, single outstanding request, granted/delayed/failed results, transient pause/resume, duck/restore, permanent loss, explicit pause/stop, stale gain callbacks, and re-request after permanent loss. This policy is not itself an Android audio-focus implementation or audible crossfade.
