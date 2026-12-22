@@ -723,4 +723,15 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - If the outgoing source advances while standby seek is pending, the machine requests a new seek to the latest elapsed overlap offset with a new request ID. Playback starts only after actual standby position is within 100 ms of the current desired offset; it then emits `SetGains` followed by `StartIncoming`.
 - Alignment is bounded to three seek attempts. Persistent misalignment cancels and clears standby; reaching the overlap end, a backward seek, queue/current-item invalidation, or pause during seek also cancels and removes the outgoing boundary hold. Old callbacks cannot start a cancelled/superseded transition.
 - Tests cover stale IDs/revisions, late readiness, drift while seeking, stale superseded seek completions, the 100 ms acceptance window, bounded retries, pause/backward-seek/window-end cleanup, and unchanged fade/pause/resume/promotion behavior.
-- This remains a pure state-machine prerequisite. No service coordinator or audible crossfade is wired yet; PlaybackService remains on the single-player engine. CI validation for this branch is pending.
+- This remains a pure state-machine prerequisite. No service coordinator or audible crossfade is wired yet; PlaybackService remains on the single-player engine. PR CI run #207 passed unit tests and debug APK assembly; merge commit `061acdbd8e9d84dc05df5a4d5902a2e9aa0428e7` is on main and post-merge CI run #208 is being checked.
+
+
+## Crossfade pair command/focus bridge — 2026-12-22
+
+- Created isolated branch `work/crossfade-pair-command-controller` from PR #14 merge commit `061acdbd8e9d84dc05df5a4d5902a2e9aa0428e7`.
+- Added `CrossfadePairCommandController`, which installs `CrossfadeSessionCommandInterceptor` on a service-owned pair and owns exactly one `CrossfadeAudioFocusController` on the pair's application looper.
+- MediaSession Play waits for the shared audio-focus result before calling `pair.playForFocusGain()`; Pause and focus interruption pause the pair; Stop clears standby and outgoing boundary hold before the active delegate stops.
+- Seek, queue mutation and repeat/shuffle changes cancel stale standby state, restore outgoing gain, release pause-at-end, and advance a service-owned queue revision. Playback speed and track-selection parameter changes are mirrored to standby. Media3 SET_VOLUME/MUTE/UNMUTE go through the pair master-volume policy.
+- Controller close detaches the interceptor, clears standby, abandons focus, and does not release the pair; the service remains responsible for MediaSession-first, pair-second teardown.
+- Added Robolectric tests for delayed focus, focus transient loss/gain, play/pause, stop cleanup, seek cleanup, queue/traversal revision, parameter mirroring, volume/mute, and close ownership.
+- This is the command/focus bridge only: it does not synchronize/prepare queues, execute the transition machine, schedule ticks/seeks, promote players, or wire into `PlaybackService`. No audible crossfade or setting is enabled. CI validation pending.
