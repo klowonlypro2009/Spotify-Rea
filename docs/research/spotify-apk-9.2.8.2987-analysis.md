@@ -104,6 +104,20 @@ Observed in `com.spotify.playbacknative.AudioEffectsListener`:
 
 These call paths establish intent to notify compatible Android audio-effect controllers about the active playback session. They do not establish that a compatible effect app is installed, receives the broadcast, changes audio, or is safe. They also do not prove that the app's own equalizer is implemented by this listener.
 
+
+The listener's wiring is also present in the inspected dependency graph, not just in its standalone class:
+- The provider/factory code in `p/g2s.smali` constructs `AudioEffectsListener` with the application context and wraps it in `p/vh8`.
+- The playback coordinator `p/yh8` receives that wrapper and calls `AudioRenderer.addListener(...)` with its `AudioEffectsListener` instance.
+- The same constructor registers the Oboe stream statistics listener with `AudioRenderer`. The Oboe adapter class and the Java `AudioTrackAdapterImpl` both implement `AudioTrackAdapter`, so the common listener API can receive lifecycle events from either adapter path.
+- This is static evidence of construction/registration wiring. It still does not prove which renderer is chosen during a given playback session or that an external effects app receives and applies the broadcasts.
+
+Additional native-driver observations:
+- The normal `maybeStartPlayback(false)` path waits until the buffered-frame counter reaches 512 before calling `AudioTrack.play()`; the method has a separate override path and a track-ended exception.
+- Underrun accounting reads `AudioTrack.getUnderrunCount()`, compares it with the last SDK count, and forwards underrun notifications through the native wrapper. The driver also tracks an in-underrun state and ignore windows. This is instrumentation/handling, not evidence of zero dropouts.
+- Public ducking helpers call a ramp-down toward 0.25 over 200 ms and a ramp-up over 1000 ms. Scheduled volume updates are quantized in 50 ms steps. These are inspected constants and control paths; no listening test was performed.
+- `flush()` notifies listeners of flush start/end, clears playback and buffered-frame state, pauses and recreates the AudioTrack in the normal open-track path, resets underrun suppression counters, and calls the native flush callback.
+- `destroy()` marks the driver stopped/paused/closed, sends paused callbacks, destroys the track, abandons audio focus, calls the native destroy callback, and joins its handler thread with a bounded wait.
+
 ## 6. Security and provenance cautions
 
 - The APK is a modified third-party package, not a clean official Spotify build.
