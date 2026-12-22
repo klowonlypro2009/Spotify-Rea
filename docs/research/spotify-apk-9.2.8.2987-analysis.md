@@ -567,6 +567,14 @@ Candidate areas for later evaluation:
 
 No feature should be marked complete from a resource name, DEX string, or decompiler output alone.
 
+**Additional Spotify REA audio-path source audit (clean-room implementation, not APK behavior)**
+
+- `Media3PlaybackEngine` constructs one ExoPlayer with `EqualizerRenderersFactory`, which supplies a `DefaultAudioSink` containing `TenBandEqualizerProcessor`. The same ExoPlayer is exposed as `sessionPlayer`; this confirms the current REA service is a single-player output architecture, not a dual-player crossfade runtime.
+- The equalizer processor advertises support only for PCM 16-bit and PCM float input with valid channel count and sample rate. Other encodings return `AudioProcessor.AudioFormat.NOT_SET` so they are not processed by this EQ stage. The processor runs ten per-channel peaking biquad sections, smooths gain/preamp targets over approximately 25 ms in blocks up to 128 frames, and applies a soft limiter above its knee. When flat and settled, it copies input bytes unchanged. This is REA implementation evidence, not a reconstruction of Spotify's proprietary DSP.
+- `Media3PlaybackEngine` registers `AnalyticsListener.onAudioUnderrun` and records callback count plus the latest buffer size, buffer duration, and elapsed-since-feed values. `AudioUnderrunTracker` explicitly defines the count as callback events, not audible-glitch duration or a normalized underrun rate; buffer duration may be absent for non-PCM output.
+- `PlaybackService.onDestroy()` persists the playback snapshot, removes the periodic snapshot callback and player listeners, closes the audio-effect session policy, shuts down metadata work, releases `MediaSession`, then closes the playback engine/ExoPlayer. This is a concrete service teardown order in the current source. It does not prove behavior across abrupt process death or every Android lifecycle edge case.
+- CI run #348 passed for commit `090f84461c6bacdd7aaa1aa0e1a163aac6780a0a`, including the repository's automated build/test workflow. Physical-device audio quality, codec/route combinations, and external-effect compatibility remain unverified.
+
 ## 8. Remaining investigation
 
 - Continue tracing selected playback/audio classes in the supplied DEX/Smali archives and record exact evidence without exporting proprietary implementation code. The current active workspace does not contain the original Smali ZIP attachments, so further instruction-level claims must be grounded in already recorded evidence or await those archives being available again.
