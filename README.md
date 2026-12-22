@@ -69,9 +69,3 @@ The [Android CI workflow](.github/workflows/android-ci.yml) runs unit tests and 
 ## Independence
 
 Spotify REA is an independent project and is not affiliated with, endorsed by, or sponsored by Spotify. The project uses original implementation code and does not include proprietary Spotify assets or decompiled application source.
-
-
-Local imported lyrics behavior and limits: [docs/architecture/local-lyrics.md](docs/architecture/local-lyrics.md).
-
-
-- [Local synced lyrics](docs/architecture/local-lyrics.md)
