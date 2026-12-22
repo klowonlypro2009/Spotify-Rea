@@ -770,3 +770,16 @@ Current-turn commits:
 - PlaybackService wiring: `9e6f4326dd01e1b4c0a8f07574691edd2ec65d5a`
 
 A local Kotlin compilation/smoke run passed 12 assertions against the policy logic. This is not the Android Gradle test task, not a Media3 compile, and not a physical-device test. The complete Android build and broadcast reception remain unverified pending successful CI and device validation. The PR stays draft and unmerged.
+
+
+## Media3 output-underrun diagnostics — 2026-12-22
+
+Added clean-room output-health diagnostics based on Media3's public `AnalyticsListener.onAudioUnderrun` callback:
+
+- New `AudioUnderrunTracker` records event count and the latest buffer size, available buffer duration, and elapsed time since last feed. It is synchronized and returns immutable snapshots.
+- `Media3PlaybackEngine` registers/unregisters one analytics listener with its lifetime and exposes the tracker snapshot to the service.
+- `PlaybackService` adds those values to the existing playback stats response.
+- `MainActivity` displays them in a new **Audio output health** section.
+- Five unit tests cover empty state, multiple events, unavailable timing, invalid buffer size, and reset.
+
+Interpretation: this is a callback count since the current engine instance was created, not an audible-glitch count, underrun rate, or guarantee of clean playback. It does not tune buffers, alter routing, retry playback, or persist history.
