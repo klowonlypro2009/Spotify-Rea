@@ -644,3 +644,11 @@ No feature should be marked complete from a resource name, DEX string, or decomp
 - The p/qi10 converter maps the typed EsContextPlayerError error value into the app's ErrorType enum, builds a PlayerError, and conditionally copies track_uri, context_uri, view_uri and interaction_id from the event's data map.
 - It reads the reasons field first. If absent, it falls back to the playback_error entry and writes that value into PlayerError.reasons. Missing optional fields remain unset; this is not evidence that every event supplies all identifiers or a reason.
 - This closes the static schema bridge between the typed error event and the client-side PlayerError object used by the stream/classifier paths above. No live payload values were observed.
+
+
+**Additional Spotify APK sleep-timer command/state bridge audit**
+
+- The SetSleepTimer command adapter constructs a typed SetSleepTimerRequest and serializes three TimerType variants: Duration (durationSeconds converted to protobuf Duration), EndOfTrack, and Clear. It carries optional command options and logging parameters, then sends the request through the ContextPlayer client and maps the returned Single.
+- The player-state model exposes SleepTimer variants None, Timestamp and EndOfTrack; the Esperanto context-player state contains a sleepTimer field. This is a state model, not proof of a local countdown implementation.
+- Restrictions contain separate reason sets for disallowing duration, end-of-track and clear operations. The ErrorType enum includes SET_SLEEP_TIMER_RESTRICTED.
+- Together these findings confirm that the app issues timer commands to the player service and consumes timer state/restrictions. The inspected client adapter does not implement expiry or audible fade/stop locally; those semantics remain on the player-service side and were not recovered from this static pass. The SleepTimerControllerDaemon's generic 30-second feature-timing event path remains a separate mechanism, not evidence of timer enforcement.
