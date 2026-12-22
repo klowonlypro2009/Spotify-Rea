@@ -157,7 +157,6 @@ class CrossfadeExoPlayerPair(
         standby.volume = masterVolume * incomingGain
     }
 
-    /** Prevents the outgoing playlist from auto-advancing underneath an active overlap. */
     /**
      * Enables/disables the outgoing end-of-item hold.
      *
