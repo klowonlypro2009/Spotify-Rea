@@ -33,6 +33,11 @@ class CrossfadeTransitionMachine {
             val queueIndex: Int
         ) : Command
 
+        data class SeekIncoming(
+            val transitionId: Long,
+            val positionMs: Long
+        ) : Command
+
         data class StartIncoming(val transitionId: Long) : Command
 
         data class SetGains(
@@ -158,8 +163,12 @@ class CrossfadeTransitionMachine {
         ) return emptyList()
 
         val startPosition = activePlan.window.startPositionMs
+        val endPosition = startPosition + activePlan.window.durationMs
         if (phase == Phase.FADING && positionMs < startPosition) return cancel()
         if (positionMs < startPosition) return emptyList()
+        // A source that becomes ready after the overlap is no longer a crossfade candidate.
+        // Let normal playlist playback continue rather than disguising an instant switch.
+        if (phase == Phase.READY && positionMs >= endPosition) return cancel()
 
         val calculatedProgress = (
             (positionMs - startPosition).toDouble() /
@@ -170,7 +179,9 @@ class CrossfadeTransitionMachine {
             phase = Phase.FADING
             progress = calculatedProgress
             val gains = CrossfadeGainPolicy.at(progress)
+            val elapsedOverlapMs = (positionMs - startPosition).coerceAtLeast(0L)
             val commands = mutableListOf<Command>(
+                Command.SeekIncoming(activePlan.transitionId, elapsedOverlapMs),
                 Command.StartIncoming(activePlan.transitionId),
                 Command.SetGains(
                     transitionId = activePlan.transitionId,
