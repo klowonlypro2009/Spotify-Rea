@@ -13,6 +13,7 @@ class CrossfadeTransitionMachine {
         IDLE,
         PREPARING,
         READY,
+        SEEKING,
         FADING,
         PAUSED,
         COMPLETED
@@ -35,6 +36,7 @@ class CrossfadeTransitionMachine {
 
         data class SeekIncoming(
             val transitionId: Long,
+            val seekRequestId: Long,
             val positionMs: Long
         ) : Command
 
@@ -85,6 +87,10 @@ class CrossfadeTransitionMachine {
     )
 
     private var nextTransitionId = 1L
+    private var nextSeekRequestId = 1L
+    private var pendingSeekRequestId: Long? = null
+    private var pendingSeekAttemptCount = 0
+    private var latestActivePositionMs: Long? = null
     private var plan: Plan? = null
     private var phase = Phase.IDLE
     private var progress = 0f
@@ -132,6 +138,9 @@ class CrossfadeTransitionMachine {
         )
         plan = newPlan
         phase = Phase.PREPARING
+        pendingSeekRequestId = null
+        pendingSeekAttemptCount = 0
+        latestActivePositionMs = null
         progress = 0f
 
         return cleanup + Command.PrepareIncoming(
@@ -191,6 +200,9 @@ class CrossfadeTransitionMachine {
             window = window
         )
         phase = Phase.READY
+        pendingSeekRequestId = null
+        pendingSeekAttemptCount = 0
+        latestActivePositionMs = null
         progress = 0f
         return id
     }
@@ -209,6 +221,93 @@ class CrossfadeTransitionMachine {
 
         phase = Phase.READY
         return true
+    }
+
+    /**
+     * Confirms that the standby player has completed the currently requested seek.
+     *
+     * The coordinator must call this only after observing the standby player's post-seek
+     * position. If the outgoing player advanced while the seek was in flight, the machine
+     * requests a newer seek and keeps the incoming player muted. It emits SetGains/StartIncoming
+     * only after the actual standby position is within [SEEK_ALIGNMENT_TOLERANCE_MS] of the
+     * current overlap offset.
+     *
+     * Stale callbacks from an old transition/request/media ID are ignored. If the active request
+     * reports a changed queue revision or current media ID, the pending transition is cancelled.
+     */
+    fun onIncomingSeekCompleted(
+        transitionId: Long,
+        seekRequestId: Long,
+        mediaId: String,
+        queueRevision: Long,
+        currentMediaId: String,
+        incomingPositionMs: Long,
+        activePositionMs: Long
+    ): List<Command> {
+        require(incomingPositionMs >= 0L) { "incomingPositionMs must not be negative" }
+        require(activePositionMs >= 0L) { "activePositionMs must not be negative" }
+        require(currentMediaId.isNotBlank()) { "currentMediaId must not be blank" }
+
+        val activePlan = plan ?: return emptyList()
+        if (phase != Phase.SEEKING) return emptyList()
+        if (transitionId != activePlan.transitionId ||
+            seekRequestId != pendingSeekRequestId ||
+            mediaId != activePlan.nextMediaId
+        ) return emptyList()
+        if (queueRevision != activePlan.queueRevision ||
+            currentMediaId != activePlan.currentMediaId
+        ) return cancel()
+
+        val lastObservedPosition = latestActivePositionMs
+        if (lastObservedPosition != null && activePositionMs < lastObservedPosition) {
+            return cancel()
+        }
+        val observedPosition = activePositionMs
+        val startPosition = activePlan.window.startPositionMs
+        val endPosition = startPosition + activePlan.window.durationMs
+        if (observedPosition < startPosition || observedPosition >= endPosition) {
+            return cancel()
+        }
+
+        latestActivePositionMs = observedPosition
+        val desiredIncomingPositionMs = observedPosition - startPosition
+        val seekDriftMs = if (incomingPositionMs >= desiredIncomingPositionMs) {
+            incomingPositionMs - desiredIncomingPositionMs
+        } else {
+            desiredIncomingPositionMs - incomingPositionMs
+        }
+        if (seekDriftMs > SEEK_ALIGNMENT_TOLERANCE_MS) {
+            if (pendingSeekAttemptCount >= MAX_SEEK_ALIGNMENT_ATTEMPTS) return cancel()
+            pendingSeekAttemptCount += 1
+            val nextSeekId = allocateSeekRequestId()
+            pendingSeekRequestId = nextSeekId
+            return listOf(
+                Command.SeekIncoming(
+                    transitionId = activePlan.transitionId,
+                    seekRequestId = nextSeekId,
+                    positionMs = desiredIncomingPositionMs
+                )
+            )
+        }
+
+        val alignedProgress = (
+            (observedPosition - startPosition).toDouble() /
+                activePlan.window.durationMs.toDouble()
+            ).toFloat().coerceIn(0f, 1f)
+        phase = Phase.FADING
+        progress = alignedProgress
+        pendingSeekRequestId = null
+        pendingSeekAttemptCount = 0
+        val gains = CrossfadeGainPolicy.at(progress)
+        return listOf(
+            Command.SetGains(
+                transitionId = activePlan.transitionId,
+                outgoing = gains.outgoing,
+                incoming = gains.incoming,
+                progress = progress
+            ),
+            Command.StartIncoming(activePlan.transitionId)
+        )
     }
 
     /**
@@ -236,10 +335,21 @@ class CrossfadeTransitionMachine {
 
         val startPosition = activePlan.window.startPositionMs
         val endPosition = startPosition + activePlan.window.durationMs
+
+        if (phase == Phase.SEEKING) {
+            // During an asynchronous standby seek, keep the outgoing source inside its held
+            // overlap window. A backward seek or reaching the boundary invalidates the attempt.
+            if (positionMs < startPosition || positionMs >= endPosition) return cancel()
+            val previousPosition = latestActivePositionMs
+            if (previousPosition != null && positionMs < previousPosition) return cancel()
+            latestActivePositionMs = positionMs
+            return emptyList()
+        }
+
         if (phase == Phase.FADING && positionMs < startPosition) return cancel()
         if (positionMs < startPosition) return emptyList()
         // A source that becomes ready after the overlap is no longer a crossfade candidate.
-        // Let normal playlist playback continue rather than disguising an instant switch.
+        // Let normal playlist playback continue rather than disguising an instant crossfade.
         if (phase == Phase.READY && positionMs >= endPosition) return cancel()
 
         val calculatedProgress = (
@@ -248,23 +358,21 @@ class CrossfadeTransitionMachine {
             ).toFloat().coerceIn(0f, 1f)
 
         if (phase == Phase.READY) {
-            phase = Phase.FADING
-            progress = calculatedProgress
-            val gains = CrossfadeGainPolicy.at(progress)
-            val elapsedOverlapMs = (positionMs - startPosition).coerceAtLeast(0L)
-            val commands = mutableListOf<Command>(
-                Command.SeekIncoming(activePlan.transitionId, elapsedOverlapMs),
+            phase = Phase.SEEKING
+            latestActivePositionMs = positionMs
+            val seekRequestId = allocateSeekRequestId()
+            pendingSeekRequestId = seekRequestId
+            pendingSeekAttemptCount = 1
+            // Hold the outgoing playlist boundary before the asynchronous standby seek starts.
+            // Incoming remains at zero gain until onIncomingSeekCompleted confirms alignment.
+            return listOf(
                 Command.SetOutgoingPauseAtEnd(activePlan.transitionId, enabled = true),
-                Command.SetGains(
+                Command.SeekIncoming(
                     transitionId = activePlan.transitionId,
-                    outgoing = gains.outgoing,
-                    incoming = gains.incoming,
-                    progress = progress
-                ),
-                Command.StartIncoming(activePlan.transitionId)
+                    seekRequestId = seekRequestId,
+                    positionMs = (positionMs - startPosition).coerceAtLeast(0L)
+                )
             )
-            if (progress >= 1f) commands += complete(activePlan)
-            return commands
         }
 
         // Progress must not run backwards. A backward timeline jump is treated as a seek.
@@ -284,9 +392,13 @@ class CrossfadeTransitionMachine {
         )
     }
 
-    /** Pauses both sources only during an active overlap. */
+    /**
+     * Pauses an active overlap. If the standby seek is still in flight, cancel it instead of
+     * allowing an eventual stale seek callback to start audio after the pause.
+     */
     fun pause(): List<Command> {
         val activePlan = plan ?: return emptyList()
+        if (phase == Phase.SEEKING) return cancel()
         if (phase != Phase.FADING) return emptyList()
         phase = Phase.PAUSED
         return listOf(Command.PauseBoth(activePlan.transitionId))
@@ -318,12 +430,15 @@ class CrossfadeTransitionMachine {
         if (activePlan == null || phase == Phase.COMPLETED || phase == Phase.IDLE) {
             plan = null
             phase = Phase.IDLE
+            pendingSeekRequestId = null
+            pendingSeekAttemptCount = 0
+            latestActivePositionMs = null
             progress = 0f
             return emptyList()
         }
 
         val commands = mutableListOf<Command>()
-        if (phase == Phase.FADING || phase == Phase.PAUSED) {
+        if (phase == Phase.SEEKING || phase == Phase.FADING || phase == Phase.PAUSED) {
             commands += Command.SetGains(
                 transitionId = activePlan.transitionId,
                 outgoing = 1f,
@@ -342,6 +457,9 @@ class CrossfadeTransitionMachine {
 
         plan = null
         phase = Phase.IDLE
+        pendingSeekRequestId = null
+        pendingSeekAttemptCount = 0
+        latestActivePositionMs = null
         progress = 0f
         return commands
     }
@@ -349,6 +467,9 @@ class CrossfadeTransitionMachine {
     private fun complete(activePlan: Plan): List<Command> {
         if (plan?.transitionId != activePlan.transitionId) return emptyList()
         phase = Phase.COMPLETED
+        pendingSeekRequestId = null
+        pendingSeekAttemptCount = 0
+        latestActivePositionMs = null
         progress = 1f
         return listOf(
             Command.SetGains(
@@ -366,7 +487,15 @@ class CrossfadeTransitionMachine {
         )
     }
 
+    private fun allocateSeekRequestId(): Long {
+        val id = nextSeekRequestId
+        nextSeekRequestId = if (nextSeekRequestId == Long.MAX_VALUE) 1L else nextSeekRequestId + 1L
+        return id
+    }
+
     private companion object {
         const val PROGRESS_EPSILON = 0.000001f
+        const val SEEK_ALIGNMENT_TOLERANCE_MS = 100L
+        const val MAX_SEEK_ALIGNMENT_ATTEMPTS = 3
     }
 }

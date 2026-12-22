@@ -712,4 +712,15 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 
 - Media3 volume operation fidelity: `CrossfadeSessionCommandInterceptor.onVolumeRequested` now carries both the requested value and Media3 operation type. `CrossfadeSessionPlayer` exposes its logical master value and remembered non-zero unmute value; the pair applies SET_VOLUME, MUTE, and UNMUTE to both ExoPlayers while retaining source gains. The last non-zero master volume is restored by UNMUTE; direct slider SET_VOLUME(0) also preserves the prior non-zero restore point.
 - Added Robolectric coverage for pair-wide mute/unmute with the interceptor installed and through the pair-owned fallback volume setter.
-- CI run #196 on the earlier PR #13 commit failed only in the promotion-listener assertion; priming the outgoing facade state before attaching the test listener was committed as `a6026fd68c21571ee2f30590dd4d23ac97abe695`. This correction has not yet been validated by a fresh CI run.
+- CI run #196 on the earlier PR #13 commit failed only in the promotion-listener assertion; priming the outgoing facade state before attaching the test listener was committed as `a6026fd68c21571ee2f30590dd4d23ac97abe695`. PR CI run #203 and post-merge main CI run #204 both passed.
+
+
+## Crossfade seek acknowledgement and alignment gate — 2026-12-22
+
+- Created isolated branch `work/crossfade-seek-acknowledgement` from main commit `ff0af146f2b1b5a7517a71648ef2b2e6ce02ec3c` after PR #13 and main CI run #204 passed.
+- Refined `CrossfadeTransitionMachine` with a separate `SEEKING` phase. Entering the overlap now enables the outgoing end-boundary hold and emits a uniquely identified `SeekIncoming` request only. It does **not** set incoming gain or start incoming playback in that command batch.
+- Added `onIncomingSeekCompleted(...)`: only the active transition + seek request + incoming media ID + queue revision + outgoing media ID can advance. The coordinator must call it after it observes the standby player's actual post-seek position.
+- If the outgoing source advances while standby seek is pending, the machine requests a new seek to the latest elapsed overlap offset with a new request ID. Playback starts only after actual standby position is within 100 ms of the current desired offset; it then emits `SetGains` followed by `StartIncoming`.
+- Alignment is bounded to three seek attempts. Persistent misalignment cancels and clears standby; reaching the overlap end, a backward seek, queue/current-item invalidation, or pause during seek also cancels and removes the outgoing boundary hold. Old callbacks cannot start a cancelled/superseded transition.
+- Tests cover stale IDs/revisions, late readiness, drift while seeking, stale superseded seek completions, the 100 ms acceptance window, bounded retries, pause/backward-seek/window-end cleanup, and unchanged fade/pause/resume/promotion behavior.
+- This remains a pure state-machine prerequisite. No service coordinator or audible crossfade is wired yet; PlaybackService remains on the single-player engine. CI validation for this branch is pending.
