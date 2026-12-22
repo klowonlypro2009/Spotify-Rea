@@ -90,3 +90,10 @@ This is a source-level statement about Spotify REA's current branch. It does not
 The modified Spotify APK's liborbit-jni-spotify.so contains native AudioTrackPlayer/AudioRenderer diagnostics for restarting the current track after an error, advancing to the next track after an error, pausing after a timeout or audio-format negotiation failure, and increasing prebuffer/requesting a playback restart after an audio underrun. It also contains audio_output_underrun/audio_output_recovered and audio decode/data/decompressor error telemetry keys.
 
 This means the earlier client-side PlayerError/notification trace must not be read as proof that the overall Spotify player has no recovery behavior. The Java/Smali paths establish error reporting, classification and selected feature handling; the native binary indicates additional recovery-oriented branches. Exact native predicates, retry counts, delays, source reload semantics, queue advancement conditions and successful runtime behavior remain unverified. The correct conclusion is **native recovery mechanisms are indicated but not reconstructed**, not “no recovery exists.” This APK observation is separate from Spotify REA's current Media3 engine behavior.
+
+
+## 10. Native error handler control-flow confirmation
+
+A cross-reference from the native AudioTrackPlayer error log strings into liborbit disassembly confirms that these are not only isolated diagnostics. One native handler has distinct pause branches for timeout and audio-format-negotiation failure. Other error categories pass through a helper gate whose result selects either a current-track restart path or a next-track path. The same binary has a conditional underrun path that logs a prebuffer increase and requests a playback restart.
+
+The exact helper predicate, retry limit/backoff, failure-category mapping, stale-item protection and runtime success remain unknown. The APK has a native recovery branch, but the complete recovery policy is not reconstructed. Keep this distinct from REA's current Media3PlaybackEngine error latch and from the Java-side PlayerError notification/classification layer.
