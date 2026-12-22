@@ -2,6 +2,7 @@ package dev.spotifyrea.app
 
 import android.content.Context
 import android.util.AtomicFile
+import dev.spotifyrea.core.lyrics.LyricsOffsetPolicy
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
@@ -13,6 +14,10 @@ import java.security.MessageDigest
 internal class LocalLyricsStore(context: Context) {
 
     private val directory = File(context.applicationContext.filesDir, DIRECTORY_NAME)
+    private val offsetPreferences = context.applicationContext.getSharedPreferences(
+        OFFSET_PREFERENCES,
+        Context.MODE_PRIVATE
+    )
 
     @Synchronized
     fun save(trackUri: String, source: String): Boolean {
@@ -58,15 +63,34 @@ internal class LocalLyricsStore(context: Context) {
         }.getOrNull()
     }
 
-    private fun fileFor(trackUri: String): File {
-        val digest = MessageDigest.getInstance("SHA-256")
+    /** Per-track calibration is stored separately from the source LRC using a hashed URI key. */
+    fun readOffset(trackUri: String): Long {
+        if (trackUri.isBlank()) return 0L
+        return offsetPreferences.getLong(offsetKey(trackUri), 0L)
+            .let(LyricsOffsetPolicy::clampOffset)
+    }
+
+    fun saveOffset(trackUri: String, offsetMs: Long) {
+        if (trackUri.isBlank()) return
+        offsetPreferences.edit()
+            .putLong(offsetKey(trackUri), LyricsOffsetPolicy.clampOffset(offsetMs))
+            .apply()
+    }
+
+    private fun fileFor(trackUri: String): File =
+        File(directory, "${trackDigest(trackUri)}.lrc")
+
+    private fun offsetKey(trackUri: String): String =
+        "offset_${trackDigest(trackUri)}"
+
+    private fun trackDigest(trackUri: String): String =
+        MessageDigest.getInstance("SHA-256")
             .digest(trackUri.toByteArray(Charsets.UTF_8))
             .joinToString("") { byte -> "%02x".format(byte) }
-        return File(directory, "$digest.lrc")
-    }
 
     companion object {
         const val MAX_FILE_BYTES = 256 * 1024
         private const val DIRECTORY_NAME = "local-lyrics"
+        private const val OFFSET_PREFERENCES = "local-lyrics-offsets"
     }
 }
