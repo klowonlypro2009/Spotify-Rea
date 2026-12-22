@@ -2183,6 +2183,10 @@ class MainActivity : Activity() {
         val scroller = ScrollView(this).apply {
             isFillViewport = false
             isVerticalScrollBarEnabled = true
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (resources.displayMetrics.heightPixels * 0.62f).toInt()
+            )
             addView(panel)
         }
         val enable = CheckBox(this).apply {
@@ -2193,6 +2197,7 @@ class MainActivity : Activity() {
             isChecked = snapshot.enabled
         }
         panel.addView(enable)
+
         val presetButton = Button(this).apply {
             text = "Preset: " + equalizerPresetLabel(snapshot.preset)
             isAllCaps = false
@@ -2203,12 +2208,34 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT, dp(44)
         ).apply { topMargin = dp(8); bottomMargin = dp(8) })
 
-        val sliderRows = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
+        val sliderRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         panel.addView(sliderRows)
+        val sliderControls = mutableListOf<Pair<SeekBar, TextView>>()
 
-        fun addEqualizerSlider(label: String, initialDb: Float, update: (Float) -> Unit) {
+        fun updateSliderControls() {
+            sliderControls.forEachIndexed { index, control ->
+                val (seek, valueText) = control
+                val value = if (index < EqualizerBands.COUNT) {
+                    snapshot.tuning.gainsDb[index]
+                } else {
+                    snapshot.tuning.preampDb
+                }
+                seek.progress = ((value + 12f) * 2f).toInt().coerceIn(0, 48)
+                seek.isEnabled = snapshot.enabled
+                valueText.text = formatEqualizerDb(value)
+            }
+            presetButton.text = "Preset: " + equalizerPresetLabel(snapshot.preset)
+        }
+
+        fun setSliderControlsEnabled(enabled: Boolean) {
+            sliderControls.forEach { (seek, _) -> seek.isEnabled = enabled }
+        }
+
+        fun addEqualizerSlider(
+            label: String,
+            initialDb: Float,
+            update: (Float) -> Unit
+        ) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, dp(5), 0, dp(3))
@@ -2228,7 +2255,7 @@ class MainActivity : Activity() {
                 setTextColor(Color.rgb(180, 180, 180))
                 gravity = Gravity.CENTER
             }
-            title.addView(valueText, LinearLayout.LayoutParams(dp(55), dp(22)))
+            title.addView(valueText, LinearLayout.LayoutParams(dp(60), dp(22)))
             row.addView(title)
             val seek = SeekBar(this).apply {
                 max = 48
@@ -2243,12 +2270,14 @@ class MainActivity : Activity() {
                     val db = progress / 2f - 12f
                     valueText.text = formatEqualizerDb(db)
                     update(db)
+                    presetButton.text = "Preset: Custom"
                 }
                 override fun onStartTrackingTouch(bar: SeekBar?) = Unit
                 override fun onStopTrackingTouch(bar: SeekBar?) = Unit
             })
             row.addView(seek)
             sliderRows.addView(row)
+            sliderControls += seek to valueText
         }
 
         EqualizerBands.FREQUENCIES_HZ.forEachIndexed { index, frequency ->
@@ -2256,26 +2285,21 @@ class MainActivity : Activity() {
                 snapshot = EqualizerSettingsStore.setBand(applicationContext, index, db)
             }
         }
-        val preampTitle = TextView(this).apply {
+
+        panel.addView(TextView(this).apply {
             text = "Preamp"
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
             setPadding(0, dp(12), 0, dp(4))
-        }
-        panel.addView(preampTitle)
+        })
         addEqualizerSlider("Output level", snapshot.tuning.preampDb) { db ->
             snapshot = EqualizerSettingsStore.setPreamp(applicationContext, db)
         }
 
         enable.setOnCheckedChangeListener { _, checked ->
             snapshot = EqualizerSettingsStore.setEnabled(applicationContext, checked)
-            // Disable or enable the slider controls as a group without rebuilding their state.
-            fun setChildrenEnabled(view: View) {
-                if (view is SeekBar) view.isEnabled = checked
-                if (view is ViewGroup) for (i in 0 until view.childCount) setChildrenEnabled(view.getChildAt(i))
-            }
-            setChildrenEnabled(sliderRows)
+            setSliderControlsEnabled(checked)
         }
 
         presetButton.setOnClickListener {
@@ -2284,10 +2308,7 @@ class MainActivity : Activity() {
                 .setTitle("Equalizer preset")
                 .setItems(presets.map(::equalizerPresetLabel).toTypedArray()) { _, which ->
                     snapshot = EqualizerSettingsStore.setPreset(applicationContext, presets[which])
-                    presetButton.text = "Preset: " + equalizerPresetLabel(snapshot.preset)
-                    // Refresh the slider positions to show the new curve.
-                    scroller.removeView(panel)
-                    showEqualizerDialog()
+                    updateSliderControls()
                 }
                 .setNegativeButton("Cancel", null)
                 .show()
@@ -2304,8 +2325,7 @@ class MainActivity : Activity() {
                 dialog.setOnShowListener {
                     dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                         snapshot = EqualizerSettingsStore.setPreset(applicationContext, EqualizerPreset.FLAT)
-                        dialog.dismiss()
-                        showEqualizerDialog()
+                        updateSliderControls()
                     }
                 }
             }
