@@ -366,6 +366,36 @@ The Smali contains three separate loudness/volume-related structures which shoul
 
 For REA, keep three concepts separate: user output volume, any future local-file loudness normalization derived from metadata the app can legitimately read, and per-device normalization preferences. A setting model or backend field is not an audio processor. Do not claim Spotify-style normalization until a clean-room gain stage, peak protection, setting semantics, and measured tests are implemented.
 
+### 5.13 Crossfade and Automix transition subsystems
+
+The crossfade evidence has three distinct layers: user settings/protocol state, the native audio-transition selector, and the separate Automix transition subsystem. These should not be treated as interchangeable.
+
+**User crossfade preference and settings routes**
+- `PlaybackSettingsEsperantoService.UserSettings` contains `crossfade` (boolean, field 10) and `crossfadeDurationMs` (integer, field 11). `UserSettingChange` carries presence/value pairs for both fields; the playback-settings field enum identifies GAPLESS as field 9, CROSSFADE as field 10, and CROSSFADE_DURATION_MS as field 11.
+- The setting mutation adapter `p/tzp.N(seconds, ...)` checks two Remote Config properties. `android-boombox-settings:crossfade_enabled` gates the feature, while `android-boombox-settings:use_playback_settings_crossfade` selects the newer Playback Settings path. In that path, positive seconds write `CROSSFADE=true` and `CROSSFADE_DURATION_MS=seconds*1000` through `spotify.playback_settings.esperanto.proto.PlaybackSettings.SetSettings`; zero/disabled writes `CROSSFADE=false` without a duration update.
+- When the newer route flag is false, the mutation is routed through the older Settings Esperanto mechanism. The legacy `SettingsState` schema keeps GAPLESS (field 11), AUTOMIX (12), NORMALIZE (13), CROSSFADE (15), and CROSSFADE_TIME_SECONDS (16) as separate settings. `p/e0c1` contains calls to `spotify.settings.esperanto.proto.Settings.SetCrossfade` and `SetCrossfadeTimeSeconds`, with Boolean and Int32 payloads respectively. This confirms two client-side setting routes, not which route/flag was active at runtime in this specimen.
+- The mobile settings item identifier `mobile-settings-item-crossfade` and a specialized crossfade setting-state model are present. An inter-app `CrossfadeState` serializer carries `isEnabled` and `duration`, and a dispatcher registers `com.spotify.get_crossfade`; these are evidence of internal/inter-app state plumbing, not proof of a public, generally available API.
+
+**Native transition selection and fade metadata**
+- Static strings in `liborbit-jni-spotify.so` include transition-selection diagnostics: `getAudioTransition: none` for episode/placeholder, ad, missing now/next, or unmatched conditions; `gapless` for album/local cases and when crossfade setting is zero; and `crossfade` for the fade API or when the crossfade setting is less than the tested track length. These strings show a compiled selector distinguishes transition types and ineligible contexts. They do not disclose the exact predicate represented by “length” or the complete precedence of every condition.
+- Additional native diagnostics include `Using normal crossfade fallback transition`, current/next fade metadata values, fade-in/fade-out duration and start markers, and a guard that skips a crossfade seek when the position was already set during prepare. The binary also contains `music_track_blocking_suppressed_by_crossfade`. Together, these are stronger evidence of native transition execution paths than the settings schemas alone, but the stripped ELF and string table do not reveal the exact PCM mixing algorithm, gain curves, timing calculations, or audible result.
+- The same library contains the feature/product-state names `enable-crossfade-product-state`, `enable-gapless-product-state`, and config keys such as `audio.crossfade_v2`, `audio.crossfade.time_v2`, and `audio.gapless_v2`. Presence of these flags does not prove a remote flag was enabled or the native path was reachable in the modified APK session.
+
+**Remote-device capability is separate from the user preference**
+- `ConnectMessages.StateResponse.Device` has separate `supports_gapless` (field 48) and `supports_crossfade` (field 49) booleans. A device capability report is not the same as the account/user crossfade setting, and does not prove the remote device accepted or performed a crossfade.
+- Remote-config properties also expose `crossfade_enabled` and `use_playback_settings_crossfade`. Their defaults in the local property holder are not evidence of the server-delivered Remote Config values at runtime.
+
+**Automix is a separate, richer transition subsystem**
+- The native library has a dedicated Automix implementation family (`AutomixSetupImpl`, `AutomixEsperantoSetup`, `AutomixBundleEsperantoSetup`, `AutomixPreview`) and native diagnostic strings calculating automatic transitions for current and next items.
+- The Automix Esperanto service schema contains operations for computed transitions, preset/style lookup, volume/EQ/filter/FX styles, maximum transition length, beat-match opt-out duration, transition-recipe adjustment for item speeds, and jogwheel/looping blocks. This is distinct from the simple user crossfade preference.
+- Supporting schemas carry track pairs/overlap identities, computed presets/transitions, cuepoint collections, fade-in/fade-out cuepoints, and mixing bundles. A transition recipe can contain volume, EQ, filter and FX automation/style data. The transition schema includes normalized/unnormalized transition-audio URI fields, transition/fade end times, transition-audio duration, true-peak and loudness metadata.
+- Related feature names include `automix_enabled`, `audio.automix`, `automix_mode`, `enable-automix-shuffle-scorer`, `automix_mode_for_user_playlists`, and `enable_automix`. These indicate feature-gated product and protocol support, not that Automix was enabled, returned a recipe, or executed during inspection.
+
+**Interpretation and limits**
+- The compiled library contains a real crossfade/gapless decision path and references to native fade metadata, while Automix has a separate rich recipe/protocol model. This is stronger than merely finding a UI setting, but does not prove any specific crossfade/Automix feature was active in the modified APK at runtime.
+- The exact transition-length predicate, curve shape, source of per-track fade metadata, beat-match math, audio-clock synchronization, output mixing path, fallback trigger, and remote-device enforcement remain unresolved. No live service endpoint was called and no native code was executed for this analysis.
+- Spotify REA's current crossfade work is a clean-room prototype/design path. It must not be described as audible or production-complete until the service coordinator, queue/session handoff, transition scheduling and physical-device playback validation are complete. Do not copy Spotify's native code, protocol endpoints, transition audio, tokens, or assets.
+
 ## 6. Security and provenance cautions
 
 - The APK is a modified third-party package, not a clean official Spotify build.
