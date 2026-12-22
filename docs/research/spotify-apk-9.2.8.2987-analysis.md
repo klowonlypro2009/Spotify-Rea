@@ -337,7 +337,8 @@ For REA, keep three concepts separate: user output volume, any future local-file
 ## 6. Security and provenance cautions
 
 - The APK is a modified third-party package, not a clean official Spotify build.
-- An embedded `assets/lspatch/origin.apk` was reported with overlapping ZIP entries and was skipped by the dumper. It was not force-extracted.
+- The outer APK ZIP central directory contains 4,643 entries with 4,643 unique filenames, but the local compressed-data interval declared for `assets/lspatch/origin.apk` is structurally overlapping. Its data range is byte offset 9,613,312 through 127,698,181 (118,084,869 bytes) and overlaps 4,622 of the other 4,642 entry payload ranges. Python's standard ZIP reader rejects opening this entry with `BadZipFile: Overlapped entries: 'assets/lspatch/origin.apk' (possible zip bomb)`. The file was not extracted or executed.
+- This finding is about the outer APK ZIP entry layout. The nested `origin.apk` contents were not inspected; no claim is made about its own internal ZIP structure. Treat the embedded asset as untrusted and leave it unopened.
 - The APK contains third-party injection/updater code. Treat it as untrusted.
 - Do not install or execute unknown payloads merely to validate a static hypothesis.
 - Do not commit APKs, DEX/Smali dumps, decompiled Spotify source, embedded module binaries, credentials, tokens, signing material, private URLs, or proprietary assets to this repository.
