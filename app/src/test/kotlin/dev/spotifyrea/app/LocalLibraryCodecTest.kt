@@ -200,6 +200,62 @@ class LocalLibraryCodecTest {
         assertEquals(snapshot, PlaybackSnapshotCodec.decode(PlaybackSnapshotCodec.encode(snapshot)))
     }
 
+
+    @Test
+    fun playbackSnapshotRoundTripsExactShuffleTraversal() {
+        val snapshot = PlaybackSnapshot(
+            queueUris = listOf("uri-a", "uri-b", "uri-c", "uri-d"),
+            currentIndex = 2,
+            positionMs = 1200L,
+            shuffleEnabled = true,
+            repeatMode = 2,
+            wasPlaying = true,
+            shuffleOrder = listOf(2, 0, 3, 1)
+        )
+
+        assertEquals(snapshot, PlaybackSnapshotCodec.decode(PlaybackSnapshotCodec.encode(snapshot)))
+    }
+
+    @Test
+    fun playbackSnapshotRejectsMalformedShuffleTraversal() {
+        val valid = PlaybackSnapshotCodec.encode(PlaybackSnapshot(
+            queueUris = listOf("uri-a", "uri-b", "uri-c"),
+            currentIndex = 1,
+            positionMs = 0L,
+            shuffleEnabled = true,
+            repeatMode = 0,
+            wasPlaying = false,
+            shuffleOrder = listOf(1, 2, 0)
+        ))
+        val fields = valid.split("\\n").toMutableList()
+        fields[7] = "1,1,2"
+
+        assertEquals(null, PlaybackSnapshotCodec.decode(fields.joinToString("\\n")))
+    }
+
+    @Test
+    fun legacyPlaybackSnapshotVersionOneRemainsReadable() {
+        val encoder = java.util.Base64.getUrlEncoder().withoutPadding()
+        val legacy = listOf(
+            "spotify-rea-playback-v1",
+            "1",
+            "2500",
+            "1",
+            "2",
+            "1",
+            listOf("uri-a", "uri-b", "uri-c").joinToString(",") {
+                encoder.encodeToString(it.toByteArray())
+            }
+        ).joinToString("\\n")
+
+        val restored = PlaybackSnapshotCodec.decode(legacy)
+
+        assertEquals(listOf("uri-a", "uri-b", "uri-c"), restored?.queueUris)
+        assertEquals(1, restored?.currentIndex)
+        assertEquals(true, restored?.shuffleEnabled)
+        assertEquals(null, restored?.shuffleOrder)
+    }
+
     @Test
     fun playbackSnapshotClampsIndexAndPreservesDuplicates() {
         val snapshot = PlaybackSnapshot(

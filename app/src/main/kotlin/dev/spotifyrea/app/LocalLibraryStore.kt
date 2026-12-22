@@ -280,22 +280,33 @@ internal class LocalLibraryStore(context: Context) {
 
 internal data class PlaybackSnapshot(
     val queueUris: List<String>, val currentIndex: Int, val positionMs: Long,
-    val shuffleEnabled: Boolean, val repeatMode: Int, val wasPlaying: Boolean
+    val shuffleEnabled: Boolean, val repeatMode: Int, val wasPlaying: Boolean,
+    val shuffleOrder: List<Int>? = null
 )
 
 internal object PlaybackSnapshotCodec {
     private val encoder = Base64.getUrlEncoder().withoutPadding()
     private val decoder = Base64.getUrlDecoder()
-    fun encode(s: PlaybackSnapshot): String = listOf(
-        VERSION, s.currentIndex.coerceIn(0, s.queueUris.lastIndex.coerceAtLeast(0)).toString(),
-        s.positionMs.coerceAtLeast(0L).toString(), if (s.shuffleEnabled) "1" else "0",
-        s.repeatMode.coerceIn(0, 2).toString(), if (s.wasPlaying) "1" else "0",
-        s.queueUris.joinToString(",") { encoder.encodeToString(it.toByteArray(Charsets.UTF_8)) }
-    ).joinToString("\n")
+
+    fun encode(s: PlaybackSnapshot): String {
+        val validOrder = s.shuffleOrder?.takeIf {
+            s.shuffleEnabled && isValidShuffleOrder(s.queueUris.size, it)
+        }
+        return listOf(
+            VERSION, s.currentIndex.coerceIn(0, s.queueUris.lastIndex.coerceAtLeast(0)).toString(),
+            s.positionMs.coerceAtLeast(0L).toString(), if (s.shuffleEnabled) "1" else "0",
+            s.repeatMode.coerceIn(0, 2).toString(), if (s.wasPlaying) "1" else "0",
+            s.queueUris.joinToString(",") { encoder.encodeToString(it.toByteArray(Charsets.UTF_8)) },
+            validOrder?.joinToString(",") ?: NO_SHUFFLE_ORDER
+        ).joinToString("\n")
+    }
+
     fun decode(encoded: String?): PlaybackSnapshot? {
         if (encoded.isNullOrBlank()) return null
         val fields = encoded.split("\n")
-        if (fields.size != 7 || fields[0] != VERSION) return null
+        val isLegacy = fields.size == 7 && fields[0] == LEGACY_VERSION
+        val isCurrent = fields.size == 8 && fields[0] == VERSION
+        if (!isLegacy && !isCurrent) return null
 
         // Treat malformed persisted state as invalid rather than silently changing
         // queue contents or playback modes during a restore.
@@ -318,12 +329,24 @@ internal object PlaybackSnapshotCodec {
             runCatching { String(decoder.decode(value), Charsets.UTF_8) }.getOrNull()
                 ?.takeIf(String::isNotBlank) ?: return null
         }
+        val shuffleOrder = if (isCurrent && fields[7] != NO_SHUFFLE_ORDER) {
+            val order = fields[7].split(',').map { it.toIntOrNull() ?: return null }
+            if (!isValidShuffleOrder(uris.size, order)) return null
+            order
+        } else null
         return PlaybackSnapshot(
             uris, index.coerceIn(0, uris.lastIndex), position,
-            shuffleEnabled, repeat, wasPlaying
+            shuffleEnabled, repeat, wasPlaying, shuffleOrder
         )
     }
-    private const val VERSION = "spotify-rea-playback-v1"
+
+    private fun isValidShuffleOrder(itemCount: Int, order: List<Int>): Boolean =
+        itemCount == order.size && order.toSet().size == order.size &&
+            order.all { it in 0 until itemCount }
+
+    private const val LEGACY_VERSION = "spotify-rea-playback-v1"
+    private const val VERSION = "spotify-rea-playback-v2"
+    private const val NO_SHUFFLE_ORDER = "-"
 }
 internal class PlaybackSnapshotStore(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
