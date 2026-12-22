@@ -72,7 +72,7 @@ class CrossfadeTransitionMachineTest {
             queueRevision = 10L,
             currentMediaId = "current-track",
             nextMediaId = "next-track"
-        )
+        )!!
 
         assertEquals(1L, transitionId)
         assertEquals(CrossfadeTransitionMachine.Phase.READY, machine.snapshot.phase)
@@ -83,7 +83,7 @@ class CrossfadeTransitionMachineTest {
         assertEquals(
             listOf(
                 CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd(
-                    transitionId!!,
+                    transitionId,
                     enabled = true
                 ),
                 CrossfadeTransitionMachine.Command.SeekIncoming(
@@ -131,14 +131,13 @@ class CrossfadeTransitionMachineTest {
             queueRevision = 10L,
             currentMediaId = "current-track",
             nextMediaId = "next-track"
-        )
-        assertTrue(id != null)
+        )!!
 
         // The next item is only 6 seconds, so the overlap is clamped to 3 seconds.
         assertTrue(machine.onPosition(16_999L, 10L, "current-track").isEmpty())
         assertEquals(
             listOf(
-                CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd(id!!, enabled = true),
+                CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd(id, enabled = true),
                 CrossfadeTransitionMachine.Command.SeekIncoming(id, 1L, 0L)
             ),
             machine.onPosition(17_000L, 10L, "current-track")
