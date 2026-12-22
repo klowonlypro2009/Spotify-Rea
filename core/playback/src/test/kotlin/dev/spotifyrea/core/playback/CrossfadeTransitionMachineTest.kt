@@ -572,6 +572,32 @@ class CrossfadeTransitionMachineTest {
     }
 
     @Test
+    fun seekCompletionAfterWindowEndCancelsInsteadOfStartingAtAnInstantaneousFade() {
+        val machine = CrossfadeTransitionMachine()
+        val id = machine.armPrepared(
+            request(), 10L, "current-track", "next-track"
+        )!!
+        val seek = machine.onPosition(16_000L, 10L, "current-track")
+            .single { it is CrossfadeTransitionMachine.Command.SeekIncoming }
+            as CrossfadeTransitionMachine.Command.SeekIncoming
+
+        assertEquals(
+            listOf(
+                CrossfadeTransitionMachine.Command.SetGains(
+                    id, outgoing = 1f, incoming = 0f, progress = 0f
+                ),
+                CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd(id, enabled = false),
+                CrossfadeTransitionMachine.Command.CancelIncoming(id, "next-track")
+            ),
+            machine.onIncomingSeekCompleted(
+                id, seek.seekRequestId, "next-track", 10L,
+                "current-track", incomingPositionMs = 4_000L, activePositionMs = 20_000L
+            )
+        )
+        assertEquals(CrossfadeTransitionMachine.Phase.IDLE, machine.snapshot.phase)
+    }
+
+    @Test
     fun reachingTheOverlapBoundaryWhileStandbySeeksCancelsAndReleasesTheHold() {
         val machine = CrossfadeTransitionMachine()
         val id = machine.armPrepared(
