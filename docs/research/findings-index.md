@@ -162,3 +162,8 @@ A separate PlayerError classifier (p/yhy0) converts error enums plus reason toke
 ### PlayerError protocol conversion fields
 
 The protobuf-to-PlayerError converter maps the typed error enum, then conditionally copies track_uri, context_uri, view_uri and interaction_id from the event data map. It takes reasons when present and otherwise falls back to playback_error. This establishes the data shape used by the feature-specific error stream; it does not establish the live contents of any server event.
+
+
+## Spotify APK sleep-timer command and state bridge
+
+The client serializes SetSleepTimerCommand into a typed SetSleepTimer request with Duration(seconds), EndOfTrack or Clear variants, then maps the service result. PlayerState exposes a SleepTimer oneof with None, Timestamp and EndOfTrack; restrictions separately carry reasons for disallowing duration, end-of-track and clear operations, and ErrorType includes SET_SLEEP_TIMER_RESTRICTED. This confirms a service-owned command/state bridge, but not the timer's actual expiration, pause/stop, or fade implementation. Keep it separate from SleepTimerControllerDaemon's feature-timing events.
