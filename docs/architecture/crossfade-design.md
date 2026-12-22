@@ -104,3 +104,10 @@ Proceed with a small isolated dual-player prototype only after the Smart Shuffle
 `core/playback/CrossfadePolicy.kt` now defines a deterministic request/window calculation. It rejects disabled mode, invalid configured durations, single-item queues, missing/invalid next indexes, a same-item next transition (including Repeat One), unknown/invalid durations, and live items. For eligible items it clamps overlap to at most half of either track and computes the current-track fade start position.
 
 The caller must use the active player's `nextMediaItemIndex`, not `currentIndex + 1`, so repeat and Smart Shuffle traversal remain authoritative. This policy does not preload, start, mix, fade, or own players. It is groundwork for the prototype and is not an audible Crossfade feature.
+
+
+## Pure equal-power gain policy added
+
+`core/playback/CrossfadeGainPolicy.kt` now defines a deterministic equal-power gain pair for a normalized transition progress value. It clamps finite progress to the closed interval [0, 1], rejects non-finite input, and uses complementary cosine/sine quarter-waves. The policy tests the exact endpoints, midpoint, bounded/monotonic gains, clamping, and the squared-gain invariant across 101 sample points.
+
+This is only the gain calculation needed by a future two-source overlap. It is not connected to an ExoPlayer, does not schedule a fade, and does not change the audio output. Equal-power normalization does not guarantee that correlated source material cannot clip; measured loudness and peak behavior are still required before selecting a production curve.
