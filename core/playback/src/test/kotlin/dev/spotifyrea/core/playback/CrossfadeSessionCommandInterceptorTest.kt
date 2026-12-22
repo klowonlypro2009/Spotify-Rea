@@ -186,6 +186,19 @@ class CrossfadeSessionCommandInterceptorTest {
     }
 
 
+
+    @Test
+    fun pairMasterVolumeAlsoWorksBeforeCoordinatorInterceptorIsInstalled() = withPair { pair ->
+        pair.setGains(outgoing = 0.4f, incoming = 0.6f)
+
+        pair.sessionPlayer.setVolume(0.5f)
+
+        assertEquals(0.5f, pair.logicalMasterVolume, 0.00001f)
+        assertEquals(0.5f, pair.sessionPlayer.volume, 0.00001f)
+        assertEquals(0.2f, pair.activePlayer.volume, 0.00001f)
+        assertEquals(0.3f, pair.standbyPlayer.volume, 0.00001f)
+    }
+
     @Test
     fun mediaSessionVolumeUpdatesMasterVolumeWithoutBreakingTheFadeEnvelope() = withPair { pair ->
         val recorder = Recorder(pair::setMasterVolume)
