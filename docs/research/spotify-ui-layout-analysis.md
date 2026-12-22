@@ -26,6 +26,16 @@ A filename scan of the supplied resource archive also found no `res/layout*` bas
 
 This census broadens the resource map; it does not reconstruct complete visual screens. Exact runtime text, colors, typography, asset-to-view assignment, component visibility, Compose trees, and screen transitions still require resolved resource references plus runtime screenshots/state capture. Spotify resources remain evidence only and are not assets to transplant into REA.
 
+### 1.3 Smart Shuffle button and recommendations card
+
+The resource archive contains one specifically named recommendation layout, `smartshuffle_recommendations_card.xml`; there is no separately named play-mode-picker or main Smart Shuffle button layout in the inspected `res/layout*` paths.
+- The recommendation card is a `ConstraintLayout` using the `ScrollWidget` style. Two vertical guidelines define the content insets. It contains a bold Encore Body Medium title, a subdued Body Small subtitle, a vertical `RecyclerView` for recommended tracks, and an `EncoreButton` using the secondary-small style for the “view more” action.
+- The resolved text resource IDs have default resource-table values `Uhlu lwakho lokudlalayo, luvuselelwe` (title), `Ukuphithanisa okusmathi ixuba izingoma ezifana nalezi ohlwini lwakho lokudlalayo ukuze ulugcine lulusha.` (subtitle), and `Buka okwengeziwe` (button). These extracted values are isiZulu; the locale/configuration actually selected at runtime is not established.
+- The drawable archive includes distinct naming families for ordinary shuffle and Smart Shuffle artwork/states, including `encore_icon_shuffle_smart_24`, `ic_eis_smart_shuffle_v3`, `smart_shuffle_icon`, `smartshuffle_spinner_icon`, `smartshuffle_progress_spinner`, `cal_play_smart_shuffle`, and `cal_pause_smart_shuffle`. Names establish that separate visual assets are packaged, not their exact animation sequence or state selection.
+- The code-built `SmartShuffleButtonView` extends `StateListAnimatorImageButton`, applies a center-crop image scale type, holds layered drawable resources, lazily creates a loading drawable and loading animator, and binds a click listener through its observer interface. Its state-binding method swaps imagery/animation and sets a content description from resources. This explains why the primary mode button does not need its own static XML layout in the supplied archive.
+
+The resource layout is a recommendations card, not a complete picker or full recommendations page. The picker/recommendations routes and custom button class are separately evidenced in Smali; runtime screenshots, card data, active animation state, and route reachability remain unverified.
+
 ### 1.2 Sleep-timer nudge bottom-sheet structure
 
 The binary layout `sleep_timer_nudge_bottom_sheet.xml` was decoded and its primary resource references resolved through `resources.arsc`:
