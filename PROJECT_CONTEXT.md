@@ -494,7 +494,7 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Added a service-trusted MediaSession custom command. Media3PlaybackEngine applies the tested policy using Media3's ShuffleOrder.DefaultShuffleOrder; the Activity's shuffle control now requests Smart Shuffle rather than directly toggling Media3's default order.
 - Playback snapshot v2 now stores the exact complete shuffle traversal. Service and Activity restoration remap the stored order to the actually restored queue (including the case where unavailable URI entries are omitted) and resume at the stored current item. Legacy v1 snapshots without the order remain readable and start a new cycle anchored at the saved current track.
 - Queue membership/order changes while shuffle is on intentionally start a fresh complete cycle from the active track to avoid stale indexes. The service-owned Media3 player remains the source of truth; there is no Activity-side queue mirror.
-- CI run #113 (`50988016482`) passed the first Smart Shuffle implementation; CI run #116 (`50988664700`) passed the Media3 forward/backward traversal test. The new snapshot v2 persistence/restoration integration is pending CI. Physical-device validation remains required for full-cycle traversal, queue edits, Repeat All, append/remove during shuffle, and service recreation.
+- CI run #113 (`50988016482`) passed the first Smart Shuffle implementation; CI run #116 (`50988664700`) passed the Media3 forward/backward traversal test; CI run #120 (`50990092718`) passed snapshot v2 persistence/restoration and the complete test/debug build. Physical-device validation remains required for full-cycle traversal, queue edits, Repeat All, append/remove during shuffle, and service recreation.
 - No preview APK was published, no release tag was moved, and no release workflow was dispatched.
 
 
@@ -509,7 +509,7 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 ## Smart Shuffle Media3 traversal test — 2026-12-22
 
 - Added a second-level JVM test using Media3's actual `ShuffleOrder.DefaultShuffleOrder`. It checks the cycle starts on the playing queue item, visits every queue index exactly once in the forward direction, reaches Media3's end sentinel, and returns the exact reverse traversal through previous-index calls.
-- This supplements the pure `SmartShufflePolicy` tests; run #113 already validated the first implementation. The new test/build result is pending in the next CI run.
+- This supplements the pure `SmartShufflePolicy` tests; Media3 forward/backward traversal passed in CI run #116 (`50988664700`).
 
 
 ## Smart Shuffle snapshot v2 and restoration review — 2026-12-22
@@ -522,4 +522,4 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 
 ## Smart Shuffle snapshot test correction — 2026-12-22
 
-- CI run #118 (`50989595370`) compiled the changed Kotlin sources but failed two newly added snapshot codec tests because their test fixtures used a literal backslash-n delimiter. Corrected the fixtures to use actual newline delimiters; production codec serialization itself uses real newlines as intended. A fresh CI run is required.
+- CI run #118 (`50989595370`) compiled the changed Kotlin sources but exposed two test-fixture mistakes: the new test strings used literal backslash-n delimiters. The fixtures were corrected to use actual newline delimiters; run #120 (`50990092718`) then passed the full test suite and debug APK assembly.
