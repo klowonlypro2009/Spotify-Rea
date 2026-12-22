@@ -98,4 +98,42 @@ class CrossfadePolicyTest {
             CrossfadePolicy.window(request(currentIndex = 3, nextIndex = 0))
         )
     }
+
+    @Test
+    fun currentIndexAndQueueSizeMustDescribeAnExistingQueueEntry() {
+        assertNull(CrossfadePolicy.window(request(currentIndex = -1)))
+        assertNull(CrossfadePolicy.window(request(currentIndex = 4)))
+        assertNull(CrossfadePolicy.window(request(queueSize = 0)))
+        assertNull(CrossfadePolicy.window(request(queueSize = -1)))
+    }
+
+    @Test
+    fun nextTrackDurationAlsoClampsTheOverlap() {
+        assertEquals(
+            CrossfadePolicy.Window(startPositionMs = 177_000L, durationMs = 3_000L),
+            CrossfadePolicy.window(request(currentDurationMs = 180_000L, nextDurationMs = 6_000L))
+        )
+    }
+
+    @Test
+    fun maximumConfiguredDurationIsAcceptedAndApplied() {
+        assertEquals(
+            CrossfadePolicy.Window(startPositionMs = 170_000L, durationMs = 10_000L),
+            CrossfadePolicy.window(
+                request(configuredDurationMs = CrossfadePolicy.MAX_CONFIGURED_DURATION_MS)
+            )
+        )
+    }
+
+    @Test
+    fun effectiveOverlapAtMinimumBoundaryIsAcceptedButBelowItIsRejected() {
+        assertEquals(
+            CrossfadePolicy.Window(startPositionMs = 250L, durationMs = 250L),
+            CrossfadePolicy.window(request(currentDurationMs = 500L, nextDurationMs = 500L))
+        )
+        assertNull(
+            CrossfadePolicy.window(request(currentDurationMs = 498L, nextDurationMs = 498L))
+        )
+    }
+
 }
