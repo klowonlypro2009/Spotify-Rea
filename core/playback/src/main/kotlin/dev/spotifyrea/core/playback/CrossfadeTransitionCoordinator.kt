@@ -267,7 +267,9 @@ class CrossfadeTransitionCoordinator(
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (player !== pair.standbyPlayer) return
-                if (playbackState == Player.STATE_READY) armPreparedQueue()
+                if (playbackState == Player.STATE_READY) {
+                    if (pendingSeek != null) acknowledgePendingSeek() else armPreparedQueue()
+                }
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -299,6 +301,9 @@ class CrossfadeTransitionCoordinator(
     private fun armPreparedQueue() {
         if (closed) return
         checkPlayerLooper()
+        // A buffering/ready cycle during a seek or fade must never re-arm and replace the active
+        // transition plan. Only the initial READY after standby preparation can arm a plan.
+        if (machine.snapshot.phase != CrossfadeTransitionMachine.Phase.IDLE) return
         val prepared = preparedQueue ?: return
         val active = pair.activePlayer
         val standby = pair.standbyPlayer
@@ -486,9 +491,16 @@ class CrossfadeTransitionCoordinator(
         checkPlayerLooper()
         val pending = pendingSeek ?: return
         val standby = pair.standbyPlayer
-        if (standby.playbackState != Player.STATE_READY ||
-            standby.currentMediaItem?.mediaId != pending.mediaId
-        ) return
+        if (standby.playbackState != Player.STATE_READY) return
+        if (standby.currentMediaItem?.mediaId != pending.mediaId) {
+            cancelTransition()
+            return
+        }
+        val activeMediaId = pair.activePlayer.currentMediaItem?.mediaId
+        if (activeMediaId.isNullOrBlank()) {
+            cancelTransition()
+            return
+        }
         pendingSeek = null
         execute(
             machine.onIncomingSeekCompleted(
@@ -496,7 +508,7 @@ class CrossfadeTransitionCoordinator(
                 seekRequestId = pending.seekRequestId,
                 mediaId = pending.mediaId,
                 queueRevision = commandController.currentQueueRevision,
-                currentMediaId = pair.activePlayer.currentMediaItem?.mediaId.orEmpty(),
+                currentMediaId = activeMediaId,
                 incomingPositionMs = standby.currentPosition.coerceAtLeast(0L),
                 activePositionMs = pair.activePlayer.currentPosition.coerceAtLeast(0L)
             )
