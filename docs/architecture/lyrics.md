@@ -1,0 +1,32 @@
+# Local synced lyrics
+
+## Scope
+
+Spotify REA supports user-imported, timestamped LRC files for local tracks. It does not fetch lyrics from Spotify, scrape lyrics websites, or call a provider API. The user supplies the .lrc file and explicitly links it to the currently selected local track.
+
+## Import and storage
+
+- Import is available from the Now Playing panel.
+- The picker opens for the current local track; the selected LRC is parsed before it is saved.
+- Source size is limited to 256 KiB. The parser also caps line count and rejects files with no timestamped lines.
+- The raw LRC text is stored under the app's private files directory. The filename is a SHA-256 hash of the local track URI; the lyric text is not placed in shared storage or uploaded.
+- A different local media URI has a different lyrics record. Moving a file or importing the same recording under a different URI does not automatically match existing lyrics.
+
+## LRC model
+
+LrcParser handles line timestamps in mm:ss.xx format with one, two, or three fractional digits; multiple timestamps on a single line; title, artist, album, by, offset, and additional metadata tags; positive/negative offset adjustment clamped to ten minutes; out-of-order source timestamps (stably sorted); and empty/duplicate lyric lines without merging repeated lines.
+
+LyricTimeline.currentIndex uses binary search to find the last line whose timestamp is at or before the Media3 current position. MainActivity refreshes on the existing progress update and displays a five-line rolling window, emphasizing the active line. Seeking therefore updates the visible line without a separate timing clock. Lyrics are loaded/imported on a background executor, with request IDs preventing stale loads from overwriting the current track.
+
+## Current limits
+
+- This is whole-line highlighting, not word/syllable or per-character karaoke timing.
+- No automatic title/artist matching is performed.
+- Translation and romanization are not implemented.
+- Lyrics are available only for the current media URI after the user imports a matching LRC file.
+- The current renderer is inline within Now Playing, not a separate fullscreen lyrics page.
+- Physical-device tests are still needed for timing/scroll behavior, large-file responsiveness, font scaling, and activity/track transitions.
+
+## Relationship to APK research
+
+The supplied APK contains a dedicated fullscreen music-lyrics route and legacy/V3 lyric response models with line timing, segment/character timing fields, language/RTL data, translations and provider metadata. It separately contains podcast/transcript/read-along models. REA adopts only the general user-facing idea of synchronized line display through a clean-room local-file workflow; it does not port the models, endpoints or copyrighted lyric payloads.

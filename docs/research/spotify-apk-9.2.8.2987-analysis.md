@@ -140,6 +140,22 @@ A separate `OboeStreamStatsLogger` receives an Android Context and the same even
 
 This is evidence of structured playback and output-device telemetry construction. The inspected call sites do not establish the final network destination, transport, retention, or whether every event is emitted in ordinary playback. Treat actual payload contents and device identifiers as privacy-relevant. Spotify REA adopts local playback diagnostics only; it does not reproduce this message publisher or upload media URLs, playback identifiers, device names, or USB identifiers.
 
+
+### 5.7 Music lyrics, timing models, and transcript separation
+
+The inspected DEX contains a dedicated fullscreen music-lyrics route:
+- com.spotify.lyrics.fullscreenview.page.LyricsFullscreenPageActivity exposes route URI lyrics/fullscreen, route ID LYRICS_FULLSCREEN, and page name lyrics. Its onCreate constructs a CoordinatorLayout and delegates content creation through a lyrics page element factory. It uses fullscreen activity enter/exit transitions. This explains why a dedicated lyrics page may exist without a resource filename named lyrics.
+- The older LyricsResponse model contains sync type, timed lyric lines, provider/provider-lyrics identifiers and display name, an optional sync-lyrics URI, alternatives, language/RTL state, translation languages, and capability status.
+- The older nested lyric-line/syllable model exposes start/end millisecond timing and a character-count field.
+- LyricsV3Response exposes sync type, full and preview lines, provider, translation, language, and capability status. Its lyric-line model contains start/end milliseconds, words, and repeated sync-data entries. Each sync-data entry has start/end milliseconds and a character count; this supports finer segment/syllable-like timing in the schema, but does not alone prove exactly how the UI renders every segment.
+- The V3 language model includes language code and RTL flag. Translation contains language plus translated lines. Provider contains name, provider lyrics ID, and display name.
+- The adapter code in p/saj0.smali maps V3 line times/text, sync-data, translation, language/RTL and provider fields into an internal model. The older adapter p/eei.smali maps legacy line/syllable data and alternative lyrics fields.
+- An offline lyrics view model TrackLyricsView exposes a hasLyrics boolean. This indicates an offline-lyrics capability flag, not proof that any particular lyrics payload is cached or playable offline.
+
+Music lyrics must be distinguished from transcript/read-along features elsewhere in the DEX. The app also contains TranscriptListView, transcript-NPV/list UI layouts, ReadAlongTranscript, transcript search/match-boundary models, podcast/episode transcript metadata and ASR/transcription update structures. Those are separate content models and do not establish that a music transcript is a lyrics payload.
+
+These are class/schema/call-path observations. They do not establish the source of lyric text, a public API, exact authorization/entitlement rules, payload delivery on a particular track, or the downstream network route. This repository does not use those private provider endpoints or copy returned lyrics. Spotify REA instead implements user-imported local LRC text as an independent feature.
+
 ## 6. Security and provenance cautions
 
 - The APK is a modified third-party package, not a clean official Spotify build.

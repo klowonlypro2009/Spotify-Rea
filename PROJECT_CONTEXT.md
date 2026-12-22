@@ -806,3 +806,17 @@ REA currently uses programmatic Android Views: its full player is a vertical Scr
 - Added user-imported LRC support to Now Playing. The UI imports bounded `.lrc` text on a worker thread, stores it in private app storage keyed by local track URI, and highlights the current line from the Media3 playback position.
 - The `:core:lyrics` module is included in Gradle settings, linked into the app, and explicitly tested in Android CI. Parser tests include timestamp overflow rejection.
 - Lyrics are local-only; no online lyrics provider, network request, or upload is implemented. Storage and UI need physical-device validation.
+
+
+## Local synced lyrics milestone — 2026-12-22
+
+Static analysis confirmed a dedicated music lyrics fullscreen Activity, legacy and V3 timed-lyrics response models, line start/end times, finer sync-data timing, translations, language/RTL flags and provider metadata. Transcript/read-along models are separate and must not be conflated with music lyrics. Exact provider routes/authorization and live delivery behavior remain unverified.
+
+Spotify REA already had an in-progress inline lyrics panel and asynchronous import/render workflow. This branch now supplies the missing integration dependencies and contracts:
+- Added the :core:lyrics Android library module and app dependency, with its unit tests included in Android CI.
+- The existing MainActivity imports user-selected .lrc files in a background executor, stores validated contents privately per local media URI, and renders a five-line window centered on the currently timed line.
+- The lyrics parser handles metadata, fractional timestamps, multiple timestamp tags per source line, stable timestamp sorting, bounded offsets, invalid/oversized input and overflow-safe arithmetic.
+- The file picker now captures the active local-track URI before opening and associates the result with that exact track even if playback advances while the picker is visible.
+- Tests cover metadata, precision, multi-timestamp lines, sorting, offsets, invalid input, oversized data, overflow and timeline lookup.
+
+No provider API, scraped lyrics, copied response payloads, media URLs, or third-party telemetry are used. Whole-line synchronized highlighting is implemented; word/syllable highlighting, translations, automatic provider matching and physical-device timing checks remain outstanding. Full implementation notes are in docs/architecture/lyrics.md.

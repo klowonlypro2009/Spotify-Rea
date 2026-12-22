@@ -62,3 +62,8 @@ A separate working record covers the modified Spotify Android APK version 9.2.8.
 ## Spotify APK UI layout analysis
 
 The compiled XML structure and REA feature-gap comparison are recorded separately in [spotify-ui-layout-analysis.md](spotify-ui-layout-analysis.md). These files were decoded from the supplied UI-resource archive; resource IDs remain unresolved and structural evidence is not runtime screen proof.
+
+
+## Music lyrics analysis and REA local implementation
+
+The APK's dedicated fullscreen lyrics page and timed legacy/V3 response structures are described in spotify-apk-9.2.8.2987-analysis.md under section 5.7. Spotify REA's existing inline, user-imported LRC implementation and limits are documented in ../architecture/lyrics.md.

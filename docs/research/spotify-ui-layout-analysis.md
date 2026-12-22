@@ -37,7 +37,7 @@ The resource filename inventory includes dedicated row or complex-row layouts fo
 
 There are also artist collection/header/facts/event resources, episode and podcast settings/discovery resources, and profile-edit/login/browser/checkout surfaces. Their presence indicates UI resource support, but does not by itself establish that a screen is reachable or enabled in the supplied modified APK.
 
-No layout filename containing `lyrics` was found under the inspected `res/layout*/` paths. This is not proof that lyrics are absent: a screen could be built in Compose, created dynamically, or use a differently named resource.
+No layout filename containing `lyrics` was found under the inspected `res/layout*/` paths. However, the DEX contains a dedicated LyricsFullscreenPageActivity for route lyrics/fullscreen; it constructs a CoordinatorLayout and delegates page content to a lyrics page element factory, so the fullscreen lyrics page is dynamically composed rather than represented by a same-named layout XML. Separate transcript NPV/list layouts are also present, but transcript/read-along models are not the same as music-lyrics models.
 
 The filename token `radio` appears in 71 layout paths, but this set includes generic Android radio-button and generated radio-row/column templates. That count is not evidence of a live music-radio product feature.
 

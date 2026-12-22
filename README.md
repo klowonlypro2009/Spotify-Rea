@@ -61,6 +61,7 @@ The [Android CI workflow](.github/workflows/android-ci.yml) runs unit tests and 
 - [Audio output and external effect sessions](docs/architecture/audio-output.md)
 - [Research findings index](docs/research/findings-index.md)
 - [Spotify APK compiled UI layout analysis](docs/research/spotify-ui-layout-analysis.md)
+- [Local synced lyrics](docs/architecture/lyrics.md)
 - [Installation and troubleshooting](docs/INSTALLING.md)
 - [Device validation checklist](docs/testing/device-validation.md)
 - [Roadmap](docs/roadmap.md)
