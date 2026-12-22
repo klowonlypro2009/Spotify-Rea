@@ -41,6 +41,25 @@ class QueueEditPolicyTest {
     }
 
     @Test
+    fun staleRowPositionResolvesByMediaIdAfterQueueChanges() {
+        val liveIds = listOf("a", "c", "b")
+        assertEquals(2, QueueEditPolicy.resolveIndex(liveIds, "b", preferredIndex = 1))
+    }
+
+    @Test
+    fun currentRowPositionIsPreferredWhenItStillMatches() {
+        val liveIds = listOf("a", "b", "b")
+        assertEquals(2, QueueEditPolicy.resolveIndex(liveIds, "b", preferredIndex = 2))
+    }
+
+    @Test
+    fun missingOrBlankMediaIdCannotResolve() {
+        val liveIds = listOf("a", "b")
+        assertEquals(null, QueueEditPolicy.resolveIndex(liveIds, "gone", preferredIndex = 0))
+        assertEquals(null, QueueEditPolicy.resolveIndex(liveIds, "", preferredIndex = 0))
+    }
+
+    @Test
     fun dragDropAcceptsOnlyDistinctExistingQueueIndexes() {
         assertEquals(2, QueueEditPolicy.dropTarget(fromIndex = 0, targetIndex = 2, itemCount = 3))
         assertEquals(0, QueueEditPolicy.dropTarget(fromIndex = 2, targetIndex = 0, itemCount = 3))
