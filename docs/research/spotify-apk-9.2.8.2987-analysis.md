@@ -576,12 +576,12 @@ No feature should be marked complete from a resource name, DEX string, or decomp
 - The equalizer processor advertises support only for PCM 16-bit and PCM float input with valid channel count and sample rate. Other encodings return `AudioProcessor.AudioFormat.NOT_SET` so they are not processed by this EQ stage. The processor runs ten per-channel peaking biquad sections, smooths gain/preamp targets over approximately 25 ms in blocks up to 128 frames, and applies a soft limiter above its knee. When flat and settled, it copies input bytes unchanged. This is REA implementation evidence, not a reconstruction of Spotify's proprietary DSP.
 - `Media3PlaybackEngine` registers `AnalyticsListener.onAudioUnderrun` and records callback count plus the latest buffer size, buffer duration, and elapsed-since-feed values. `AudioUnderrunTracker` explicitly defines the count as callback events, not audible-glitch duration or a normalized underrun rate; buffer duration may be absent for non-PCM output.
 - `PlaybackService.onDestroy()` persists the playback snapshot, removes the periodic snapshot callback and player listeners, closes the audio-effect session policy, shuts down metadata work, releases `MediaSession`, then closes the playback engine/ExoPlayer. This is a concrete service teardown order in the current source. It does not prove behavior across abrupt process death or every Android lifecycle edge case.
-- Android CI run #369 passed on branch head `1e046020e663f117de4783c3abc9e19f45a8efaa`: unit tests and debug APK build succeeded; the persistent-preview publication job was skipped. Physical-device audio quality, codec/route combinations, and external-effect compatibility remain unverified.
+- Android CI run #371 passed on branch head `70fbf77425e31540d4e402136533a62268c1d0ba`: unit tests and debug APK build succeeded; the persistent-preview publication job was skipped. Physical-device audio quality, codec/route combinations, and external-effect compatibility remain unverified.
 
 ## 8. Remaining investigation
 
 - Continue tracing selected playback/audio classes in the supplied DEX/Smali archives and record exact evidence without exporting proprietary implementation code. The complete 15-archive Smali set was re-accessed from the user's Library in this session, all ZIP integrity checks passed, and the archive census again totals 114,004 Smali class files; targeted instruction-level follow-up can continue from this verified set.
-- The earlier CI runs #347, #348, #363, #366, #367 and #368 are superseded by #369. The current PR #17 remains open/draft and unmerged; CI validates the repository build/test path, not physical-device behavior or audio quality.
+- The earlier CI runs #347, #348, #363, #366, #367, #368 and #369 are superseded by #371. The current PR #17 remains open/draft and unmerged; CI validates the repository build/test path, not physical-device behavior or audio quality.
 - Remaining static-analysis gaps are now narrower: exact JNI registration for the final unmatched wrappers, complete native transition/recovery control flow, effective Remote Config/player-setting values, and runtime source selection. The native binary contains intended class-registration and recovery paths, but no device trace confirms which branches execute.
 - Identify which screen families are materially missing from Spotify REA before proposing UI changes.
 - Keep static observations separate from runtime validation.
@@ -721,7 +721,7 @@ A disassembly cross-reference to the AudioTrackPlayer error messages shows one n
 - All 15 supplied Smali archives were re-accessed from the user's Library and passed ZIP integrity checks; the 114,004-class census was revalidated.
 - The decoded output package's 12 ARM64 native libraries were extracted and inspected; liborbit-jni-spotify.so was checked for ELF dependencies, MediaCodec/ANativeWindow imports, JNI registration diagnostics, audio-renderer configuration and native crossfade/recovery branches.
 - JNI declaration-to-binary cross-matching is recorded above; a complete RegisterNatives table is still not available.
-- Latest successful repository CI: run #369 on branch head `1e046020e663f117de4783c3abc9e19f45a8efaa` (unit tests/debug APK passed; preview publication skipped). PR #17 is open, draft, unmerged, with 35 changed files.
+- Latest successful repository CI: run #371 on branch head `70fbf77425e31540d4e402136533a62268c1d0ba` (unit tests/debug APK passed; preview publication skipped). PR #17 is open, draft, unmerged, with 35 changed files.
 - Remaining proof gaps are runtime-only: effective feature flags, service responses, active native renderer/transition path, actual retry outcomes, and physical-device audio behavior.
 
 
@@ -752,7 +752,7 @@ A disassembly cross-reference to the AudioTrackPlayer error messages shows one n
 **Additional packaged integration/provenance assets**
 
 - assets/rcs_overrides.json is an empty JSON array in the decoded package. This means no local override entries are embedded in that file; it does not reveal the effective server-side Remote Config values.
-- assets/app_remote_allow_list.csv contains package names paired with certificate-digest strings. It is an app-remote integration allow-list asset; the consuming code path and enforcement semantics were not traced in this pass, and the full third-party package list is not reproduced here.
+- assets/app_remote_allow_list.csv contains package names paired with certificate-digest strings. A Smali loader opens this asset, iterates its lines and parses the entries into a Map; the downstream consumer/enforcement semantics were not fully traced, and the full third-party package list is not reproduced here.
 - assets/crashlytics-build.properties reports package_name=com.spotify.music while the specimen manifest package is com.spotify.music.test. This is a build-metadata mismatch, not proof of a runtime identity change.
 - The package also contains baseline ART profile assets (baseline.prof and baseline.profm), license metadata and LSPatch module metadata. The SpotXero module binary itself is not reverse-engineered for ad, entitlement, DRM, integrity or payment circumvention.
 - The separately embedded `assets/lspatch/so/arm64-v8a/liblspatch.so` is a 477,320-byte ELF64 AArch64 shared object (SHA-256 `95c949a9033a34f26d53b4c7cc2441968a0e6d23184a675fc0db0f8e9764e624`) with dependencies on liblog, libz, libm, libdl and libc. It is inventoried as an asset loader only; its implementation is not reverse-engineered here.
