@@ -71,6 +71,7 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
     private var terminalFailure: PlaybackState.Failed? = null
     private var released = false
     private var smartShuffleOrderIndices: IntArray? = null
+    private var nextItemPreloadingEnabled = false
     private var lastObservedQueueIds: List<String> = emptyList()
 
     var state: PlaybackState = PlaybackState.Idle
@@ -99,6 +100,7 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
             } else {
                 smartShuffleOrderIndices = null
             }
+            applyNextItemPreloading()
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -108,6 +110,11 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
                 // Keep shuffle initiated by a trusted external controller on the same policy.
                 setSmartShuffleEnabled(true)
             }
+            applyNextItemPreloading()
+        }
+
+        override fun onRepeatModeChanged(repeatMode: Int) {
+            applyNextItemPreloading()
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -192,6 +199,33 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
             smartShuffleOrderIndices = null
         }
         player.shuffleModeEnabled = enabled
+        applyNextItemPreloading()
+    }
+
+    /**
+     * Enables Media3's single-player next-item playlist preloader.
+     *
+     * This can reduce the start delay for the next queue item; it does not crossfade
+     * or make two tracks audible at the same time.
+     */
+    @OptIn(UnstableApi::class)
+    fun setNextItemPreloadingEnabled(enabled: Boolean) {
+        checkActive()
+        nextItemPreloadingEnabled = enabled
+        applyNextItemPreloading()
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun applyNextItemPreloading() {
+        val targetDurationUs = PlaylistPreloadPolicy.targetPreloadDurationUs(
+            enabled = nextItemPreloadingEnabled,
+            mediaItemCount = player.mediaItemCount,
+            repeatMode = player.repeatMode
+        )
+        player.setPreloadConfiguration(
+            targetDurationUs?.let(ExoPlayer::PreloadConfiguration)
+                ?: ExoPlayer.PreloadConfiguration.DEFAULT
+        )
     }
 
     /** Returns a defensive copy of the current full traversal, if Smart Shuffle owns it. */
