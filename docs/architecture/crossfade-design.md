@@ -147,3 +147,6 @@ If the incoming player finishes preparation after the fade has already started b
 
 
 The startup command order is safety-sensitive: seek the incoming player, set both source gains (including incoming gain) and only then start the incoming player. The service coordinator must await or otherwise verify the incoming seek before applying the gain and play commands. This prevents a newly-started standby player from briefly emitting at its default full volume.
+
+
+Position updates also carry the logical current media ID, not only the queue revision. The queue may remain unchanged while normal playback advances to another item; the machine cancels if the current ID no longer matches the item whose end boundary armed the transition. This protects against stale fade callbacks after a normal media-item transition.
