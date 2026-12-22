@@ -29,6 +29,7 @@
 - [x] Skip silence toggle through a trusted MediaSession command, using ExoPlayer's supported local playback capability and a persisted preference (CI run #79 passed; physical-device behavior pending).
 - [x] 10-band equalizer with a PCM AudioProcessor, independent RBJ peaking filters, presets, editable bands/preamp, persisted state, and flat/off bit-preserving bypass (CI run #82 passed; physical-device audio validation pending).
 - [x] Read-only playback diagnostics ("Stats for nerds") with decoder-reported codec/container/rate/channels/bitrate, buffer ahead, seek/live state, processing options, and carefully labeled connected-output/mixer information (CI run #83 passed; device-specific output validation pending).
+- [x] Optional next-track playlist preloading using Media3 1.11.1 (off by default, persisted in Playback settings, three-second target, disabled for empty/single-item queues and Repeat One; uses the active queue/shuffle/repeat traversal; CI PR run #135 passed; device latency and resource validation remain pending). This reduces start gaps but is not crossfade.
 - [ ] Crossfade for local queues with overlap handling and audio-focus safety (design spike, pure `CrossfadePolicy` logic, and boundary tests are implemented; CI runs #123, #124 and #126 passed; PR #1 merged; dual-player audio integration and device validation remain pending).
 - [x] Smart shuffle: service-owned randomized cycle anchored at the current item, with every other queue entry visited once before wrap; Media3 forward/backward traversal and snapshot v2 restoration tests pass CI runs #116 and #120 (physical-device traversal/queue-edit validation pending).
 - [x] Queue drag-and-drop with guarded drop indexes and existing arrow controls retained (CI run #96 passed). Queue order and current index are written by the service playback snapshot on player events and restored through MediaSession resumption; snapshot round-trip and malformed-state tests cover ordering and validation. Manual device validation remains pending.
@@ -105,7 +106,7 @@
 
 The sequence is dependency-driven: finish local player controls before building metadata catalog and lyrics providers; define provider contracts before offline downloads and extensions; validate MediaSession and Android Auto behavior before adding companion-device surfaces.
 
-1. **Local playback enhancements** — Sleep Timer is the first implemented item. Next: end-of-track timer mode, speed, silence skipping, EQ, stats, crossfade, smart shuffle.
+1. **Local playback enhancements** — Sleep Timer is the first implemented item. Next: device validation, true crossfade prototype, and further queue/playback refinements. Optional next-track preloading is implemented separately and is not crossfade.
 2. **Catalog/discovery** — metadata providers and artist/album detail pages.
 3. **Lyrics** — track matching, synced display, offset, translation.
 4. **Live Radio** — independent station data model and streaming session.
