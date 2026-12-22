@@ -2,21 +2,17 @@
 
 **A native Android music player for the music files on your device.**
 
-[**Download the latest preview APK**](https://github.com/klowonlypro2009/Spotify-Rea/releases/download/preview/Spotify-REA-preview.apk) · [Preview release page](https://github.com/klowonlypro2009/Spotify-Rea/releases/tag/preview) · [Installation help](docs/INSTALLING.md)
-
 [![Android CI](https://github.com/klowonlypro2009/Spotify-Rea/actions/workflows/android-ci.yml/badge.svg?branch=main)](https://github.com/klowonlypro2009/Spotify-Rea/actions/workflows/android-ci.yml)
 
 Spotify REA is an independent Android project built around a service-owned player, a local music library, saved playlists, and a focused Now Playing screen. The implementation uses AndroidX Media3 and supported Android media APIs.
 
-> **Status: preview.** The project builds and its automated unit tests pass in GitHub Actions. Physical-device testing is still in progress, so this is a test build rather than a production release.
+> **Status: active development — release paused.** Automated tests and debug builds run in GitHub Actions, but physical-device validation is still in progress. The existing public preview APK is from an older commit and does not include current `main`; it is not a current build or a release candidate. No replacement APK will be published until the project owner explicitly approves a release.
 
-## Download and install
+## Installation status
 
-1. Download **Spotify-REA-preview.apk** from the link above. This is the APK itself, not an Actions ZIP file.
-2. Open the downloaded APK on an Android device running **Android 8.0 or later**.
-3. When Android asks, allow your browser or file manager to install apps from that source, then continue with Install.
+Do not use the older public preview release to validate the current source. The [installation and troubleshooting guide](docs/INSTALLING.md) explains the current hold and how to protect data in an already-installed test build.
 
-The preview link is kept stable and is updated after a successful build from `main`. See the [installation and troubleshooting guide](docs/INSTALLING.md) before replacing an older test build; Android may reject an update if it was signed with a different key.
+Normal pushes and pull requests run tests, assemble a debug APK, and upload a temporary Actions artifact. Updating the public preview release is a separate manual workflow-dispatch action that requires `publish_preview=true`; that action is intentionally not being triggered during ongoing development.
 
 ## What is implemented
 
@@ -53,7 +49,7 @@ The debug APK is written to:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The [Android CI workflow](.github/workflows/android-ci.yml) runs the same tests and build on pushes and pull requests. Successful builds publish a persistent preview APK release; the temporary Actions artifact remains available as a secondary build output.
+The [Android CI workflow](.github/workflows/android-ci.yml) runs unit tests and assembles a debug APK on pushes and pull requests. Each successful run uploads a temporary `spotify-rea-debug` Actions artifact. The public preview release is updated only by a separate manual dispatch with `publish_preview=true`, and remains on hold until explicitly approved.
 
 ## Project documentation
 

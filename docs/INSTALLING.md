@@ -1,44 +1,30 @@
-# Install Spotify REA preview
+# Installation status
 
-## Download
+## Current release hold
 
-[**Download Spotify-REA-preview.apk**](https://github.com/klowonlypro2009/Spotify-Rea/releases/download/preview/Spotify-REA-preview.apk)
+Spotify REA is still under active development. **There is no current APK release for the latest source.**
 
-[Open the preview release page](https://github.com/klowonlypro2009/Spotify-Rea/releases/tag/preview) if you want to check the build notes first.
+The repository's existing public `preview` tag points to commit `1ddb2e4c7cf2cd413496c6c6fe7b83c247d10357`, while current `main` is at `e5f1ee0d62ac8777bd5540d3959eed4d08ac0f67`. The old preview APK therefore does not contain the current UI, playback, and catalog changes. Do not treat that file as the current build.
 
-This link points directly to the APK file. It is not the ZIP file used by GitHub Actions. The preview is replaced only after the automated tests and APK build succeed on `main`.
+Normal GitHub Actions runs test the source, assemble a debug APK, and upload a temporary Actions artifact. They do not replace the public preview release. Publishing a replacement requires a manual workflow dispatch with `publish_preview=true`; that step is being held until the project owner explicitly approves a release.
 
-## Requirements
+## Existing test installations
 
-- Android 8.0 (API 26) or later.
-- Enough free device storage for the APK and app installation.
-- Local audio files that Android can expose through its document picker.
+If an older test build is already installed and contains playlists or imported-library references you need, **do not uninstall it just to try another APK**. The app stores that data in app-private storage, which Android normally removes during uninstall.
 
-## Install
+Android permits an in-place update only when the installed app and the new APK are signed with the same signing certificate. Older CI builds may have been signed with different temporary runner keys, so an update can fail with **App not installed** or a signature-conflict message.
 
-1. Open the download link on your Android phone.
-2. Download `Spotify-REA-preview.apk`.
-3. Open the downloaded APK from the browser's Downloads list or your file manager.
-4. If Android asks, enable **Allow from this source** for that browser or file manager.
-5. Return to the APK and tap **Install**.
+## Future installation
 
-You do not need to extract the APK. If you downloaded a ZIP from the Actions page instead, extract that ZIP first and open the `app-debug.apk` inside it.
+When a new preview is explicitly approved and published, this guide will be updated with the exact APK link and build commit. Until then, no APK download is recommended for verifying the current source.
 
-## Updating an earlier test build
-
-Android permits an in-place update only when the installed app and the new APK are signed with the same signing certificate.
-
-The preview workflow now retains one development signing key between CI builds. APKs created by older CI runs may have been signed with a different temporary runner key. Android can reject the first update from one of those older builds with **App not installed** or a signature-conflict message.
-
-**Do not uninstall the old app unless you are willing to lose its app-private data.** Spotify REA stores its imported-library index, saved playlists, and playback snapshot inside app storage; uninstalling normally removes that data. If the old app contains anything you need, keep it installed and send the exact installation error before removing it.
-
-## Common installation errors
+## Common installation errors for existing test builds
 
 - **“Problem parsing the package”** — confirm the device runs Android 8.0 or later, and that the downloaded file ends in `.apk` rather than `.zip`. Re-download if the file is incomplete.
 - **“For your security, your phone is not allowed to install unknown apps from this source”** — enable installation permission for the browser/file manager that opened the APK, then retry.
 - **“App not installed” while updating** — an existing package may have a different signing certificate. Do not uninstall until you have decided whether losing the app's private library and playlist data is acceptable.
-- **“App not installed” on a first installation** — send the exact error text, Android version, and whether the file came from the direct preview link or an Actions ZIP. The generic message alone is not enough to identify the cause.
+- **“App not installed” on a first installation** — send the exact error text, Android version, and the origin of the file. The generic message alone is not enough to identify the cause.
 
 ## Preview-build limitations
 
-This is a debug-signed preview, not a production-signed release. The app currently focuses on local audio playback. Online streaming/provider integration and full physical-device validation are not yet complete.
+Any future preview remains a debug-signed test build, not a production-signed release. The app currently focuses on local audio playback. Online streaming/provider integration and full physical-device validation are not yet complete.

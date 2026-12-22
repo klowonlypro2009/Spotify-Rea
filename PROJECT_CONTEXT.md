@@ -456,4 +456,17 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Replaced the fixed 8dp artwork top margin with a height-aware 16/24/28dp spacing policy, moving the cover lower on normal and tall displays while keeping compact windows tighter.
 - Replaced the 40%-height cap and forced 160dp minimum with a 36%-height cap and no artificial minimum, so short or split-screen windows can shrink the artwork instead of forcing it beyond the available layout.
 - Added pure Kotlin policy tests for display-height caps, content-width caps, compact layouts, and spacing thresholds.
-- Automated CI and physical-device screenshot checks are pending for this refinement; do not claim visual parity until screenshots are compared on hardware.
+- GitHub Actions run #108 (`50985880916`) passed unit tests and debug APK assembly for commit `e5f1ee0d62ac8777bd5540d3959eed4d08ac0f67`; the debug artifact uploaded and the persistent preview-publishing job was skipped.
+- Physical-device screenshots, landscape/split-screen, tap-target, and edge-to-edge checks remain pending. Do not claim visual parity until screenshots are compared on hardware.
+
+
+## Release hold and continuity checkpoint — 2026-12-22
+
+- Current `main` head: `e5f1ee0d62ac8777bd5540d3959eed4d08ac0f67` (`ui: balance Now Playing artwork on compact screens`).
+- CI run #108 (`50985880916`) passed the unit-test and debug-APK assembly job. The `spotify-rea-debug` artifact uploaded. The public preview-publishing job was skipped.
+- The existing public `preview` tag still points to older commit `1ddb2e4c7cf2cd413496c6c6fe7b83c247d10357`; it does not represent current `main`. Its APK is an older debug test build.
+- The workflow publishes a replacement preview only through manual `workflow_dispatch` with `publish_preview=true`. Do not dispatch that workflow or update the tag/release until the project owner explicitly authorizes a release.
+- The repository visibility was observed as `public` on 2026-12-22. Do not change visibility without explicit owner instruction.
+- README and installation guidance were corrected so the old preview is not presented as the latest/current APK.
+- Work remains in development: no physical-device verification has been reported for the newest Now Playing layout. Continue recording automated CI and device-only validation separately.
+- Durable project history and decisions belong in this file; do not claim that account-level Memory was updated when the project memory feature is unavailable.
