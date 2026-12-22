@@ -203,7 +203,7 @@ class CrossfadePairCommandControllerTest {
     }
 
     @Test
-    fun closeDetachesInterceptorAndDoesNotReleaseCallerOwnedPair() = withFixture { fixture ->
+    fun closeKeepsCommandHookFailClosedAndDoesNotReleaseCallerOwnedPair() = withFixture { fixture ->
         fixture.pair.sessionPlayer.play()
         fixture.controller.close()
 
@@ -213,12 +213,16 @@ class CrossfadePairCommandControllerTest {
         )
         assertNotNull(shadowOf(fixture.audioManager).lastAbandonedAudioFocusRequest)
 
-        // With the interceptor detached, the wrapper returns to transparent forwarding.
-        fixture.pair.sessionPlayer.play()
-        assertTrue(fixture.pair.activePlayer.playWhenReady)
-
-        // The pair is still alive and remains the caller's release responsibility.
-        fixture.pair.setMasterVolume(0.75f)
-        assertEquals(0.75f, fixture.pair.logicalMasterVolume, 0.00001f)
+        // A closed controller must not silently fall back to unfocused single-player playback.
+        try {
+            fixture.pair.sessionPlayer.play()
+        } catch (expected: IllegalStateException) {
+            assertFalse(fixture.pair.activePlayer.playWhenReady)
+            // The pair is still alive and remains the caller's release responsibility.
+            fixture.pair.setMasterVolume(0.75f)
+            assertEquals(0.75f, fixture.pair.logicalMasterVolume, 0.00001f)
+            return@withFixture
+        }
+        throw AssertionError("A closed command controller must reject further MediaSession playback")
     }
 }
