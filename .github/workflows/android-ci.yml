@@ -55,7 +55,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Run unit tests and assemble debug APK
-        run: ./gradlew :core:playback:testDebugUnitTest :core:lyrics:testDebugUnitTest :core:streaming:testDebugUnitTest :core:lyrics:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug --stacktrace
+        run: ./gradlew :core:playback:testDebugUnitTest :core:streaming:testDebugUnitTest :core:lyrics:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug --stacktrace
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
