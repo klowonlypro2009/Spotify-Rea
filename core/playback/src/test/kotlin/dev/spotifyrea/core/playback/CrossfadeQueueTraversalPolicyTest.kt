@@ -11,12 +11,12 @@ class CrossfadeQueueTraversalPolicyTest {
     private fun callbacks(order: List<Int>): Pair<(Int) -> Int, (Int) -> Int> {
         val position = order.withIndex().associate { it.value to it.index }
         val previous: (Int) -> Int = { index ->
-            val at = position[index] ?: return@let C.INDEX_UNSET
-            order.getOrNull(at - 1) ?: C.INDEX_UNSET
+            val at = position[index]
+            if (at == null) C.INDEX_UNSET else order.getOrNull(at - 1) ?: C.INDEX_UNSET
         }
         val next: (Int) -> Int = { index ->
-            val at = position[index] ?: return@let C.INDEX_UNSET
-            order.getOrNull(at + 1) ?: C.INDEX_UNSET
+            val at = position[index]
+            if (at == null) C.INDEX_UNSET else order.getOrNull(at + 1) ?: C.INDEX_UNSET
         }
         return previous to next
     }
