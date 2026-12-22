@@ -249,6 +249,25 @@ The base APK's largest native entry was separately read from the ZIP into a temp
 
 The ELF is stripped, and the exported/undefined symbol metadata does not disclose its internal source-level module boundaries or algorithms. Do not infer that the library is the entire playback engine, that its socket imports imply a private streaming endpoint, or that the MediaCodec imports prove the Java `MediaCodecFileDecompressor` class reaches it.
 
+A header/dependency pass over every base APK library confirms that all 12 are AArch64. The following sizes and Android/NDK markers are from the ELF files themselves; they are not runtime-compatibility tests:
+
+| Base library | Bytes | ELF/Android build marker |
+|---|---:|---|
+| `libandroidx.graphics.path.so` | 9,952 | Shared object; Android 23; NDK r27 |
+| `libc++_shared.so` | 1,292,904 | Shared object; Android 21; NDK r27-beta1 |
+| `libcomScore.so` | 1,839,240 | Shared object; Android 24; NDK r27b |
+| `libcrashlytics-common.so` | 755,864 | Shared object; Android 21; NDK r25b |
+| `libcrashlytics-handler.so` | 185,960 | Shared object; Android 21; NDK r25b |
+| `libcrashlytics-trampoline.so` | 9,584 | PIE executable with `/system/bin/linker64` interpreter; Android 21; NDK r25b |
+| `libcrashlytics.so` | 195,568 | Shared object; Android 21; NDK r25b |
+| `libimage_processing_util_jni.so` | 29,008 | Shared object; Android 21; NDK r25c |
+| `liborbit-jni-spotify.so` | 26,647,184 | Shared object; Android 21; NDK r27c |
+| `librive-android.so` | 3,957,392 | Shared object; Android 21; NDK r27c |
+| `librootChecker.so` | 6,808 | Shared object; Android 21; NDK r28c |
+| `libsurface_util_jni.so` | 4,832 | Shared object; Android 21; NDK r25c |
+
+Dependency names align with several library roles at a broad level: `librive-android.so` declares EGL/GLESv3 and Android bitmap JNI dependencies; the image/surface helpers depend on Android graphics APIs; Crashlytics has a three-library native cluster; and `libcomScore.so` is separately named. These names and dependencies are architectural hints only. No native file was executed, and their package names do not prove which feature paths are reached in this modified APK.
+
 These traces show that device-specific output-format selection and route observation are distinct from the app's public AudioTrack/Oboe lifecycle callbacks. They do not justify copying proprietary device tables or collecting routed-device addresses. Spotify REA continues to use public Media3/Android output APIs and local diagnostics only; it does not copy these vendor-specific gates or device-address reporting.
 
 
