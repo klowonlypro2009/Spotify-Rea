@@ -74,6 +74,35 @@ Representative layouts include:
 
 The resource inventory is useful for mapping broad screen families and interaction surfaces. It does not authorize copying Spotify artwork, icons, fonts, branding, or layout source into Spotify REA.
 
+
+### 4.2 Resource-wide compiled-layout widget census
+
+A structural pass decoded the start-element names across all 1,835 layout XML variants in the UI-resource archive. All 1,835 parsed successfully. Counts below are element occurrences across variants, not unique screens:
+
+| Element family | Occurrences |
+|---|---:|
+| `include` | 1,297 |
+| `ViewStub` | 1,104 |
+| `TextView` | 908 |
+| `ConstraintLayout` | 522 |
+| `FrameLayout` | 446 |
+| `LinearLayout` | 401 |
+| `merge` | 395 |
+| `ImageView` | 292 |
+| `RecyclerView` | 87 |
+| `ComposeView` | 54 |
+| `CoordinatorLayout` | 45 |
+| `ScrollView` | 34 |
+| `MotionLayout` | 2 |
+
+The archive contains 204 distinct app-specific custom view class names (`com.spotify.*` / `app.*`), with 1,291 total occurrences. Frequently reused examples include `EncoreViewStub` (177), `EncoreTextView` (169), `EncoreButton` (139), `ArtworkView` (78), `ParagraphView` (69), and `SpotifyIconView` (32).
+
+Now Playing component families include `TrackCarouselNowPlaying`, `TrackInfoView`, `FadingSeekBarView`, `NextButtonNowPlaying`, `PreviousButtonNowPlaying`, `OverlayHidingGradientBackgroundView`, `CancellableSeekBar`, the carousel/video surfaces and numerous Encore stubs. This supports a dynamic, modular player surface rather than a single static layout.
+
+The 54 `ComposeView` nodes occur across 44 layout files; the 87 `RecyclerView` nodes occur across 83 layout files. Together with the high `include`/`ViewStub` counts, this demonstrates a mixed architecture of classic Android Views, reusable custom components, deferred view inflation, and embedded Compose content. It does not imply that the entire app is Compose-based.
+
+The census is compiled-layout structure only. It does not resolve every resource ID, drawable/style/theme reference, localized string, screen state, or runtime-inflated subtree.
+
 ## 5. Modification code observed in the Smali export
 
 ### 5.1 Startup injection calls
