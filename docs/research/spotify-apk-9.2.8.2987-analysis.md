@@ -171,7 +171,7 @@ Additional static traces across the supplied Smali archives refine the native-ou
 These traces show that device-specific output-format selection and route observation are distinct from the app's public AudioTrack/Oboe lifecycle callbacks. They do not justify copying proprietary device tables or collecting routed-device addresses. Spotify REA continues to use public Media3/Android output APIs and local diagnostics only; it does not copy these vendor-specific gates or device-address reporting.
 
 
-### 5.8 Sleep timer and queue command models
+### 5.9 Sleep timer and queue command models
 
 The inspected player command model defines a typed timer choice:
 - `TimerType.Clear` has no data.
