@@ -62,7 +62,7 @@ Other remaining visual differences:
 
 1. [x] Apply system-bar and display-cutout insets to the root content so Home, Search, Library, and bottom navigation stay inside the usable viewport.
 2. [x] Rework Home's top strip so brand/avatar and category filters share one horizontal scroller, with add/import actions in one overflow menu.
-3. Keep Home's shelf height and typography compact; replace verbose empty cards with one concise action state per shelf.
+3. [x] Keep Home's shelf height and typography compact; replace verbose empty cards with one concise, compact action row per local shelf.
 4. Keep Search browse cards and Library controls on their own independently scrollable pages.
 5. Validate screenshots on the user's phone in portrait and landscape before claiming pixel-level matching.
 
@@ -77,3 +77,11 @@ Use these screenshots as visual references only. Implement original layouts and 
 - Home's brand mark and All/Music/Playlists filters now share one compact horizontal strip. The former separate toolbar/action row and category row have been consolidated.
 - Add-to-queue, import, create-playlist and save-queue actions remain available from the top-strip overflow menu.
 - This layout still needs a physical-device screenshot check, particularly on devices with gesture navigation and nonstandard status-bar heights.
+
+
+## Compact Home empty states — 2026-12-22
+
+- Replaced the tall, multi-line empty playlist and recently-added cards with compact horizontal action rows.
+- Applied the same compact treatment to the empty album shelf so all three local shelves keep a consistent height and visual rhythm.
+- Each row keeps a short title, one supporting line, and a direct action; the entire row is keyboard/accessibility focusable and clickable.
+- Physical-device screenshot review remains required to confirm the row density, text wrapping, and tap target on the user's phone.

@@ -15,6 +15,12 @@ Record the following before testing:
 - Audio file format:
 - Result and notes:
 
+## Home feed visual density
+
+- [ ] Confirm empty album, playlist, and recently-added shelves use compact horizontal action rows rather than tall explanatory cards.
+- [ ] Confirm each empty-state action opens the correct destination or picker and the full row has an accessible label.
+- [ ] Confirm long empty-state subtitles wrap without clipping on a narrow portrait screen.
+
 ## Now Playing screen
 
 - [ ] Confirm the compact artwork size and tighter Now Playing layout on a narrow portrait device; empty-state art must not dominate the screen.

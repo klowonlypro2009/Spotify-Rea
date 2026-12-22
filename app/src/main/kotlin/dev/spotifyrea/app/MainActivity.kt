@@ -2045,9 +2045,72 @@ class MainActivity : Activity() {
             homeRows.addView(row)
         }
 
+        fun addCompactEmptyShelf(
+            symbol: String,
+            title: String,
+            subtitle: String,
+            actionLabel: String,
+            action: () -> Unit
+        ) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(9), dp(10), dp(9))
+                background = roundedBackground(Color.rgb(29, 29, 29), dp(9))
+                isClickable = true
+                isFocusable = true
+                contentDescription = "$title. $subtitle. $actionLabel"
+                setOnClickListener { action() }
+            }
+            row.addView(TextView(this).apply {
+                text = symbol
+                textSize = 21f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                background = roundedBackground(Color.rgb(48, 48, 48), dp(7))
+            }, LinearLayout.LayoutParams(dp(42), dp(42)))
+
+            val details = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), 0, dp(8), 0)
+            }
+            details.addView(TextView(this).apply {
+                text = title
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            details.addView(TextView(this).apply {
+                text = subtitle
+                textSize = 10f
+                setTextColor(Color.rgb(165, 165, 165))
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            row.addView(details, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(TextView(this).apply {
+                text = actionLabel + "  ›"
+                textSize = 11f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(30, 215, 96))
+                gravity = Gravity.CENTER
+            })
+            homeRows.addView(row, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+        }
+
         addShelfHeading("Popular albums and singles", "See all") { openLibraryMode("Albums") }
         if (albums.isEmpty()) {
-            addHomeEmptyMessage("Album shelves are built from embedded album tags in your local music.")
+            addCompactEmptyShelf(
+                symbol = "▣",
+                title = "No album tags yet",
+                subtitle = "Albums appear when your local tracks include album metadata.",
+                actionLabel = "Browse"
+            ) { openLibraryMode("Albums") }
         } else {
             val scroller = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
             val shelf = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -2098,31 +2161,12 @@ class MainActivity : Activity() {
         addShelfHeading("Featured playlists", "See all") { openLibraryMode("Playlists") }
         val userPlaylists = snapshot.playlists.filter { it.id != LIKED_SONGS_PLAYLIST_ID }
         if (userPlaylists.isEmpty()) {
-            val empty = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(14), dp(14), dp(14), dp(14))
-                background = roundedBackground(Color.rgb(29, 29, 29), dp(9))
-            }
-            empty.addView(TextView(this).apply {
-                text = "Your playlists live here"
-                textSize = 15f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.WHITE)
-            })
-            empty.addView(TextView(this).apply {
-                text = "Create a playlist from your local tracks."
-                textSize = 12f
-                setTextColor(Color.rgb(175, 175, 175))
-                setPadding(0, dp(4), 0, dp(8))
-            })
-            empty.addView(TextView(this).apply {
-                text = "Create playlist  →"
-                textSize = 12f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.rgb(30, 215, 96))
-                setOnClickListener { showCreatePlaylistDialog() }
-            })
-            homeRows.addView(empty)
+            addCompactEmptyShelf(
+                symbol = "♫",
+                title = "No playlists yet",
+                subtitle = "Create a playlist from your local tracks.",
+                actionLabel = "Create"
+            ) { showCreatePlaylistDialog() }
         } else {
             val scroller = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
             val shelf = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -2164,31 +2208,12 @@ class MainActivity : Activity() {
 
         addShelfHeading("Recently added", "See all") { openLibraryMode("By me") }
         if (snapshot.tracks.isEmpty()) {
-            val empty = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(14), dp(14), dp(14), dp(14))
-                background = roundedBackground(Color.rgb(29, 29, 29), dp(9))
-            }
-            empty.addView(TextView(this).apply {
-                text = "Your music starts here"
-                textSize = 16f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.WHITE)
-            })
-            empty.addView(TextView(this).apply {
-                text = "Add music from your phone to build your library."
-                textSize = 12f
-                setTextColor(Color.rgb(175, 175, 175))
-                setPadding(0, dp(5), 0, dp(10))
-            })
-            empty.addView(TextView(this).apply {
-                text = "Choose music  →"
-                textSize = 12f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.rgb(30, 215, 96))
-                setOnClickListener { openAudioPicker(REQUEST_IMPORT_LIBRARY) }
-            })
-            homeRows.addView(empty)
+            addCompactEmptyShelf(
+                symbol = "＋",
+                title = "No local music yet",
+                subtitle = "Add audio from your device to start your library.",
+                actionLabel = "Add music"
+            ) { openAudioPicker(REQUEST_IMPORT_LIBRARY) }
         } else snapshot.tracks.asReversed().take(8).forEach { track ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL

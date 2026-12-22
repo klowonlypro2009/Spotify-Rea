@@ -388,3 +388,10 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - The test placement fix landed in `a20a137235eaa54d44bb0a2e94f9e364a58b2ad9`. GitHub Actions run #96 (`50981234733`) passed all unit tests and debug APK assembly; the persistent preview publish job was skipped.
 - Drag reorder is implemented in the queue UI alongside the existing move-up/move-down controls. It is disabled while shuffle is active and guarded against invalid indexes.
 - The queue order remains owned by Media3; saving a custom user order across process restarts is not implemented. Physical-device gesture/scroll validation remains pending.
+
+
+## Playback snapshot hardening and Home visual density — 2026-12-22
+
+- Commit `75f12f00b7751da651377940843a036bd428bb09` hardened playback snapshot decoding: malformed boolean flags, unsupported repeat values, negative positions, invalid Base64 queue entries and blank queue entries now invalidate the snapshot rather than silently altering restored playback state. Added queue-order/current-index round-trip and malformed-state tests.
+- Commit `c3db6d252fd62c341632e5ff6d400d502430ee31` corrected the nullable assertion in the new restoration test. GitHub Actions run #99 (`50982150953`) passed unit tests and debug APK assembly; the preview publishing job was skipped. No APK was released.
+- The next visual pass replaces tall empty album/playlist/recent Home cards with compact horizontal action rows. The new UI still needs physical-device screenshot and tap-target validation.
