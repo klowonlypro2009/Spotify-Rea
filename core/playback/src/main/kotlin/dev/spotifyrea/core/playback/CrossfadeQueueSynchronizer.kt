@@ -54,6 +54,10 @@ object CrossfadeQueueSynchronizer {
     /**
      * Captures a stable queue/configuration snapshot from [source].
      *
+     * [queueRevision] is a service-owned generation. Increment it whenever queue membership/order,
+     * shuffle mode/order, repeat mode, or the selected next traversal item changes. Those settings
+     * can change the incoming item even when the MediaItem list itself is unchanged.
+     *
      * Returns null when there is no eligible next item, Repeat One is active, the queue is not a
      * one-window-per-item playlist, the full traversal cannot be reconstructed, or the active
      * player's reported next item disagrees with Timeline traversal.
