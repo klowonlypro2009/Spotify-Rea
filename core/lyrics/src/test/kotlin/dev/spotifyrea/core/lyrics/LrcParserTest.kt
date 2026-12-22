@@ -92,6 +92,21 @@ class LrcParserTest {
     }
 
     @Test
+    fun rejectsTimestampAndOffsetThatWouldOverflowLongMilliseconds() {
+        assertThrows(IllegalArgumentException::class.java) {
+            LrcParser.parse("[offset:600000]\n[153722867280912:00]Too far")
+        }
+    }
+
+    @Test
+    fun rejectsTooManyExpandedTimestampsOnOneSourceLine() {
+        val timestamps = "[00:01]".repeat(LrcParser.MAX_LINES + 1) + "Repeated"
+        assertThrows(IllegalArgumentException::class.java) {
+            LrcParser.parse(timestamps)
+        }
+    }
+
+    @Test
     fun enforcesSourceSizeLimit() {
         assertThrows(IllegalArgumentException::class.java) {
             LrcParser.parse("x".repeat(LrcParser.MAX_SOURCE_CHARS + 1))
