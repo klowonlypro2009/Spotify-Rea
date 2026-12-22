@@ -4451,9 +4451,16 @@ class MainActivity : Activity() {
                         active != null &&
                         active.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) &&
                         !active.shuffleModeEnabled &&
-                        index in 1 until active.mediaItemCount
+                        index in 0 until itemCount
                     ) {
-                        active.moveMediaItem(index, index - 1)
+                        val liveIndex = QueueEditPolicy.resolveIndex(
+                            (0 until active.mediaItemCount).map { active.getMediaItemAt(it).mediaId },
+                            mediaItem.mediaId,
+                            index
+                        )
+                        if (liveIndex != null && liveIndex > 0) {
+                            active.moveMediaItem(liveIndex, liveIndex - 1)
+                        }
                     }
                 },
                 queueActionLayout()
@@ -4470,10 +4477,16 @@ class MainActivity : Activity() {
                         active != null &&
                         active.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) &&
                         !active.shuffleModeEnabled &&
-                        index >= 0 &&
-                        index + 1 < active.mediaItemCount
+                        index in 0 until itemCount
                     ) {
-                        active.moveMediaItem(index, index + 1)
+                        val liveIndex = QueueEditPolicy.resolveIndex(
+                            (0 until active.mediaItemCount).map { active.getMediaItemAt(it).mediaId },
+                            mediaItem.mediaId,
+                            index
+                        )
+                        if (liveIndex != null && liveIndex < active.mediaItemCount - 1) {
+                            active.moveMediaItem(liveIndex, liveIndex + 1)
+                        }
                     }
                 },
                 queueActionLayout()
@@ -4489,9 +4502,14 @@ class MainActivity : Activity() {
                     if (
                         active != null &&
                         active.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) &&
-                        index in 0 until active.mediaItemCount
+                        index in 0 until itemCount
                     ) {
-                        active.removeMediaItem(index)
+                        val liveIndex = QueueEditPolicy.resolveIndex(
+                            (0 until active.mediaItemCount).map { active.getMediaItemAt(it).mediaId },
+                            mediaItem.mediaId,
+                            index
+                        )
+                        if (liveIndex != null) active.removeMediaItem(liveIndex)
                     }
                 },
                 queueActionLayout()
