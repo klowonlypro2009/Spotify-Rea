@@ -264,3 +264,6 @@ A Robolectric regression test also verifies that promoting the logical delegate 
 
 
 The command interceptor wraps nested Media3 queue operations with a re-entrancy guard. In particular, `handleReplaceMediaItems` may internally call add/remove handlers; the guard ensures one logical replace command emits only one `onQueueMutationRequested` callback and one queue-generation invalidation. A Robolectric regression test checks replacement of a queue item results in exactly one callback.
+
+
+The pair also installs a master-volume setter on the logical player itself. If the optional service command interceptor has not yet been installed, MediaSession volume calls still update the pair master volume rather than only the active delegate. Once the interceptor is installed, its volume callback takes precedence. In both cases the logical `getVolume()` returns the master setting while physical ExoPlayer volumes remain master × crossfade gain. This keeps the low-level pair correct both before and after coordinator attachment.
