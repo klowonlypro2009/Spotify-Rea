@@ -203,3 +203,14 @@ Because `pauseAtEndOfMediaItems` makes the outgoing player stop at the item boun
 On successful handoff, do not simply set the old player's pause-at-end property to false while its old queue is still installed. The pair manager should pause/stop and clear the old queue first, reset its pause-at-end flag, then populate it as the next standby player. On cancellation before successful handoff, restore outgoing gain and clear the boundary hold; if the player has already paused at the boundary, resume it only when the service's logical play intent is still true. Focus transient loss should pause/resume both players while keeping the hold; permanent focus loss should cancel the transition and clear the hold.
 
 Repeat One remains ineligible, so this boundary hold is never used to overlap the same item with itself.
+
+
+## Android audio-focus controller adapter prototype
+
+`core/playback/CrossfadeAudioFocusController.kt` now adapts `CrossfadeAudioFocusPolicy` to the Android API. It creates one reusable `AudioFocusRequest` with media/music attributes, delayed-gain support, a listener bound to the shared player handler, and `willPauseWhenDucked=false`. The same request instance is passed to both `requestAudioFocus` and `abandonAudioFocusRequest`. Public entry points enforce the same player looper, and the controller forwards pair-level play/pause commands only after focus is granted.
+
+The adapter deliberately selects platform automatic ducking: Android 8+ ducks every active player from the app and restores them without requiring an app callback when `willPauseWhenDucked=false`. Therefore it ignores `AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK` defensively rather than applying another manual attenuation. This avoids double-ducking the two ExoPlayers. Transient focus loss pauses the pair and preserves user intent; gain resumes; permanent loss pauses and abandons focus. Close is idempotent and abandons any outstanding request.
+
+This component is not wired into `PlaybackService`, and it does not create or control ExoPlayers. The future service must call `requestPlayback()` from the MediaSession play path immediately before starting the pair; both players must set `handleAudioFocus=false` and receive the pair commands through the same handler. API 35+ requires the app to be topmost or running a foreground service when it requests focus. Android guidance: https://developer.android.com/media/optimize/audio-focus.
+
+Robolectric tests cover granted/delayed/failed requests, shared request identity on abandon, transient loss/regain, automatic duck behavior, pause cancellation of delayed gain, and idempotent close. Physical interruption behavior still requires device validation.
