@@ -73,12 +73,15 @@ class PlaybackService : MediaSessionService() {
             publishAudioEffectSessionActions(
                 audioEffectSessionPolicy.onAudioSessionIdChanged(audioSessionId)
             )
+            playbackEngine?.sessionPlayer?.let(::updateAudioEffectSessionPlaybackState)
         }
 
-        override fun onIsPlayingChanged(isPlaying: Boolean) {
-            publishAudioEffectSessionActions(
-                audioEffectSessionPolicy.onPlaybackActiveChanged(isPlaying)
-            )
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            playbackEngine?.sessionPlayer?.let(::updateAudioEffectSessionPlaybackState)
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            playbackEngine?.sessionPlayer?.let(::updateAudioEffectSessionPlaybackState)
         }
     }
 
@@ -280,6 +283,17 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+
+    private fun updateAudioEffectSessionPlaybackState(player: Player) {
+        // Open during buffering once play is requested, so compatible effects are ready
+        // before audio starts. Keep the session open across brief buffering transitions.
+        val active = player.playWhenReady &&
+            player.playbackState != Player.STATE_IDLE &&
+            player.playbackState != Player.STATE_ENDED
+        publishAudioEffectSessionActions(
+            audioEffectSessionPolicy.onPlaybackActiveChanged(active)
+        )
+    }
 
     private fun publishAudioEffectSessionActions(actions: List<AudioEffectSessionPolicy.Action>) {
         actions.forEach { action ->
