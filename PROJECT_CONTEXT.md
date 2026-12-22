@@ -867,3 +867,10 @@ These findings establish subsystem components and schema shapes, not successful 
 - Confirmed strategy values include backend-advised, best-matching, cached, offlined, and local-file modes. Enum labels do not provide numeric bitrate mappings or prove a given quality tier was played.
 - The `p/nki0` adapter consumes player quality and source context; `p/arg1` also checks the current tier. These are active consumption call paths, but exact UI strings and delivered kbps remain unverified.
 - Spotify REA continues to show actual Media3 decoder-reported format for local files rather than pretending to support Spotify streaming-quality tiers.
+
+
+### Fullscreen synced lyrics reader — 2026-12-22
+
+- Added a fullscreen reader opened from Now Playing when a valid local LRC is loaded. It is a recycled ListView, not a LinearLayout containing one TextView for every line, to keep long files bounded in view allocation.
+- The fullscreen surface uses the same parsed/manual-offset timeline as the inline renderer. It highlights the active line, scrolls when the active index changes, and seeks to an adjusted line timestamp when tapped without forcing playback to start.
+- The view closes on track change and Activity destruction; device testing is still required for rotation/recreation, TalkBack, large files, and timing responsiveness.
