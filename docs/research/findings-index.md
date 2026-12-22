@@ -157,3 +157,8 @@ A further trace found a feature-specific stream adapter: p/ao6.f() seeds a Behav
 ### PlayerError reason-to-category classifier
 
 A separate PlayerError classifier (p/yhy0) converts error enums plus reason tokens into internal numeric categories and retains the relevant context or track URI. It explicitly distinguishes offline/unplayable states, user capping, not-available, user-streaming-disallowed, age/explicit-content filters, local-file-not-found, skip-next restriction, all-tracks-unplayable, video restriction/error cases, TIMEOUT, and a specific playback-error reason. The numeric categories are internal mappings; user-facing resource text was not resolved. This is error classification/presentation data, not retry evidence.
+
+
+### PlayerError protocol conversion fields
+
+The protobuf-to-PlayerError converter maps the typed error enum, then conditionally copies track_uri, context_uri, view_uri and interaction_id from the event data map. It takes reasons when present and otherwise falls back to playback_error. This establishes the data shape used by the feature-specific error stream; it does not establish the live contents of any server event.
