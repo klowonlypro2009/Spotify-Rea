@@ -8,7 +8,7 @@
 
 The archive contains 4,623 entries, including 1,835 XML layout paths across default and qualifier-specific resource directories. The count includes variants such as `layout-v33`, `layout-v31`, `layout-land`, and width/height-qualified layouts; it is not a count of unique screens.
 
-The XML files are Android binary XML, not plain text. This pass decoded the binary string pools and element/attribute records for selected layouts. Resource IDs such as `@0x7f0b...` and `@0x7f070...` remain unresolved because the corresponding resource table was not decoded in this pass. Runtime inflation, dynamically attached children, Compose content, and screenshot appearance are not established solely by these XML records.
+The XML files are Android binary XML, not plain text. The selected-layout pass decoded their element/attribute records and consulted `resources.arsc` to resolve primary IDs plus most referenced layout, dimension, and style names. That targeted resolution is not a full resolution of every ID across all 1,650 layout basenames: some theme/value references, runtime-inflated children, and Compose trees remain unresolved. The supplied archive is a resource bundle rather than a complete screen-capture set, so it does not by itself establish pixel-accurate screen appearance or runtime visibility.
 
 ### 1.1 Archive-wide resource census
 
@@ -54,6 +54,22 @@ There are also artist collection/header/facts/event resources, episode and podca
 No layout filename containing `lyrics` was found under the inspected `res/layout*/` paths. However, the DEX contains a dedicated LyricsFullscreenPageActivity for route lyrics/fullscreen; it constructs a CoordinatorLayout and delegates page content to a lyrics page element factory, so the fullscreen lyrics page is dynamically composed rather than represented by a same-named layout XML. Separate transcript NPV/list layouts are also present, but transcript/read-along models are not the same as music-lyrics models.
 
 The filename token `radio` appears in 71 layout paths, but this set includes generic Android radio-button and generated radio-row/column templates. That count is not evidence of a live music-radio product feature.
+
+### 3.1 Broader screen and media families present in the resource names
+
+- **Home and discovery feeds:** `funkis_home`, follow/watch-feed layouts, endless-feed cards and overlays, discovery loading/empty states, and live-event feed headers/cards.
+- **Search and browse:** autocomplete, search history, filters/sort sheets, errors/empty states, and dedicated result rows for music and non-music entities. Search resources include track, album, artist, playlist, profile, show, episode, audiobook, and concert result families.
+- **Music/library entities:** artist details/biography/gallery/picks/merch/events; album and prerelease pages; track lists, track details, playback badges, playlist headers/cards, collection/artist surfaces, and playlist collaboration states.
+- **Podcasts and audiobooks:** podcast discovery/charts, show settings and licensing surfaces, episode rows/cards/descriptions, continue-listening, auto-download settings, subscription dialogs, audiobook checkout and capped-content bottom sheets.
+- **Video and Canvas:** Canvas image/video content, music-video cards and labels, video-first page layouts in portrait and landscape, full-screen video scene, video controls overlays, preview surfaces, and generic video containers.
+- **Live events:** concert campaign/entity/gallery pages, artist events, live-event feed cards, tour disclosures/cards, venue pages, and ticket-finding surfaces.
+- **Social and creator:** Blend editing/invitation/story layouts, profile and avatar-edit surfaces, comments/replies, creator/artist biography and registered-artist layouts, and group/member invitation components.
+- **Accounts and commerce:** login and SSO fragments, account linking/switching, age assurance, premium offer/benefit layouts, checkout pages, help/browser webviews, and partner-account error states.
+- **Connected-device surfaces:** Connect dialog, device-name label, remote-volume widget transitions, Android Auto app descriptor/icon assets, and device-category illustration resources. These complement the separate Smali evidence for Cast/media-route/Android Auto service components but do not prove a successful remote session.
+
+These are layout/resource families identified by name and structure, not a list of verified live product features on the modified APK. Several families may be SDK templates, generated UI, experiments, hidden flows, or resources inactive in this specimen. For instance, a high count of `radio_*` resources is dominated by radio-button widgets and generated templates; it cannot be used as evidence that music radio is available.
+
+
 
 ## 4. Spotify REA comparison
 
