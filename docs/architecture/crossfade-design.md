@@ -13,9 +13,11 @@ Crossfade is not merely a fade on the current player's volume. A true crossfade 
 ## Media3 research
 
 - The Media3 repository's fade/crossfade request remains open as of this review: https://github.com/androidx/media/issues/2
-- A Media3 contributor explained that buffering audio in an `AudioProcessor` can delay a normal end-of-stream fade, but cannot reliably react to immediate pause/skip because the relevant audio may already have passed through the processor. The same discussion describes an experiment with two ExoPlayer instances inside a `ForwardingPlayer`; it is a community experiment, not a supported crossfade API or a production recipe. See https://github.com/androidx/media/issues/2#issuecomment-2284933551 and the issue activity.
+- A Media3 contributor explained that buffering audio in an `AudioProcessor` can delay a normal end-of-stream fade, but cannot reliably react to immediate pause/skip because the relevant audio may already have passed through the processor. The same discussion describes an experiment with two ExoPlayer instances inside a `ForwardingPlayer`; it is a community experiment, not a supported crossfade API or a production recipe. See https://github.com/androidx/media/issues/2#issuecomment-2242577674 and the two-player experiment at https://github.com/androidx/media/issues/2#issuecomment-2433466622.
 - A separate Media3 discussion about smooth switching describes multiple players as a possible workaround, while noting clock alignment and switching complexity: https://github.com/androidx/media/issues/2581
 - Media3's `AudioSink` is the audio-buffer output boundary; Spotify REA currently supplies a custom `DefaultAudioSink` with its ten-band equalizer processor. Replacing or copying the sink would put a core, already-working audio path at risk. API reference: https://developer.android.com/reference/androidx/media3/exoplayer/audio/AudioSink
+
+A concrete community implementation is the merged [react-native-track-player crossfade PR #38](https://github.com/lovegaoshi/react-native-track-player/pull/38). It rotates two ExoPlayer instances and uses a custom two-player `ForwardingPlayer` plus explicit preloading/switch operations. This demonstrates the size of the adaptation required; it is not a supported Media3 feature or evidence of reliability on Spotify REA's target devices.
 
 These sources do not establish that dual-player crossfade will work reliably on all supported Android devices. They justify a prototype, not a production integration.
 

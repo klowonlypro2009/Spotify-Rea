@@ -492,8 +492,9 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 
 - Added a pure Kotlin SmartShufflePolicy that keeps the currently playing queue index first, randomizes the remaining indices using a reproducible seed, and guarantees every queue index appears exactly once in a cycle. Added JVM tests for empty/single queues, current-item anchoring, full-permutation coverage, invalid current indices, and seed determinism.
 - Added a service-trusted MediaSession custom command. Media3PlaybackEngine applies the tested policy using Media3's ShuffleOrder.DefaultShuffleOrder; the Activity's shuffle control now requests Smart Shuffle rather than directly toggling Media3's default order.
-- Queue restoration and MediaSession playback resumption regenerate the order after the queue exists, anchored at the saved current item. The service remains the player owner; no Activity-side queue mirror was introduced.
-- GitHub Actions run #113 (`50988016482`) passed unit tests and debug APK assembly for commit `626a96c770cf46c341f414f20b659fa1984f2813`; the preview-publishing job was skipped. Physical-device validation remains required for full-cycle traversal, appended tracks, queue edits during shuffle, Repeat All behavior, and service recreation.
+- Playback snapshot v2 now stores the exact complete shuffle traversal. Service and Activity restoration remap the stored order to the actually restored queue (including the case where unavailable URI entries are omitted) and resume at the stored current item. Legacy v1 snapshots without the order remain readable and start a new cycle anchored at the saved current track.
+- Queue membership/order changes while shuffle is on intentionally start a fresh complete cycle from the active track to avoid stale indexes. The service-owned Media3 player remains the source of truth; there is no Activity-side queue mirror.
+- CI run #113 (`50988016482`) passed the first Smart Shuffle implementation; CI run #116 (`50988664700`) passed the Media3 forward/backward traversal test. The new snapshot v2 persistence/restoration integration is pending CI. Physical-device validation remains required for full-cycle traversal, queue edits, Repeat All, append/remove during shuffle, and service recreation.
 - No preview APK was published, no release tag was moved, and no release workflow was dispatched.
 
 
@@ -509,3 +510,11 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 
 - Added a second-level JVM test using Media3's actual `ShuffleOrder.DefaultShuffleOrder`. It checks the cycle starts on the playing queue item, visits every queue index exactly once in the forward direction, reaches Media3's end sentinel, and returns the exact reverse traversal through previous-index calls.
 - This supplements the pure `SmartShufflePolicy` tests; run #113 already validated the first implementation. The new test/build result is pending in the next CI run.
+
+
+## Smart Shuffle snapshot v2 and restoration review — 2026-12-22
+
+- The full shuffled index permutation is persisted in playback snapshot v2. The decoder accepts legacy v1 snapshots and rejects a malformed v2 permutation rather than silently using a partial or duplicate order.
+- The Activity and MediaSession resumption paths preserve the saved current item, position, and order while mapping old queue indexes to the filtered restored queue. If a queue URI is unavailable, the current position resets only when the saved current URI itself could not be restored.
+- The engine detects queue membership/order changes while shuffle is active and starts a fresh cycle from the active item. This behavior avoids stale index permutations but must still be verified against real queue mutation and player event ordering on device.
+- The latest combined implementation commit is `3cc77bee490489f87775213a4a6c5c7356671bdc`; CI run #118 is being used to validate the snapshot v2 codec, restoration wiring, and debug APK assembly.
