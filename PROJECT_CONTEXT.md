@@ -851,3 +851,11 @@ These findings are documented in research section 5.9. Spotify REA already has a
 Static Smali shows an app-specific SpotifyMediaRouteProviderService with dependency injection, handler callback cleanup, service-plugin teardown and superclass lifecycle calls. CastOptionsProvider creates Google Cast configuration, with new and legacy output-switcher options; its additional-session-provider list is empty in the inspected method. ConnectMessages.StateResponse and its Device/OutputPeripheral models describe device connection, local playback, active/backend-sync flags, capabilities, device identity/presentation, group membership and output peripherals. ArtisanalCastGroupControlSnapshot and ArtisanalCastGroupControlMemberVolumeRequest describe group state and per-endpoint volume. AndroidAutoService extends an AndroidX Car App base and has dependency/idle-manager lifecycle setup. Connect-dialog/device-label layouts and device-category art are present.
 
 These findings establish subsystem components and schema shapes, not successful device discovery, connection, remote playback, exact endpoint authentication, or car-screen functionality. REA remains local Media3 playback. Remote device handoff and group playback are explicitly not implemented until a supported SDK/provider and authorized source are selected; no Spotify private protocol or credentials are used.
+
+
+### Per-track synced lyric calibration — 2026-12-22
+
+- Added pure `LyricsOffsetPolicy` with ±600,000 ms bounds, 250 ms UI steps, clamping, stable timestamp ordering, and saturating arithmetic. Unit tests cover positive/negative adjustment, zero clamping, stable ties, limits, and overflow.
+- Now Playing exposes −250 ms / +250 ms / Reset controls only after valid local LRC is available. Manual offset is layered on top of the LRC metadata offset; the stored source text is not modified.
+- Per-track offsets are stored in private SharedPreferences under a SHA-256-derived media-URI key. Switching tracks restores the corresponding offset. Malformed preference values safely default to zero.
+- Physical-device checks for perceived timing, persistence, small-screen layout, and rapid track switching are required before marking the UI validated.
