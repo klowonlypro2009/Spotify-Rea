@@ -14,7 +14,7 @@ The AudioEffectSessionPolicy coordinates the platform session identifier and pla
 - A missing/non-positive ID never produces an open action.
 - Service teardown closes any still-published session and is idempotent.
 
-PlaybackService translates these actions to Android's AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION and ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION broadcasts. Both broadcasts include the application package and session ID. The open action also identifies the content as music.
+PlaybackService translates these actions to Android's AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION and ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION broadcasts. Both broadcasts include the application package and session ID. The open action also identifies the content as music. The same service keeps the latest positive session ID in its playback-statistics response, and the diagnostics panel displays it beside the connected output and mixer information.
 
 This is a handoff to compatible external effect-control applications; it does not create or configure a vendor equalizer itself. Devices without a compatible effect controller may simply have no receiver for the broadcasts. REA's own ten-band PCM equalizer remains independent.
 
