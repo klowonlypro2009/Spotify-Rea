@@ -703,7 +703,7 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Added Robolectric tests for Play/Pause interception (neither ExoPlayer starts until coordinator action), Stop, seek/queue events, repeat/shuffle/settings events, transparent fallback, and master-volume persistence when crossfade gains change.
 - No service coordinator/interceptor installation or audible Crossfade integration has been added yet. The next coordinator should route Play/Pause/Stop through `CrossfadeAudioFocusController`, pair methods, cancel on seek/queue changes, increment revision for repeat/shuffle, mirror speed/track selection, and route volume to `pair.setMasterVolume`.
 
-- Added a Robolectric regression test that confirms delegate promotion changes `currentMediaItem` but does not emit `onMediaItemTransition`. The future service coordinator must explicitly invoke one logical handoff callback after promotion to update metadata, Sleep Timer transition handling, and queue snapshot persistence exactly once.
+- Added a Robolectric regression test that confirms delegate promotion changes `currentMediaItem` and delivers one `onMediaItemTransition` after the shared application looper dispatches queued events. Tests must drain the looper before asserting listener delivery; coordinator must not synthesize a duplicate transition. End-to-end service Sleep Timer behavior remains an integration test.
 
 - Queue command interception uses a re-entrancy guard because Media3 implements Replace Media Items using add/remove hooks. One public replacement now emits one queue invalidation callback; a Robolectric regression test verifies it.
 
