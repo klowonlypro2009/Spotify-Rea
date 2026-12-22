@@ -3,6 +3,8 @@ package dev.spotifyrea.app
 import android.net.Uri
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.media.audiofx.AudioEffect
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -16,6 +18,7 @@ import androidx.media3.session.SessionResult
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import dev.spotifyrea.core.playback.AudioEffectSessionPolicy
 import dev.spotifyrea.core.playback.Media3PlaybackEngine
 import dev.spotifyrea.core.playback.SleepTimerPolicy
 import dev.spotifyrea.core.playback.PlaybackSpeedPolicy
@@ -32,6 +35,7 @@ class PlaybackService : MediaSessionService() {
     private var pendingResumeSmartShuffle = false
     private var pendingResumeShuffleOrder: IntArray? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val audioEffectSessionPolicy = AudioEffectSessionPolicy()
     private val sleepTimerPreferences by lazy {
         getSharedPreferences(SLEEP_TIMER_PREFERENCES, MODE_PRIVATE)
     }
@@ -61,6 +65,21 @@ class PlaybackService : MediaSessionService() {
             }
         }
     }
+    private val audioEffectSessionListener = object : Player.Listener {
+        @OptIn(UnstableApi::class)
+        override fun onAudioSessionIdChanged(audioSessionId: Int) {
+            publishAudioEffectSessionActions(
+                audioEffectSessionPolicy.onAudioSessionIdChanged(audioSessionId)
+            )
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            publishAudioEffectSessionActions(
+                audioEffectSessionPolicy.onPlaybackActiveChanged(isPlaying)
+            )
+        }
+    }
+
     private val snapshotListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             if (pendingResumeSmartShuffle && player.mediaItemCount > 0) {
@@ -251,6 +270,7 @@ class PlaybackService : MediaSessionService() {
         restoreNextItemPreloading(engine)
         player.addListener(metadataListener)
         player.addListener(snapshotListener)
+        player.addListener(audioEffectSessionListener)
         mediaSession = MediaSession.Builder(this, player).setCallback(sessionCallback).build()
         restoreSleepTimer()
         enrichActiveMediaItem(player.currentMediaItem)
@@ -258,6 +278,23 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+
+    private fun publishAudioEffectSessionActions(actions: List<AudioEffectSessionPolicy.Action>) {
+        actions.forEach { action ->
+            val opening = action.type == AudioEffectSessionPolicy.ActionType.OPEN
+            val intent = Intent(
+                if (opening) AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION
+                else AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION
+            )
+                .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
+                .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, action.audioSessionId)
+            if (opening) {
+                intent.putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+            }
+            // An optional system effect controller must never be able to interrupt playback.
+            runCatching { sendBroadcast(intent) }
+        }
+    }
 
     private fun buildPlaybackStats(): Bundle {
         val player = playbackEngine?.sessionPlayer
@@ -570,8 +607,12 @@ class PlaybackService : MediaSessionService() {
         persistPlaybackSnapshot()
         mainHandler.removeCallbacks(snapshotWriter)
         sleepTimerHandlerCleanup()
-        playbackEngine?.sessionPlayer?.removeListener(metadataListener)
-        playbackEngine?.sessionPlayer?.removeListener(snapshotListener)
+        playbackEngine?.sessionPlayer?.let { player ->
+            player.removeListener(metadataListener)
+            player.removeListener(snapshotListener)
+            player.removeListener(audioEffectSessionListener)
+        }
+        publishAudioEffectSessionActions(audioEffectSessionPolicy.close())
         metadataExecutor.shutdownNow()
         pendingMediaIds.clear()
         resolvedMediaIds.clear()
