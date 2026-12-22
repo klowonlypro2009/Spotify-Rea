@@ -159,6 +159,9 @@ class MainActivity : Activity() {
     private val catalogExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "music-catalog-search").apply { isDaemon = true }
     }
+    private val catalogMatchExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "catalog-local-match").apply { isDaemon = true }
+    }
     private val musicBrainzCatalog by lazy { MusicBrainzCatalog() }
     private val metadataResolver by lazy { LocalTrackMetadataResolver(applicationContext) }
     private val progressHandler = Handler(Looper.getMainLooper())
@@ -247,7 +250,9 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         metadataRequestId++
         catalogRequestId++
+        catalogDetailRequestId++
         catalogExecutor.shutdownNow()
+        catalogMatchExecutor.shutdownNow()
         metadataIndexExecutor.shutdownNow()
         artworkExecutor.shutdownNow()
         pendingMetadataUris.clear()
@@ -1803,6 +1808,9 @@ class MainActivity : Activity() {
     }
 
     private fun addCatalogRecordingLocalMatches(detail: MusicBrainzDetail) {
+        val matchRows = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
         catalogDetailContent.addView(sectionHeading("Possible matches in your library").apply {
             textSize = 18f
             setPadding(0, dp(14), 0, dp(4))
@@ -1813,81 +1821,133 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(145, 145, 145))
             setPadding(0, 0, 0, dp(8))
         })
-
-        val tracks = libraryStore.snapshot().tracks
-        if (tracks.isEmpty()) {
-            addCatalogDetailEmpty("Import local audio to see possible matches here.")
-            return
+        val progress = TextView(this).apply {
+            text = "Checking your local library…"
+            textSize = 12f
+            setTextColor(Color.rgb(160, 160, 160))
+            setPadding(0, dp(4), 0, dp(10))
         }
-        val matches = MusicBrainzLocalMatchPolicy.rank(tracks, detail)
-        if (matches.isEmpty()) {
-            addCatalogDetailEmpty("No likely local matches were found. Your files have not been changed.")
-            return
-        }
+        matchRows.addView(progress)
+        catalogDetailContent.addView(matchRows)
 
-        matches.forEach { match ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(8), 0, dp(8))
-                isClickable = true
-                isFocusable = true
-                setOnClickListener {
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle(match.track.displayTitle)
-                        .setMessage(
-                            "Estimated match score: ${match.score}/100 · ${match.confidence.label}\n\n" +
-                                "This is only a suggestion. It does not change the file's tags or link it permanently. " +
-                                "Choose Play local file to listen to this file."
+        val requestId = catalogDetailRequestId
+        catalogMatchExecutor.execute {
+            val loaded = runCatching {
+                val tracks = libraryStore.snapshot().tracks
+                tracks to MusicBrainzLocalMatchPolicy.rank(tracks, detail)
+            }
+            mainExecutor.execute {
+                if (
+                    isFinishing || isDestroyed ||
+                    requestId != catalogDetailRequestId ||
+                    currentPage != "catalogDetail"
+                ) return@execute
+
+                matchRows.removeAllViews()
+                loaded.onSuccess { (tracks, matches) ->
+                    when {
+                        tracks.isEmpty() -> addCatalogLocalMatchMessage(
+                            matchRows,
+                            "Import local audio to see possible matches here."
                         )
-                        .setPositiveButton("Play local file") { _, _ ->
-                            startQueue(listOf(Uri.parse(match.track.uri)))
+                        matches.isEmpty() -> addCatalogLocalMatchMessage(
+                            matchRows,
+                            "No likely local matches were found. Your files have not been changed."
+                        )
+                        else -> matches.forEach { match ->
+                            addCatalogLocalMatchRow(matchRows, match)
                         }
-                        .setNegativeButton("Cancel", null)
-                        .show()
+                    }
+                }.onFailure {
+                    addCatalogLocalMatchMessage(
+                        matchRows,
+                        "Local files could not be checked. Your library has not been changed.",
+                        Color.rgb(215, 145, 145)
+                    )
                 }
             }
-            val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        }
+    }
+
+    private fun addCatalogLocalMatchMessage(
+        target: LinearLayout,
+        message: String,
+        color: Int = Color.rgb(160, 160, 160)
+    ) {
+        target.addView(TextView(this).apply {
+            text = message
+            textSize = 12f
+            setTextColor(color)
+            setPadding(0, dp(4), 0, dp(10))
+        })
+    }
+
+    private fun addCatalogLocalMatchRow(
+        target: LinearLayout,
+        match: MusicBrainzLocalMatch
+    ) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, dp(8))
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Possible match: ${match.track.displayTitle}, estimated score ${match.score} percent"
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle(match.track.displayTitle)
+                    .setMessage(
+                        "Estimated match score: ${match.score}/100 · ${match.confidence.label}\n\n" +
+                            "This is only a suggestion. It does not change the file's tags or link it permanently. " +
+                            "Choose Play local file to listen to this file."
+                    )
+                    .setPositiveButton("Play local file") { _, _ ->
+                        startQueue(listOf(Uri.parse(match.track.uri)))
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+        }
+        val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        details.addView(TextView(this).apply {
+            text = match.track.displayTitle
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        val secondary = listOfNotNull(
+            match.track.artist?.takeIf(String::isNotBlank),
+            match.track.album?.takeIf(String::isNotBlank)
+        ).joinToString(" · ")
+        if (secondary.isNotBlank()) {
             details.addView(TextView(this).apply {
-                text = match.track.displayTitle
-                textSize = 13f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.WHITE)
+                text = secondary
+                textSize = 10f
+                setTextColor(Color.rgb(150, 150, 150))
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
             })
-            val secondary = listOfNotNull(
-                match.track.artist?.takeIf(String::isNotBlank),
-                match.track.album?.takeIf(String::isNotBlank)
-            ).joinToString(" · ")
-            if (secondary.isNotBlank()) {
-                details.addView(TextView(this).apply {
-                    text = secondary
-                    textSize = 10f
-                    setTextColor(Color.rgb(150, 150, 150))
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                })
-            }
-            row.addView(details, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(TextView(this).apply {
-                text = "${match.score}%"
-                textSize = 12f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(
-                    when (match.confidence) {
-                        MusicBrainzMatchConfidence.HIGH -> Color.rgb(30, 215, 96)
-                        MusicBrainzMatchConfidence.MEDIUM -> Color.rgb(225, 190, 85)
-                        MusicBrainzMatchConfidence.LOW -> Color.rgb(175, 175, 175)
-                    }
-                )
-                setPadding(dp(8), 0, dp(4), 0)
-            })
-            catalogDetailContent.addView(row)
-            catalogDetailContent.addView(View(this).apply {
-                setBackgroundColor(Color.rgb(38, 38, 38))
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
         }
+        row.addView(details, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(TextView(this).apply {
+            text = "${match.score}%"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(
+                when (match.confidence) {
+                    MusicBrainzMatchConfidence.HIGH -> Color.rgb(30, 215, 96)
+                    MusicBrainzMatchConfidence.MEDIUM -> Color.rgb(225, 190, 85)
+                    MusicBrainzMatchConfidence.LOW -> Color.rgb(175, 175, 175)
+                }
+            )
+            setPadding(dp(8), 0, dp(4), 0)
+        })
+        target.addView(row)
+        target.addView(View(this).apply {
+            setBackgroundColor(Color.rgb(38, 38, 38))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
     }
 
     private fun addCatalogReleaseRow(release: MusicBrainzRecordingRelease) {

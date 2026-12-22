@@ -199,3 +199,5 @@ Do not upload private audio files, account tokens, or personally identifying med
 - [ ] Confirm overflow options still add to queue, edit, rename, and delete (with confirmation) correctly.
 
 - [ ] With at least 50 saved playlists, open the Playlists view and confirm collage rendering remains responsive and does not repeatedly reload the library snapshot.
+
+- [ ] Open and switch between recording details with a large local library; confirm the screen remains responsive and stale match suggestions never appear on the wrong recording.

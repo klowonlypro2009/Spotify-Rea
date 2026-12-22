@@ -424,3 +424,10 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Playlist collage rendering now reuses the single `LocalLibrarySnapshot` already obtained by `renderLibrary()`. It builds one URI-to-track lookup per render and passes that map to every row.
 - This avoids reopening and decoding the library store once for each playlist. Artwork files are still decoded asynchronously by the existing single-thread artwork executor.
 - The optimization is pending CI. Device performance with a large library remains part of manual validation.
+
+
+## Catalog local-match responsiveness fix — 2026-12-22
+
+- The recording detail page previously loaded the library snapshot and ranked every local candidate synchronously on the UI thread. This has been moved to a dedicated `catalog-local-match` executor.
+- The page now displays a short loading status while the snapshot and similarity ranking run in the background. Results are applied only if the same catalog detail request is still active and visible; stale results from previous detail pages are ignored.
+- The matcher remains read-only and still requires explicit user confirmation before playing the chosen local file. This change is pending CI and large-library device validation.
