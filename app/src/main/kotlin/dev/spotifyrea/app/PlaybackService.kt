@@ -36,6 +36,7 @@ class PlaybackService : MediaSessionService() {
     private var pendingResumeShuffleOrder: IntArray? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val audioEffectSessionPolicy = AudioEffectSessionPolicy()
+    private var currentAudioSessionId = 0
     private val sleepTimerPreferences by lazy {
         getSharedPreferences(SLEEP_TIMER_PREFERENCES, MODE_PRIVATE)
     }
@@ -68,6 +69,7 @@ class PlaybackService : MediaSessionService() {
     private val audioEffectSessionListener = object : Player.Listener {
         @OptIn(UnstableApi::class)
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
+            currentAudioSessionId = audioSessionId.takeIf { it > 0 } ?: 0
             publishAudioEffectSessionActions(
                 audioEffectSessionPolicy.onAudioSessionIdChanged(audioSessionId)
             )
@@ -300,6 +302,9 @@ class PlaybackService : MediaSessionService() {
         val player = playbackEngine?.sessionPlayer
         val result = Bundle().apply { putBoolean(STATS_AVAILABLE, player != null) }
         if (player == null) return result
+        currentAudioSessionId.takeIf { it > 0 }?.let {
+            result.putInt(STATS_AUDIO_SESSION_ID, it)
+        }
 
         val uri = player.currentMediaItem?.localConfiguration?.uri
         result.putString(STATS_SOURCE, when (uri?.scheme) {
@@ -613,6 +618,7 @@ class PlaybackService : MediaSessionService() {
             player.removeListener(audioEffectSessionListener)
         }
         publishAudioEffectSessionActions(audioEffectSessionPolicy.close())
+        currentAudioSessionId = 0
         metadataExecutor.shutdownNow()
         pendingMediaIds.clear()
         resolvedMediaIds.clear()
@@ -641,6 +647,7 @@ class PlaybackService : MediaSessionService() {
         const val ACTION_GET_PLAYBACK_STATS = "dev.spotifyrea.action.GET_PLAYBACK_STATS"
 
         private const val STATS_AVAILABLE = "stats_available"
+        private const val STATS_AUDIO_SESSION_ID = "stats_audio_session_id"
         private const val STATS_SOURCE = "stats_source"
         private const val STATS_MIME = "stats_mime"
         private const val STATS_CONTAINER = "stats_container"
