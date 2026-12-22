@@ -238,3 +238,12 @@ Applying a snapshot clears the standby queue, disables its prior shuffle/repeat 
 JVM tests cover sequential traversal, a shuffle permutation with the current item in the middle, Repeat All wraparound, Repeat One bypass, final item with Repeat Off, single-item queues, malformed traversal, actual-next-index mismatch, and Robolectric mirroring into a real standby ExoPlayer including queue, shuffle, repeat, speed, playlist metadata, audio attributes and skip-silence state.
 
 This is still an isolated queue synchronization component. It is not yet invoked by `PlaybackService`, does not run the transition machine, and does not make Crossfade audible. Queue revision ownership, MediaSession metadata/snapshot handoff and device audio validation remain service-integration tasks.
+
+
+## Arm after standby preparation when the next duration is not pre-indexed
+
+The current local-library model stores display name/title/artist/album/artwork but not track duration. A newly installed standby queue therefore cannot always provide a next-item duration before it is prepared. The transition state machine now exposes `armPrepared(request, queueRevision, currentMediaId, nextMediaId)`: the service coordinator first synchronizes the exact queue/shuffle traversal, prepares standby, waits for `STATE_READY`, reads the active and standby players' measured durations, and only then builds `CrossfadePolicy.Request` and arms the overlap. `armPrepared` enters READY without emitting another `PrepareIncoming` command.
+
+This method requires the previous transition to be idle or completed; the coordinator must explicitly cancel and execute any prior cleanup before replacing the prepared standby item. It returns null for unknown/invalid durations or an ineligible queue boundary, and the caller must clear the standby preload and allow normal playback. It rejects identical current/next IDs and stale/negative queue revisions. Do not estimate duration from title, file size, or remote catalog metadata. If the current item changes or the queue/repeat/shuffle generation changes while standby is preparing, discard the stale standby snapshot rather than arming it.
+
+This two-phase path complements the existing `arm()` path for callers that already have both durations. The state machine tests cover READY arming without duplicate preparation, measured next-duration clamping, unknown-duration bypass, and rejection when another transition is pending. No service wiring or audible crossfade is added here.

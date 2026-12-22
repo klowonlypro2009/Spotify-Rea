@@ -114,6 +114,7 @@ class CrossfadeTransitionMachine {
         require(queueRevision >= 0L) { "queueRevision must not be negative" }
         require(currentMediaId.isNotBlank()) { "currentMediaId must not be blank" }
         require(nextMediaId.isNotBlank()) { "nextMediaId must not be blank" }
+        require(currentMediaId != nextMediaId) { "current and next media IDs must differ" }
 
         val cleanup = cancel()
         val window = CrossfadePolicy.window(request) ?: return cleanup
@@ -138,6 +139,60 @@ class CrossfadeTransitionMachine {
             mediaId = nextMediaId,
             queueIndex = request.nextIndex
         )
+    }
+
+
+    /**
+     * Arms a transition when the standby player has already been prepared and reached READY.
+     *
+     * This path is intended for local media whose duration is not present in library metadata:
+     * the coordinator mirrors and prepares the actual next item first, reads its measured duration,
+     * then builds [CrossfadePolicy.Request] and arms the fade with both durations known.
+     *
+     * Unlike [arm], this method does not emit [Command.PrepareIncoming]. It requires any prior
+     * transition to have been cancelled or completed, so its plan cannot accidentally cancel a
+     * newly prepared standby source. Returns the new transition ID, or null when the measured
+     * durations/queue boundary are not crossfade-eligible. When null is returned, the coordinator
+     * must leave normal playlist playback alone and clear the standby preload.
+     *
+     * [queueRevision] must match the snapshot used to prepare the standby item and must advance
+     * whenever queue membership/order, repeat mode, shuffle mode/order, or next traversal changes.
+     */
+    fun armPrepared(
+        request: CrossfadePolicy.Request,
+        queueRevision: Long,
+        currentMediaId: String,
+        nextMediaId: String
+    ): Long? {
+        require(queueRevision >= 0L) { "queueRevision must not be negative" }
+        require(currentMediaId.isNotBlank()) { "currentMediaId must not be blank" }
+        require(nextMediaId.isNotBlank()) { "nextMediaId must not be blank" }
+        require(currentMediaId != nextMediaId) { "current and next media IDs must differ" }
+        check(phase == Phase.IDLE || phase == Phase.COMPLETED) {
+            "Cancel or complete the existing transition before arming a prepared item"
+        }
+
+        val window = CrossfadePolicy.window(request)
+        if (window == null) {
+            plan = null
+            phase = Phase.IDLE
+            progress = 0f
+            return null
+        }
+
+        val id = nextTransitionId
+        nextTransitionId = if (nextTransitionId == Long.MAX_VALUE) 1L else nextTransitionId + 1L
+        plan = Plan(
+            transitionId = id,
+            queueRevision = queueRevision,
+            currentMediaId = currentMediaId,
+            nextMediaId = nextMediaId,
+            nextIndex = request.nextIndex,
+            window = window
+        )
+        phase = Phase.READY
+        progress = 0f
+        return id
     }
 
     /** Accepts only a readiness callback for the currently armed next item and queue revision. */
