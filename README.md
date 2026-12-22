@@ -25,6 +25,7 @@ Normal pushes and pull requests run tests, assemble a debug APK, and upload a te
 - **Now Playing:** artwork, title, artist, album, progress, elapsed/total time, playback controls, and user-imported synced LRC lyrics with tap-to-seek.
 - **Session recovery:** save queue and playback position, and restore them when the service is recreated.
 - **External audio-effect handoff:** publish the active Android audio session to compatible effect controllers; diagnostics also displays the session ID and Media3 output-underrun signals. Device/vendor support still requires validation.
+- **Remote output:** not implemented; only a supported provider/SDK with explicit user authorization can be added. Spotify Connect's private backend protocol is not copied.
 
 ## What is not ready yet
 
@@ -62,6 +63,7 @@ The [Android CI workflow](.github/workflows/android-ci.yml) runs unit tests and 
 - [Research findings index](docs/research/findings-index.md)
 - [Spotify APK compiled UI layout analysis](docs/research/spotify-ui-layout-analysis.md)
 - [Local synced lyrics](docs/architecture/lyrics.md)
+- [Remote output and device handoff](docs/architecture/device-output.md)
 - [Installation and troubleshooting](docs/INSTALLING.md)
 - [Device validation checklist](docs/testing/device-validation.md)
 - [Roadmap](docs/roadmap.md)

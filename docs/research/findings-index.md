@@ -67,3 +67,8 @@ The compiled XML structure and REA feature-gap comparison are recorded separatel
 ## Music lyrics analysis and REA local implementation
 
 The APK's dedicated fullscreen lyrics page and timed legacy/V3 response structures are described in spotify-apk-9.2.8.2987-analysis.md under section 5.7. Spotify REA's existing inline, user-imported LRC implementation and limits are documented in ../architecture/lyrics.md.
+
+
+## Remote output and device-control analysis
+
+The APK's media-route service, Cast configuration, Connect device/group state schemas and Android Auto service component are analyzed in section 5.10 of the main APK report. REA's supported-provider boundary and current non-implementation are recorded in ../architecture/device-output.md.

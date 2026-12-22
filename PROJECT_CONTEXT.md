@@ -844,3 +844,10 @@ The app-specific BluetoothConnectionStateReceiver accepts A2DP state changes and
 AudioDeviceInfoFacade wraps Android AudioDeviceInfo ID, product name, type and (API 28+) address. Device names/addresses are privacy-relevant. AndroidX Media3 legacy media-button/session classes are dependency implementation, not automatically Spotify application logic.
 
 These findings are documented in research section 5.9. Spotify REA already has a MediaSessionService-backed player, MediaController, previous/next/play/pause commands and Android media-session state. Real lock-screen, Bluetooth remote, route and notification behavior still needs physical-device validation; do not infer success from static APK call paths.
+
+
+## Remote output / Spotify Connect / Cast / Android Auto analysis — 2026-12-22
+
+Static Smali shows an app-specific SpotifyMediaRouteProviderService with dependency injection, handler callback cleanup, service-plugin teardown and superclass lifecycle calls. CastOptionsProvider creates Google Cast configuration, with new and legacy output-switcher options; its additional-session-provider list is empty in the inspected method. ConnectMessages.StateResponse and its Device/OutputPeripheral models describe device connection, local playback, active/backend-sync flags, capabilities, device identity/presentation, group membership and output peripherals. ArtisanalCastGroupControlSnapshot and ArtisanalCastGroupControlMemberVolumeRequest describe group state and per-endpoint volume. AndroidAutoService extends an AndroidX Car App base and has dependency/idle-manager lifecycle setup. Connect-dialog/device-label layouts and device-category art are present.
+
+These findings establish subsystem components and schema shapes, not successful device discovery, connection, remote playback, exact endpoint authentication, or car-screen functionality. REA remains local Media3 playback. Remote device handoff and group playback are explicitly not implemented until a supported SDK/provider and authorized source are selected; no Spotify private protocol or credentials are used.

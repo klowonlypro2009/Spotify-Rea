@@ -210,6 +210,22 @@ This establishes connection-event fan-out to registered handlers; it does not pr
 
 The dependency contains AndroidX Media3 legacy session/media-button support classes as well. Their presence is library code and should not be attributed to Spotify-specific behavior without an app call site or manifest registration.
 
+
+### 5.10 Remote-device, Cast, group-control, and Android Auto components
+
+The supplied DEX and resources contain a separate remote-output subsystem:
+
+- `SpotifyMediaRouteProviderService` is an app-specific service class. Its `onCreate` performs application/service injection and delegates to its service superclass. `onDestroy` removes a scheduled handler callback; when its plugin-started flag is set, it shuts down the service-plugin collection; it then delegates to superclass teardown and releases its route-provider helper. This establishes a managed service lifecycle, not successful discovery or playback on a remote receiver.
+- `CastOptionsProvider` constructs Google Cast options for the app. The code has both a newer output-switcher options builder and an older options path. `getAdditionalSessionProviders` returns an empty list in this specimen. This establishes Cast SDK configuration code, not successful Cast connection or content delivery.
+- `ConnectMessages.StateResponse` is a structured device-state model with running/connected flags, local name, local-playback choice, a device list, active/current-device flags, backend-sync state, and presentation information.
+- Its nested `Device` model has a broad set of state fields: local/public/self/group/offline/active/disabled/being-activated flags; discovery method; display name/model/brand; capability data; local/alias/deduplication identifiers; connection-state identifier; authentication-with-current-user state; optional output-peripheral data; group data; incarnation information; and logical playback identifier.
+- `OutputPeripheral` carries name, brand, model, category and connection type.
+- The separate `ArtisanalCastGroupControlSnapshot` schema carries availability, connection state, generation, group devices, a mutation and the active group connection-state identifier. `ArtisanalCastGroupControlMemberVolumeRequest` carries a raw endpoint ID and a double volume level. These schemas describe multi-device group-control state and per-member volume requests; the message definitions alone do not establish an active UI or successful operation.
+- `AndroidAutoService` is an app-specific service class extending an AndroidX Car App base class. Its observed `onCreate`/`onDestroy` paths initialize and release dependencies including an idle manager. This confirms a car-app service component, but the inspected slice does not establish the complete car template/navigation/playback experience.
+- The UI-resource archive includes connect-dialog/device-label resources and device-category illustrations for phone, speaker, TV, computer, tablet, car, watch, console and multi-speaker/group devices. Resource presence is not proof that every device type is discoverable or supported on this build.
+
+The exact remote transport, authentication flow, backend endpoints, eligibility rules, discovery implementation, and runtime behavior are not established by this static slice. The repository must not copy private Connect protocols, tokens, receiver authentication, or Spotify backend services. A future REA remote-output feature needs a supported provider/SDK and explicit user authorization; local Media3 playback remains independent.
+
 ## 6. Security and provenance cautions
 
 - The APK is a modified third-party package, not a clean official Spotify build.
