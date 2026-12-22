@@ -248,7 +248,7 @@ class LocalLibraryCodecTest {
         val restored = PlaybackSnapshotCodec.decode(PlaybackSnapshotCodec.encode(snapshot))
 
         assertEquals(snapshot, restored)
-        assertEquals("content://audio/three", restored?.queueUris?.get(restored.currentIndex ?: 0))
+        assertEquals("content://audio/three", restored?.let { it.queueUris[it.currentIndex] })
     }
 
     @Test
