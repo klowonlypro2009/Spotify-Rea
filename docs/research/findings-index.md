@@ -147,3 +147,8 @@ The service snapshots local queue URIs, current index/position, shuffle/repeat s
 ## Spotify APK PlayerError taxonomy and notification path
 
 The APK's PlayerError model is not just a generic decoder failure: its ErrorType enum includes playback/start/stuck/timeout classes, unavailable/offline and auto-stopped tracks, content/region/license restrictions, queue-revision mismatch, and command restrictions. A client mapper converts selected error types and reason tokens (offline, licensor restriction, explicit-content filtering, user ban, and auto-stop) into a smaller set of UI/error categories with resource and telemetry identifiers. A separately registered PlaybackErrorNotifierDaemon builds an RxJava observable pipeline with distinct-until-changed and switchMap behavior; its terminal listener error is logged. The mapper/notifier evidence is not proof of automatic source reload or retry. Details are in the playback-error subsection of the main APK analysis.
+
+
+### PlayerError event-stream correlation detail
+
+A further trace found a feature-specific stream adapter: p/ao6.f() seeds a BehaviorSubject with a synthetic SUCCESS PlayerError, subscribes to the adapter selected by htv1.o(), and forwards subsequent PlayerError values. For the r920 adapter, htv1.o() issues a typed GetError request through the injected player service, applies an error fallback and maps the response into PlayerError. The free-tier artist command path combines a play-command result with the latest error-stream value via withLatestFrom before mapping the combined result. This is evidence of error-state correlation for that feature path, not a generic retry/reload mechanism.
