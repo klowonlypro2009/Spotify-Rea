@@ -470,3 +470,11 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - README and installation guidance were corrected so the old preview is not presented as the latest/current APK.
 - Work remains in development: no physical-device verification has been reported for the newest Now Playing layout. Continue recording automated CI and device-only validation separately.
 - Durable project history and decisions belong in this file; do not claim that account-level Memory was updated when the project memory feature is unavailable.
+
+
+## Centralized Settings page — 2026-12-22
+
+- Added a dedicated scrollable Settings page reachable from the Home overflow and Now Playing overflow menus.
+- The Playback section routes to the existing service-backed Sleep Timer, Playback Speed, Skip Silence, Equalizer and Stats for nerds dialogs. No duplicate controls, fake state or parallel preference store were introduced.
+- Added a short About section that accurately describes Spotify REA as a local audio player using the Android media service.
+- Settings Back and system Back return to the originating Home, Library or Now Playing page. This implementation is pending CI and physical-device navigation/tap-target checks.

@@ -106,6 +106,8 @@ class MainActivity : Activity() {
     private lateinit var homePage: ScrollView
     private lateinit var searchPage: ScrollView
     private lateinit var catalogDetailPage: ScrollView
+    private lateinit var settingsPage: ScrollView
+    private var settingsReturnPage: String = "home"
     private lateinit var catalogDetailContent: LinearLayout
     private var catalogDetailRequestId = 0L
     private var catalogDetailReturnPage = "search"
@@ -240,11 +242,13 @@ class MainActivity : Activity() {
 
     @Deprecated("Use system predictive back dispatch")
     override fun onBackPressed() {
-        if (currentPage == "catalogDetail") {
-            catalogDetailRequestId++
-            showPage(catalogDetailReturnPage)
-        } else {
-            super.onBackPressed()
+        when (currentPage) {
+            "catalogDetail" -> {
+                catalogDetailRequestId++
+                showPage(catalogDetailReturnPage)
+            }
+            "settings" -> closeSettings()
+            else -> super.onBackPressed()
         }
     }
 
@@ -369,7 +373,8 @@ class MainActivity : Activity() {
                         "Playback speed",
                         "Skip silence",
                         "Equalizer",
-                        "Stats for nerds"
+                        "Stats for nerds",
+                        "Settings"
                     )) { _, which ->
                         when (which) {
                             0 -> openAudioPicker(REQUEST_OPEN_AUDIO)
@@ -381,6 +386,7 @@ class MainActivity : Activity() {
                             6 -> showSkipSilenceDialog()
                             7 -> showEqualizerDialog()
                             8 -> showPlaybackStatsDialog()
+                            9 -> openSettings()
                         }
                     }.show()
             }
@@ -556,6 +562,74 @@ class MainActivity : Activity() {
             addView(catalogDetailContent)
         }
 
+        val settingsContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pagePadding, dp(14), pagePadding, dp(28))
+        }
+        settingsContent.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(smallIconButton("‹", "Back") { closeSettings() })
+            addView(TextView(this@MainActivity).apply {
+                text = "Settings"
+                textSize = 25f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                setPadding(dp(10), 0, 0, 0)
+            })
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(52)
+        ).apply { bottomMargin = dp(10) })
+
+        settingsContent.addView(sectionHeading("Playback").apply {
+            textSize = 20f
+            setPadding(dp(2), dp(8), dp(2), dp(9))
+        })
+        addSettingsRow(settingsContent, "Sleep timer",
+            "Pause after a set time or at the end of the current track.") {
+            showSleepTimerDialog()
+        }
+        addSettingsRow(settingsContent, "Playback speed",
+            "Choose playback speed from 0.5× to 2×.") {
+            showPlaybackSpeedDialog()
+        }
+        addSettingsRow(settingsContent, "Skip silence",
+            "Skip silent passages during local audio playback.") {
+            showSkipSilenceDialog()
+        }
+        addSettingsRow(settingsContent, "Equalizer",
+            "Adjust ten frequency bands, preamp and sound presets.") {
+            showEqualizerDialog()
+        }
+        addSettingsRow(settingsContent, "Stats for nerds",
+            "Inspect decoder format, buffering and reported audio output.") {
+            showPlaybackStatsDialog()
+        }
+
+        settingsContent.addView(sectionHeading("About").apply {
+            textSize = 20f
+            setPadding(dp(2), dp(18), dp(2), dp(9))
+        })
+        settingsContent.addView(TextView(this).apply {
+            text = "Spotify REA"
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            setPadding(dp(4), dp(4), dp(4), dp(3))
+        })
+        settingsContent.addView(TextView(this).apply {
+            text = "A local audio player. Playback is managed by the Android media service and can continue when this screen is closed."
+            textSize = 12f
+            setTextColor(Color.rgb(160, 160, 160))
+            setPadding(dp(4), 0, dp(4), dp(18))
+        })
+        settingsPage = ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(settingsContent)
+        }
+
         libraryPageContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pagePadding, dp(18), pagePadding, dp(24))
@@ -709,7 +783,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             setOnClickListener {
                 AlertDialog.Builder(this@MainActivity)
-                    .setItems(arrayOf("View queue", "Save queue to playlist", "Sleep timer", "Playback speed", "Skip silence", "Equalizer", "Stats for nerds", "Stop playback")) { _, which ->
+                    .setItems(arrayOf("View queue", "Save queue to playlist", "Sleep timer", "Playback speed", "Skip silence", "Equalizer", "Stats for nerds", "Stop playback", "Settings")) { _, which ->
                         when (which) {
                             0 -> { queuePanel.visibility = View.VISIBLE; showPage("player") }
                             1 -> saveCurrentQueueToPlaylist()
@@ -719,6 +793,7 @@ class MainActivity : Activity() {
                             5 -> showEqualizerDialog()
                             6 -> showPlaybackStatsDialog()
                             7 -> stopPlayback()
+                            8 -> openSettings()
                         }
                     }.show()
             }
@@ -1141,6 +1216,68 @@ class MainActivity : Activity() {
         setPadding(dp(4), 0, dp(4), 0)
         background = roundedBackground(Color.TRANSPARENT, dp(24))
         setOnClickListener { onClick() }
+    }
+
+    private fun openSettings() {
+        settingsReturnPage = when (currentPage) {
+            "player" -> "player"
+            "library" -> "library"
+            else -> "home"
+        }
+        showPage("settings")
+    }
+
+    private fun closeSettings() {
+        showPage(settingsReturnPage)
+    }
+
+    private fun addSettingsRow(
+        target: LinearLayout,
+        title: String,
+        description: String,
+        action: () -> Unit
+    ) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = roundedBackground(Color.rgb(30, 30, 30), dp(9))
+            setPadding(dp(14), dp(12), dp(12), dp(12))
+            isClickable = true
+            isFocusable = true
+            contentDescription = "$title. $description"
+            setOnClickListener { action() }
+        }
+        val copy = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        copy.addView(TextView(this).apply {
+            text = title
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            maxLines = 1
+        })
+        copy.addView(TextView(this).apply {
+            text = description
+            textSize = 11f
+            setTextColor(Color.rgb(165, 165, 165))
+            setPadding(0, dp(3), 0, 0)
+        })
+        row.addView(copy, LinearLayout.LayoutParams(
+            0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+        ))
+        row.addView(TextView(this).apply {
+            text = "›"
+            textSize = 24f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(145, 145, 145))
+            setPadding(dp(8), 0, 0, 0)
+            contentDescription = "Open $title"
+        }, LinearLayout.LayoutParams(dp(28), dp(42)))
+        target.addView(row, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(8) })
     }
 
     private fun sectionHeading(label: String): TextView = TextView(this).apply {
@@ -2134,6 +2271,7 @@ class MainActivity : Activity() {
         when (page) {
             "search" -> pageHost.addView(searchPage)
             "catalogDetail" -> pageHost.addView(catalogDetailPage)
+            "settings" -> pageHost.addView(settingsPage)
             "library" -> {
                 (libraryPanel.parent as? ViewGroup)?.removeView(libraryPanel)
                 libraryPageContent.addView(libraryPanel)
@@ -2157,6 +2295,7 @@ class MainActivity : Activity() {
         val selected = when (currentPage) {
             "search", "catalogDetail" -> "Search"
             "library" -> "Your Library"
+            "settings" -> ""
             else -> "Home"
         }
         for (index in 0 until bottomNavigation.childCount) {

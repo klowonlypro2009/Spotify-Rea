@@ -113,3 +113,10 @@ Use these screenshots as visual references only. Implement original layouts and 
 - Cover sizing now considers 40% of the display height as well as available width (160dp minimum, 310dp maximum). This reduces vertical pressure on short displays while preserving a large artwork-first experience on taller screens.
 - Queue remains collapsed by default; the Now Playing page is still scrollable so controls are not clipped if system bars, fonts or accessibility scaling increase its height.
 - GitHub Actions run #106 (`50985037055`) passed; physical-device portrait, landscape, and font-scaling validation remains pending.
+
+
+## Centralized Settings page — 2026-12-22
+
+- Added a standalone scrollable Settings destination accessible from Home and Now Playing overflow menus.
+- The Playback section is an organized entry point to the existing Sleep Timer, Speed, Skip Silence, Equalizer and Stats controls. Rows reuse the current dialogs and service-backed state instead of duplicating preferences.
+- Back returns to the page that opened Settings. An About section describes the local-player/service model. Automated build and device review pending.

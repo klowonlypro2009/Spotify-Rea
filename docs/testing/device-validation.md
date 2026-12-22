@@ -204,3 +204,7 @@ Do not upload private audio files, account tokens, or personally identifying med
 
 - [ ] On a short-height phone, confirm the Now Playing cover scales down and play/pause, seek, speed, shuffle and repeat controls remain reachable without being clipped.
 - [ ] Repeat in landscape and with increased font/display size; confirm the page scrolls naturally and the queue remains collapsed until opened.
+
+- [ ] Open Settings from Home, Library and Now Playing; confirm the correct source page is restored by the header Back action and system Back.
+- [ ] Confirm every playback row opens its existing dialog, and large font scaling keeps Settings rows readable and scrollable.
+- [ ] Confirm the mini-player remains visible while Settings is open during playback.

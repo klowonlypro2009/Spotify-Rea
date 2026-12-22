@@ -93,7 +93,7 @@
 
 ### 8. Personalization and insight
 
-- [ ] Settings screen and persistent preferences.
+- [ ] Settings screen: centralized Playback settings page and About section route to existing service-backed controls (CI pending); appearance, language, data saver and remaining preferences remain planned.
 - [ ] AMOLED theme, accent color and contrast-safe color palettes.
 - [ ] Language selection and localized strings.
 - [ ] Data saver and battery saver behavior.
