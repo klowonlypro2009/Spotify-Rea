@@ -124,6 +124,7 @@ class CrossfadeTransitionMachineTest {
         assertEquals(
             listOf(
                 CrossfadeTransitionMachine.Command.SeekIncoming(id, 0L),
+                CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd(id, enabled = true),
                 CrossfadeTransitionMachine.Command.SetGains(
                     transitionId = id,
                     outgoing = 1f,
@@ -153,6 +154,10 @@ class CrossfadeTransitionMachineTest {
         assertEquals(
             listOf(
                 CrossfadeTransitionMachine.Command.SeekIncoming(prepare.transitionId, 2_000L),
+                CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd(
+                    prepare.transitionId,
+                    enabled = true
+                ),
                 CrossfadeTransitionMachine.Command.SetGains(
                     transitionId = prepare.transitionId,
                     outgoing = gains.outgoing,
@@ -282,6 +287,7 @@ class CrossfadeTransitionMachineTest {
                     incoming = 0f,
                     progress = 0f
                 ),
+                CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd(id, enabled = false),
                 CrossfadeTransitionMachine.Command.CancelIncoming(id, "next-track")
             ),
             machine.onPosition(17_500L, 11L, "current-track")
@@ -305,6 +311,7 @@ class CrossfadeTransitionMachineTest {
                     incoming = 0f,
                     progress = 0f
                 ),
+                CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd(id, enabled = false),
                 CrossfadeTransitionMachine.Command.CancelIncoming(id, "next-track")
             ),
             machine.onPosition(500L, 10L, "different-current-track")
@@ -327,6 +334,7 @@ class CrossfadeTransitionMachineTest {
                     incoming = 0f,
                     progress = 0f
                 ),
+                CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd(id, enabled = false),
                 CrossfadeTransitionMachine.Command.CancelIncoming(id, "next-track")
             ),
             machine.onPosition(17_000L, 10L, "current-track")
@@ -348,6 +356,7 @@ class CrossfadeTransitionMachineTest {
                     incoming = 0f,
                     progress = 0f
                 ),
+                CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd(id, enabled = false),
                 CrossfadeTransitionMachine.Command.CancelIncoming(id, "next-track")
             ),
             machine.cancel()
