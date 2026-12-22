@@ -72,14 +72,15 @@ class CrossfadeSessionPlayerTest {
         outgoing.release()
     }
 
-
     @Test
     fun delegatePromotionPublishesQueuedLogicalMediaItemTransition() {
         val outgoing = testPlayer("outgoing")
         val incoming = testPlayer("incoming")
         val sessionPlayer = CrossfadeSessionPlayer(outgoing)
-        val transitions = mutableListOf<String>()
+        // Establish the pre-promotion state before observing state-change callbacks.
+        assertEquals("outgoing", sessionPlayer.currentMediaItem?.mediaId)
 
+        val transitions = mutableListOf<String>()
         sessionPlayer.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 mediaItem?.mediaId?.let(transitions::add)
