@@ -238,6 +238,14 @@ The inspected player command model defines a typed timer choice:
 
 This confirms the command/state shapes for clear, duration and end-of-current-track. It does not alone establish the UI presets, enforcement clock, fade-out semantics, or the exact action on expiration.
 
+The request and state paths were traced further in the Smali bridge:
+- The request adapter (`p/gyy0`, coroutine body) converts `Duration.durationSeconds` to the `seconds` field of a protobuf `google.protobuf.Duration`, selects separate EndOfTrack or Clear oneof branches, and calls `ContextPlayer.SetSleepTimer` through the Esperanto client.
+- The player-state converter (`p/jj10`, `apply`) reads the optional sleep-timer field from `ContextPlayerState` and maps Timestamp, EndOfTrack, and None into the app's `SleepTimer` model before attaching it to `PlayerState`. Unknown/empty oneof state falls back to None in the inspected conversion path.
+- Restriction adaptation (`p/s3i0`) checks three independent reason collections: `disallowSleepTimerClearReasons`, `disallowSleepTimerDurationReasons`, and `disallowSleepTimerEndOfTrackReasons`. Each corresponding disallowed flag is true when its reason collection is non-empty.
+- A player-state-to-Bundle adapter (`p/ril0`) exports the current type (Timestamp, EndOfTrack, or None), the timestamp value when applicable, and three separate clear/duration/end-of-track disallowed flags under `com.spotify.music.extra.*` keys.
+
+This supports a backend-facing command/state bridge and restriction-aware client presentation. It still does not reveal who owns the expiration clock, whether a fade is applied, how playback is stopped at expiry, or whether the timer continues under every playback/connection state. The timestamp field's exact unit and epoch interpretation also remain unverified from this trace.
+
 Queue command models also distinguish three operations:
 - `AddToQueueCommand` holds a single `ContextTrack`.
 - `PlayAsNextInQueueCommand` holds a list of `ContextTrack` items, supporting a dedicated multi-track play-next operation at the command model level.
