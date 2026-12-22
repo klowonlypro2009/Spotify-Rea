@@ -33,10 +33,12 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.Button
+import android.widget.BaseAdapter
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.SeekBar
 import android.widget.ScrollView
 import android.widget.TextView
@@ -167,7 +169,11 @@ class MainActivity : Activity() {
     private lateinit var lyricsOffsetMinusButton: Button
     private lateinit var lyricsOffsetPlusButton: Button
     private lateinit var lyricsOffsetResetButton: Button
+    private lateinit var lyricsFullscreenButton: Button
     private lateinit var lyricsLinesContainer: LinearLayout
+    private var lyricsFullscreenDialog: AlertDialog? = null
+    private var lyricsFullscreenListView: ListView? = null
+    private var lyricsFullscreenAdapter: BaseAdapter? = null
     private var currentLyricsSource: ParsedLyrics? = null
     private var currentLyrics: ParsedLyrics? = null
     private var currentLyricsManualOffsetMs: Long = 0L
@@ -290,6 +296,10 @@ class MainActivity : Activity() {
         metadataIndexExecutor.shutdownNow()
         artworkExecutor.shutdownNow()
         lyricsExecutor.shutdownNow()
+        lyricsFullscreenDialog?.dismiss()
+        lyricsFullscreenDialog = null
+        lyricsFullscreenListView = null
+        lyricsFullscreenAdapter = null
         pendingMetadataUris.clear()
         super.onDestroy()
     }
@@ -1046,6 +1056,13 @@ class MainActivity : Activity() {
             addView(lyricsOffsetPlusButton, LinearLayout.LayoutParams(0, dp(42), 1f))
             addView(lyricsOffsetResetButton, LinearLayout.LayoutParams(0, dp(42), 0.8f))
         }
+        lyricsFullscreenButton = Button(this).apply {
+            text = "Open fullscreen lyrics"
+            isAllCaps = false
+            isEnabled = false
+            visibility = View.GONE
+            setOnClickListener { openLyricsFullscreen() }
+        }
         lyricsLinesContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -1099,6 +1116,9 @@ class MainActivity : Activity() {
             ))
             addView(lyricsOffsetRow, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
+            ).apply { topMargin = dp(2) })
+            addView(lyricsFullscreenButton, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(42)
             ).apply { topMargin = dp(2) })
             addView(lyricsLinesContainer, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
@@ -4470,6 +4490,7 @@ class MainActivity : Activity() {
         val trackUri = mediaItem?.localConfiguration?.uri?.toString()
         if (currentLyricsTrackUri == trackUri) return
 
+        lyricsFullscreenDialog?.dismiss()
         currentLyricsTrackUri = trackUri
         val requestId = ++lyricsRequestId
         currentLyricsSource = null
@@ -4535,6 +4556,8 @@ class MainActivity : Activity() {
         lyricsOffsetPlusButton.isEnabled = hasLyrics &&
             offset < LyricsOffsetPolicy.MAX_MANUAL_OFFSET_MS
         lyricsOffsetResetButton.isEnabled = hasLyrics && offset != 0L
+        lyricsFullscreenButton.isEnabled = hasLyrics
+        lyricsFullscreenButton.visibility = if (hasLyrics) View.VISIBLE else View.GONE
     }
 
     private fun adjustLyricsOffset(deltaMs: Long) {
@@ -4562,6 +4585,14 @@ class MainActivity : Activity() {
         if (index == renderedLyricsIndex) return
         renderedLyricsIndex = index
         renderLyricsWindow(parsed, index)
+        lyricsFullscreenAdapter?.notifyDataSetChanged()
+        if (index >= 0) {
+            lyricsFullscreenListView?.post {
+                if (lyricsFullscreenDialog?.isShowing == true) {
+                    lyricsFullscreenListView?.smoothScrollToPosition(index)
+                }
+            }
+        }
     }
 
     private fun renderLyricsWindow(parsed: ParsedLyrics, currentIndex: Int) {
@@ -4596,6 +4627,156 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ))
+        }
+    }
+
+    private fun openLyricsFullscreen() {
+        val parsed = currentLyrics ?: return
+        if (parsed.lines.isEmpty()) return
+
+        val metadata = mediaController?.mediaMetadata
+        val trackTitle = metadata?.title?.toString()?.takeIf { it.isNotBlank() }
+            ?: "Synced lyrics"
+        val artist = metadata?.artist?.toString()?.takeIf { it.isNotBlank() }.orEmpty()
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(12, 16, 14))
+            setPadding(dp(16), dp(14), dp(16), dp(8))
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val titleColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        titleColumn.addView(TextView(this).apply {
+            text = trackTitle
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        if (artist.isNotBlank()) {
+            titleColumn.addView(TextView(this).apply {
+                text = artist
+                textSize = 13f
+                setTextColor(Color.rgb(175, 185, 179))
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+        }
+        val closeButton = Button(this).apply {
+            text = "Close"
+            isAllCaps = false
+            contentDescription = "Close fullscreen lyrics"
+        }
+        header.addView(titleColumn, LinearLayout.LayoutParams(0, dp(56), 1f))
+        header.addView(closeButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            dp(48)
+        ))
+        root.addView(header, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(60)
+        ))
+
+        val offsetSummary = TextView(this).apply {
+            text = when {
+                currentLyricsManualOffsetMs > 0L ->
+                    "Timing adjusted ${currentLyricsManualOffsetMs} ms later"
+                currentLyricsManualOffsetMs < 0L ->
+                    "Timing adjusted ${-currentLyricsManualOffsetMs} ms earlier"
+                else -> "Using LRC timing"
+            }
+            textSize = 12f
+            setTextColor(Color.rgb(145, 160, 151))
+            setPadding(0, dp(2), 0, dp(8))
+        }
+        root.addView(offsetSummary)
+
+        val listView = ListView(this).apply {
+            dividerHeight = 0
+            setBackgroundColor(Color.TRANSPARENT)
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            adapter = FullscreenLyricsAdapter()
+            setOnItemClickListener { _, _, position, _ ->
+                val line = currentLyrics?.lines?.getOrNull(position) ?: return@setOnItemClickListener
+                val active = mediaController ?: return@setOnItemClickListener
+                if (active.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) {
+                    active.seekTo(line.timestampMs)
+                }
+            }
+        }
+        root.addView(listView, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            0,
+            1f
+        ))
+
+        val dialog = AlertDialog.Builder(
+            this,
+            android.R.style.Theme_Material_NoActionBar_Fullscreen
+        ).setView(root).create()
+        closeButton.setOnClickListener { dialog.dismiss() }
+        dialog.setOnDismissListener {
+            if (lyricsFullscreenDialog === dialog) {
+                lyricsFullscreenDialog = null
+                lyricsFullscreenListView = null
+                lyricsFullscreenAdapter = null
+            }
+        }
+        lyricsFullscreenDialog = dialog
+        lyricsFullscreenListView = listView
+        lyricsFullscreenAdapter = listView.adapter as? BaseAdapter
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(
+            GradientDrawable().apply { setColor(Color.rgb(12, 16, 14)) }
+        )
+        dialog.window?.setLayout(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        val currentIndex = renderedLyricsIndex
+        if (currentIndex >= 0) {
+            listView.post { listView.setSelection(currentIndex) }
+        }
+    }
+
+    private inner class FullscreenLyricsAdapter : BaseAdapter() {
+        override fun getCount(): Int = currentLyrics?.lines?.size ?: 0
+
+        override fun getItem(position: Int): Any? =
+            currentLyrics?.lines?.getOrNull(position)
+
+        override fun getItemId(position: Int): Long = position.toLong()
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val row = (convertView as? TextView) ?: TextView(this@MainActivity)
+            val line = currentLyrics?.lines?.getOrNull(position)
+            row.text = line?.text?.ifBlank { "♪" }.orEmpty()
+            row.textSize = if (position == renderedLyricsIndex) 21f else 17f
+            row.typeface = if (position == renderedLyricsIndex) {
+                Typeface.DEFAULT_BOLD
+            } else {
+                Typeface.DEFAULT
+            }
+            row.gravity = Gravity.CENTER
+            row.setTextColor(
+                if (position == renderedLyricsIndex) Color.rgb(30, 215, 96)
+                else Color.rgb(215, 220, 216)
+            )
+            row.setPadding(dp(16), dp(18), dp(16), dp(18))
+            row.contentDescription = if (position == renderedLyricsIndex) {
+                "Current lyric: ${line?.text.orEmpty()}"
+            } else {
+                "Seek to ${line?.let { formatTime(it.timestampMs) }.orEmpty()}: ${line?.text.orEmpty()}"
+            }
+            return row
         }
     }
 
