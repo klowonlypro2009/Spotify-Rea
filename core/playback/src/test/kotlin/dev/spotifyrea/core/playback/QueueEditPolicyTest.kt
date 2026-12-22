@@ -39,8 +39,6 @@ class QueueEditPolicyTest {
         assertFalse(QueueEditPolicy.canMoveUp(index = 0, itemCount = -1))
         assertFalse(QueueEditPolicy.canMoveDown(index = -1, itemCount = -1))
     }
-}
-
 
     @Test
     fun dragDropAcceptsOnlyDistinctExistingQueueIndexes() {
@@ -56,3 +54,4 @@ class QueueEditPolicyTest {
         assertEquals(null, QueueEditPolicy.dropTarget(fromIndex = 1, targetIndex = 3, itemCount = 3))
         assertEquals(null, QueueEditPolicy.dropTarget(fromIndex = 0, targetIndex = 0, itemCount = 0))
     }
+}
