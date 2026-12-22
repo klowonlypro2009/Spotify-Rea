@@ -573,17 +573,17 @@ No feature should be marked complete from a resource name, DEX string, or decomp
 - The equalizer processor advertises support only for PCM 16-bit and PCM float input with valid channel count and sample rate. Other encodings return `AudioProcessor.AudioFormat.NOT_SET` so they are not processed by this EQ stage. The processor runs ten per-channel peaking biquad sections, smooths gain/preamp targets over approximately 25 ms in blocks up to 128 frames, and applies a soft limiter above its knee. When flat and settled, it copies input bytes unchanged. This is REA implementation evidence, not a reconstruction of Spotify's proprietary DSP.
 - `Media3PlaybackEngine` registers `AnalyticsListener.onAudioUnderrun` and records callback count plus the latest buffer size, buffer duration, and elapsed-since-feed values. `AudioUnderrunTracker` explicitly defines the count as callback events, not audible-glitch duration or a normalized underrun rate; buffer duration may be absent for non-PCM output.
 - `PlaybackService.onDestroy()` persists the playback snapshot, removes the periodic snapshot callback and player listeners, closes the audio-effect session policy, shuts down metadata work, releases `MediaSession`, then closes the playback engine/ExoPlayer. This is a concrete service teardown order in the current source. It does not prove behavior across abrupt process death or every Android lifecycle edge case.
-- CI run #348 passed for commit `090f84461c6bacdd7aaa1aa0e1a163aac6780a0a`, including the repository's automated build/test workflow. Physical-device audio quality, codec/route combinations, and external-effect compatibility remain unverified.
+- Android CI run #363 passed on commit `2900363e90dea9d9f53f0318c110e2469894923b`, including the repository's automated build/test workflow. Physical-device audio quality, codec/route combinations, and external-effect compatibility remain unverified.
 
 ## 8. Remaining investigation
 
 - Continue tracing selected playback/audio classes in the supplied DEX/Smali archives and record exact evidence without exporting proprietary implementation code. The complete 15-archive Smali set was re-accessed from the user's Library in this session, all ZIP integrity checks passed, and the archive census again totals 114,004 Smali class files; targeted instruction-level follow-up can continue from this verified set.
-- Android CI run #347 passed on branch head `eae2051f789572b2b57521fae73643402294a853`, including unit tests, debug APK assembly, and artifact upload. This validates the checked-in build/test path, not physical-device behavior or audio quality.
-- Continue targeted reachability tracing for ancillary native/decoder components whose call sites remain unverified.
+- The earlier CI runs #347 and #348 are superseded by #363. The current PR #17 remains open/draft and unmerged; CI validates the repository build/test path, not physical-device behavior or audio quality.
+- Remaining static-analysis gaps are now narrower: exact JNI registration for the final unmatched wrappers, complete native transition/recovery control flow, effective Remote Config/player-setting values, and runtime source selection. The native binary contains intended class-registration and recovery paths, but no device trace confirms which branches execute.
 - Identify which screen families are materially missing from Spotify REA before proposing UI changes.
 - Keep static observations separate from runtime validation.
 - A source audit of the current REA branch confirms `PlaybackService.onCreate()` constructs one `Media3PlaybackEngine` and builds `MediaSession` around its `sessionPlayer`; `onDestroy()` releases the MediaSession before closing the engine. The service file contains no crossfade coordinator references. The dual-player pair, queue synchronizer, state machine, and command/focus bridge remain isolated primitives; no audible crossfade is wired into the service. This confirms the existing design note's integration boundary against the current source, but is not a device test.
-- Complete the broader APK analysis before producing the user's final consolidated TXT report.
+- The static analysis is now substantially complete across manifest, UI resources, Smali, native libraries, playback/error handling, queue/Smart Shuffle, sleep timer and crossfade/Automix. The final consolidated TXT is still deferred until a final evidence/limitations review; no runtime claims will be added without device or live-service evidence.
 
 
 **Additional Spotify REA playback recovery and crossfade source audit (2026-12-23)**
@@ -703,3 +703,20 @@ No feature should be marked complete from a resource name, DEX string, or decomp
 The earlier PlayerError observer and classifier trace covers client error reporting/presentation, not the entire player recovery system. The liborbit binary contains AudioTrackPlayer diagnostics for restarting the current track after an error, advancing to the next track after an error, pausing after timeout or audio-format negotiation failure, and increasing prebuffer/requesting playback restart after an underrun. It also contains audio_output_underrun and audio_output_recovered telemetry keys plus decode, unsupported/corrupt data, decompressor, MP4 sample-count and DRM-denied error keys. These strings indicate native recovery-oriented paths and error reporting in addition to the Java/Smali observer.
 
 Exact native branch predicates, retry limits, delay/backoff, source reload semantics, whether next-track advancement is conditional on failure type, and whether any branch executed in the specimen are not established by string inspection. The APK conclusion is therefore “native recovery mechanisms are indicated but not reconstructed,” not “no recovery exists.”
+
+
+**Native branch-level crossfade selector audit (2026-12-23)**
+
+The liborbit native disassembly confirms that the getAudioTransition diagnostic strings are referenced by a single branch selector, rather than being unrelated strings. The selector checks per-item flags on both current/next objects, then evaluates crossfade-setting and track-length-related values. Its explicit outcomes include fade-API crossfade, gapless when the crossfade setting is zero, crossfade when the configured value is below the relevant length, and gapless via the fade API. The exact meanings of all object offsets and the complete predicate are not reconstructed. A separate native branch compares beatmatchability-related floating-point values and emits the low-beatmatchability fallback-transition diagnostic before continuing transition construction. This establishes a real native selection/fallback path while leaving its exact algorithm and effective configuration unknown.
+
+**Native branch-level error recovery audit (2026-12-23)**
+
+A disassembly cross-reference to the AudioTrackPlayer error messages shows one native handler with distinct timeout and audio-format-negotiation pause branches. For other error categories it calls a helper gate; one result logs “restarting current track due to error”, while the alternate result logs “play next track due to error”, then proceeds through separate state/command handling. This is stronger than a string-only observation: native control flow contains a retry-current-versus-advance decision. The helper's exact predicate, retry limits/backoff and relationship to the Java PlayerError enum remain unresolved. The underrun message's xref is also on a conditional native path that logs a prebuffer increase/playback-restart request; the precise scheduling and success conditions are not recovered.
+
+**Current research state**
+
+- All 15 supplied Smali archives were re-accessed from the user's Library and passed ZIP integrity checks; the 114,004-class census was revalidated.
+- The decoded output package's 12 ARM64 native libraries were extracted and inspected; liborbit-jni-spotify.so was checked for ELF dependencies, MediaCodec/ANativeWindow imports, JNI registration diagnostics, audio-renderer configuration and native crossfade/recovery branches.
+- JNI declaration-to-binary cross-matching is recorded above; a complete RegisterNatives table is still not available.
+- Latest successful repository CI: run #363 on commit `2900363e90dea9d9f53f0318c110e2469894923b`. PR #17 is open, draft, unmerged, with 35 changed files.
+- Remaining proof gaps are runtime-only: effective feature flags, service responses, active native renderer/transition path, actual retry outcomes, and physical-device audio behavior.
