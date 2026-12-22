@@ -12,6 +12,7 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.ShuffleOrder
@@ -64,6 +65,24 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
                 .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
                 .setAudioProcessors(arrayOf(TenBandEqualizerProcessor()))
                 .build()
+        }
+    }
+
+    private val audioUnderrunTracker = AudioUnderrunTracker()
+
+    @OptIn(UnstableApi::class)
+    private val analyticsListener = object : AnalyticsListener {
+        override fun onAudioUnderrun(
+            eventTime: AnalyticsListener.EventTime,
+            bufferSize: Int,
+            bufferSizeMs: Long,
+            elapsedSinceLastFeedMs: Long
+        ) {
+            audioUnderrunTracker.record(
+                bufferSizeBytes = bufferSize,
+                bufferDurationMs = bufferSizeMs,
+                elapsedSinceLastFeedMs = elapsedSinceLastFeedMs
+            )
         }
     }
 
@@ -137,6 +156,7 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
 
     init {
         player.addListener(playerListener)
+        player.addAnalyticsListener(analyticsListener)
     }
 
     fun setListener(newListener: PlaybackStateListener?) {
@@ -271,6 +291,12 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
         return player.audioFormat
     }
 
+    /** Service-lifetime count and metadata for Media3 audio output underrun callbacks. */
+    fun audioUnderrunSnapshot(): AudioUnderrunTracker.Snapshot {
+        checkActive()
+        return audioUnderrunTracker.snapshot()
+    }
+
     fun stop() {
         checkActive()
         terminalFailure = null
@@ -284,6 +310,7 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
 
         released = true
         player.removeListener(playerListener)
+        player.removeAnalyticsListener(analyticsListener)
         player.release()
         listener = null
         state = PlaybackState.Idle
