@@ -523,3 +523,11 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 ## Smart Shuffle snapshot test correction — 2026-12-22
 
 - CI run #118 (`50989595370`) compiled the changed Kotlin sources but exposed two test-fixture mistakes: the new test strings used literal backslash-n delimiters. The fixtures were corrected to use actual newline delimiters; run #120 (`50990092718`) then passed the full test suite and debug APK assembly.
+
+
+## Crossfade eligibility policy — 2026-12-22
+
+- Added pure `CrossfadePolicy` in the playback core. It evaluates configured duration, queue size, current/next indexes, known durations, and live-item flags, then computes a fade start and overlap duration.
+- The overlap is clamped to at most half of the shorter track. Disabled mode, one-item queue, no next item, same-item/Repeat One traversal, live or unknown-duration sources, invalid configured range, and effectively zero-length windows are rejected.
+- The caller contract requires the active Media3 player's `nextMediaItemIndex`, preserving Smart Shuffle and Repeat All order rather than calculating the next item from playlist position.
+- This is pure scheduling logic only. No second ExoPlayer, audio mixing, fade scheduler, Settings control, or user-facing Crossfade toggle has been added. CI and device validation are pending.

@@ -1,6 +1,6 @@
 # Local playback crossfade — design spike
 
-**Status:** design research only. No crossfade engine, second player, audio mixer, or UI setting has been implemented.
+**Status:** design research plus pure eligibility/window policy. No crossfade engine, second player, audio mixer, or UI setting has been implemented.
 
 **Research checked:** 2026-12-22. Media3 is pinned to 1.11.1 in this repository.
 
@@ -82,3 +82,10 @@ Do not mark Crossfade complete, expose the setting by default, or claim Orpheon 
 ## Decision
 
 Proceed with a small isolated dual-player prototype only after the Smart Shuffle and current playback-service CI state is stable. Keep the existing single-player path as the default and rollback path. If synchronization, focus ownership, or resource usage is unreliable on API 26 hardware, prefer a clear end-of-track fade option rather than shipping a broken crossfade.
+
+
+## Pure scheduling policy added
+
+`core/playback/CrossfadePolicy.kt` now defines a deterministic request/window calculation. It rejects disabled mode, invalid configured durations, single-item queues, missing/invalid next indexes, a same-item next transition (including Repeat One), unknown/invalid durations, and live items. For eligible items it clamps overlap to at most half of either track and computes the current-track fade start position.
+
+The caller must use the active player's `nextMediaItemIndex`, not `currentIndex + 1`, so repeat and Smart Shuffle traversal remain authoritative. This policy does not preload, start, mix, fade, or own players. It is groundwork for the prototype and is not an audible Crossfade feature.
