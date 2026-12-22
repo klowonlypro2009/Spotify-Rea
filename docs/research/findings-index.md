@@ -78,6 +78,10 @@ Playlist-level schemas distinguish requested from applied Lens state and carry L
 
 The modified Spotify APK contains separate crossfade preference/settings routes, native gapless/crossfade transition-selection strings and fade metadata, remote-device crossfade capability fields, and a distinct Automix protocol/recipe subsystem. The evidence and limitations are recorded in section 5.13 of [spotify-apk-9.2.8.2987-analysis.md](spotify-apk-9.2.8.2987-analysis.md). No live feature activation or audible runtime behavior was tested; Spotify REA's separate dual-player crossfade work remains not wired to PlaybackService and not device-validated.
 
+## Auxiliary MediaCodec file-decompression class
+
+A focused scan of all 15 Smali archives found the `MediaCodecFileDecompressor` class family and its MediaExtractor/MediaCodec decode path, but no cross-archive caller or reflective class-name reference. Its native PCM callback consumer and runtime reachability remain unresolved; see section 5.8 of [spotify-apk-9.2.8.2987-analysis.md](spotify-apk-9.2.8.2987-analysis.md).
+
 ## Music lyrics analysis and REA local implementation
 
 The APK's dedicated fullscreen lyrics page and timed legacy/V3 response structures are described in spotify-apk-9.2.8.2987-analysis.md under section 5.7. Spotify REA's existing inline, user-imported LRC implementation and limits are documented in ../architecture/lyrics.md.
