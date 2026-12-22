@@ -16,7 +16,7 @@ Spotify REA supports user-imported, timestamped LRC files for local tracks. It d
 
 LrcParser handles line timestamps in mm:ss.xx format with one, two, or three fractional digits; multiple timestamps on a single line; title, artist, album, by, offset, and additional metadata tags; positive/negative offset adjustment clamped to ten minutes; out-of-order source timestamps (stably sorted); and empty/duplicate lyric lines without merging repeated lines. Unrepresentable raw timestamps are rejected; an offset addition that would overflow saturates to Long.MAX_VALUE rather than wrapping into a negative time.
 
-LyricTimeline.currentIndex uses binary search to find the last line whose timestamp is at or before the Media3 current position. MainActivity refreshes on the existing progress update and displays a five-line rolling window, emphasizing the active line. Seeking therefore updates the visible line without a separate timing clock. Lyrics are loaded/imported on a background executor, with request IDs preventing stale loads from overwriting the current track.
+LyricTimeline.currentIndex uses binary search to find the last line whose timestamp is at or before the Media3 current position. MainActivity refreshes on the existing progress update and displays a five-line rolling window, emphasizing the active line. Each line is tappable and seeks the player to its adjusted timestamp. Seeking therefore updates the visible line without a separate timing clock. Lyrics are loaded/imported on a background executor, with request IDs preventing stale loads from overwriting the current track.
 
 ## Current limits
 
