@@ -223,7 +223,7 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
             repeatMode = player.repeatMode
         )
         player.setPreloadConfiguration(
-            targetDurationUs?.let(ExoPlayer::PreloadConfiguration)
+            targetDurationUs?.let { ExoPlayer.PreloadConfiguration(it) }
                 ?: ExoPlayer.PreloadConfiguration.DEFAULT
         )
     }
