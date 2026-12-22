@@ -69,7 +69,10 @@ class CrossfadeExoPlayerPair(
         check(secondPlayer.applicationLooper == applicationLooper)
         active.volume = masterVolume * outgoingGain
         standby.volume = masterVolume * incomingGain
-        sessionPlayer.setLogicalVolumeProvider { masterVolume }
+        sessionPlayer.setLogicalVolumeProvider(
+            provider = { masterVolume },
+            onSetVolume = ::setMasterVolume
+        )
     }
 
     /**
