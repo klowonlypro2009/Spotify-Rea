@@ -44,6 +44,7 @@ class CrossfadeExoPlayerPair(
     private var incomingStarted = false
     private var released = false
     private var masterVolume = 1f
+    private var lastNonZeroMasterVolume = 1f
     private var outgoingGain = 1f
     private var incomingGain = 0f
 
@@ -71,7 +72,8 @@ class CrossfadeExoPlayerPair(
         standby.volume = masterVolume * incomingGain
         sessionPlayer.setLogicalVolumeProvider(
             provider = { masterVolume },
-            onSetVolume = ::setMasterVolume
+            unmuteVolumeProvider = { lastNonZeroMasterVolume },
+            onSetVolume = ::applyMasterVolumeOperation
         )
     }
 
@@ -104,7 +106,27 @@ class CrossfadeExoPlayerPair(
             "master volume must be finite and within [0, 1]"
         }
         masterVolume = volume
+        if (volume > 0f) lastNonZeroMasterVolume = volume
         applyPlayerVolumes()
+    }
+
+    /**
+     * Applies Media3's explicit SET_VOLUME, MUTE, or UNMUTE operation to the shared master level.
+     * The remembered non-zero level survives mute so both players unmute to the same loudness.
+     */
+    fun applyMasterVolumeOperation(volume: Float, volumeOperationType: Int) {
+        checkActiveAndLooper()
+        when (volumeOperationType) {
+            C.VOLUME_OPERATION_TYPE_SET_VOLUME -> setMasterVolume(volume)
+            C.VOLUME_OPERATION_TYPE_MUTE -> setMasterVolume(0f)
+            C.VOLUME_OPERATION_TYPE_UNMUTE -> {
+                val restoredVolume = volume.takeIf { it > 0f } ?: lastNonZeroMasterVolume
+                setMasterVolume(restoredVolume)
+            }
+            else -> throw IllegalArgumentException(
+                "Unknown Media3 volume operation type: $volumeOperationType"
+            )
+        }
     }
 
     val logicalMasterVolume: Float
