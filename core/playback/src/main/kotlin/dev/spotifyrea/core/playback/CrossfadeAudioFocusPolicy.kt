@@ -7,7 +7,7 @@ package dev.spotifyrea.core.playback
  * map AudioManager callbacks to [FocusChange], and execute emitted commands on the shared
  * player application looper. Neither ExoPlayer should independently manage audio focus.
  */
-object CrossfadeAudioFocusPolicy {
+class CrossfadeAudioFocusPolicy {
 
     enum class Phase {
         IDLE,
