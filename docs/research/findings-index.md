@@ -53,3 +53,7 @@ The reviewed exports are research inputs. Do not commit APKs, proprietary decomp
 ## Visual/UI analysis
 
 A separate screenshot-based Orpheon UI analysis is recorded in [orpheon-ui-analysis.md](orpheon-ui-analysis.md). It describes Home, Search, Library, shared visual hierarchy, the current Spotify REA screenshot mismatch, and a safe implementation order. These are visual observations and clean-room design decisions, not decompiled UI source findings.
+
+## Spotify APK static analysis
+
+A separate working record covers the modified Spotify Android APK version 9.2.8.2987, including manifest/resource inventories, startup injection calls, third-party updater/dialog code, evidence limits, and clean-room implementation boundaries: [spotify-apk-9.2.8.2987-analysis.md](spotify-apk-9.2.8.2987-analysis.md). This is not a source-code port and is not the final consolidated TXT report.
