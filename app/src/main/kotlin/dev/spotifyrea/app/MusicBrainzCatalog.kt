@@ -47,7 +47,7 @@ internal class MusicBrainzCatalog(
         connection.useCaches = true
         try {
             val status = connection.responseCode
-            if (status == HttpURLConnection.HTTP_TOO_MANY_REQUESTS ||
+            if (status == 429 ||
                 status == HttpURLConnection.HTTP_UNAVAILABLE
             ) throw IllegalStateException("MusicBrainz is rate-limiting requests. Try again shortly.")
             if (status !in 200..299) throw IllegalStateException("MusicBrainz returned HTTP $status.")
