@@ -124,13 +124,13 @@ class CrossfadeTransitionMachineTest {
         assertEquals(
             listOf(
                 CrossfadeTransitionMachine.Command.SeekIncoming(id, 0L),
-                CrossfadeTransitionMachine.Command.StartIncoming(id),
                 CrossfadeTransitionMachine.Command.SetGains(
                     transitionId = id,
                     outgoing = 1f,
                     incoming = 0f,
                     progress = 0f
-                )
+                ),
+                CrossfadeTransitionMachine.Command.StartIncoming(id)
             ),
             machine.onPosition(16_000L, 10L)
         )
@@ -153,13 +153,13 @@ class CrossfadeTransitionMachineTest {
         assertEquals(
             listOf(
                 CrossfadeTransitionMachine.Command.SeekIncoming(prepare.transitionId, 2_000L),
-                CrossfadeTransitionMachine.Command.StartIncoming(prepare.transitionId),
                 CrossfadeTransitionMachine.Command.SetGains(
                     transitionId = prepare.transitionId,
                     outgoing = gains.outgoing,
                     incoming = gains.incoming,
                     progress = 0.5f
-                )
+                ),
+                CrossfadeTransitionMachine.Command.StartIncoming(prepare.transitionId)
             ),
             machine.onPosition(18_000L, 10L)
         )
