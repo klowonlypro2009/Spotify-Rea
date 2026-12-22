@@ -51,6 +51,7 @@ class CrossfadeSessionPlayer(initialPlayer: Player) : ForwardingSimpleBasePlayer
     private var releaseRequested = false
     private var commandInterceptor: CrossfadeSessionCommandInterceptor? = null
     private var logicalVolumeProvider: (() -> Float)? = null
+    private var queueMutationDepth = 0
 
     /**
      * Installs or removes the service-owned pair command interceptor.
@@ -124,47 +125,56 @@ class CrossfadeSessionPlayer(initialPlayer: Player) : ForwardingSimpleBasePlayer
         return super.handleSeek(mediaItemIndex, positionMs, seekCommand)
     }
 
+    private fun handleQueueMutation(
+        operation: () -> ListenableFuture<*>
+    ): ListenableFuture<*> {
+        if (queueMutationDepth == 0) {
+            commandInterceptor?.onQueueMutationRequested()
+        }
+        queueMutationDepth++
+        return try {
+            operation()
+        } finally {
+            queueMutationDepth--
+        }
+    }
+
     override fun handleSetMediaItems(
         mediaItems: MutableList<MediaItem>,
         startIndex: Int,
         startPositionMs: Long
-    ): ListenableFuture<*> {
-        commandInterceptor?.onQueueMutationRequested()
-        return super.handleSetMediaItems(mediaItems, startIndex, startPositionMs)
+    ): ListenableFuture<*> = handleQueueMutation {
+        super.handleSetMediaItems(mediaItems, startIndex, startPositionMs)
     }
 
     override fun handleAddMediaItems(
         index: Int,
         mediaItems: MutableList<MediaItem>
-    ): ListenableFuture<*> {
-        commandInterceptor?.onQueueMutationRequested()
-        return super.handleAddMediaItems(index, mediaItems)
+    ): ListenableFuture<*> = handleQueueMutation {
+        super.handleAddMediaItems(index, mediaItems)
     }
 
     override fun handleMoveMediaItems(
         fromIndex: Int,
         toIndex: Int,
         newIndex: Int
-    ): ListenableFuture<*> {
-        commandInterceptor?.onQueueMutationRequested()
-        return super.handleMoveMediaItems(fromIndex, toIndex, newIndex)
+    ): ListenableFuture<*> = handleQueueMutation {
+        super.handleMoveMediaItems(fromIndex, toIndex, newIndex)
     }
 
     override fun handleRemoveMediaItems(
         fromIndex: Int,
         toIndex: Int
-    ): ListenableFuture<*> {
-        commandInterceptor?.onQueueMutationRequested()
-        return super.handleRemoveMediaItems(fromIndex, toIndex)
+    ): ListenableFuture<*> = handleQueueMutation {
+        super.handleRemoveMediaItems(fromIndex, toIndex)
     }
 
     override fun handleReplaceMediaItems(
         fromIndex: Int,
         toIndex: Int,
         mediaItems: MutableList<MediaItem>
-    ): ListenableFuture<*> {
-        commandInterceptor?.onQueueMutationRequested()
-        return super.handleReplaceMediaItems(fromIndex, toIndex, mediaItems)
+    ): ListenableFuture<*> = handleQueueMutation {
+        super.handleReplaceMediaItems(fromIndex, toIndex, mediaItems)
     }
 
     override fun handleSetRepeatMode(repeatMode: Int): ListenableFuture<*> {
