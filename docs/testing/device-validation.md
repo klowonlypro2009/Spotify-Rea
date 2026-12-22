@@ -42,6 +42,11 @@ Record the following before testing:
 - [ ] Confirm Play/Pause, Previous, Next, Shuffle, Repeat, and Stop controls have visible pressed/focus feedback and correct behavior.
 - [ ] Import a UTF-8 `.lrc` file for the selected local track and confirm the lyrics persist after Activity recreation and app restart.
 - [ ] Confirm tapping a displayed lyric line seeks to its adjusted timestamp and the highlighted line follows playback.
+- [ ] Open fullscreen lyrics and confirm the complete LRC line list appears without freezing for a large file.
+- [ ] Confirm the fullscreen list highlights the current line and scrolls only when the active line changes.
+- [ ] Tap a line in fullscreen and confirm playback seeks to the adjusted timestamp while preserving paused/playing state.
+- [ ] Close fullscreen lyrics and confirm Now Playing still shows the same track and offset; switch tracks while fullscreen is open and confirm the stale lyric view closes.
+- [ ] Rotate or recreate the Activity while fullscreen lyrics is open; confirm it dismisses safely without a crash.
 - [ ] Use the −250 ms and +250 ms lyric sync controls; confirm the displayed active line moves earlier/later relative to playback.
 - [ ] Use Reset and confirm the original LRC timing is restored.
 - [ ] Set different timing offsets for two tracks, switch between them, and confirm each offset is restored independently after app restart.
