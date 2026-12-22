@@ -16,8 +16,9 @@ import androidx.media3.common.util.UnstableApi
  * preparation, standby mirroring, transition scheduling and promotion remain separate coordinator
  * responsibilities; until those are installed, this class never starts the standby player.
  *
- * Closing this controller detaches its interceptor and abandons focus, but does not release [pair].
- * The service remains the single owner responsible for closing the pair after releasing MediaSession.
+ * Closing this controller abandons focus but deliberately leaves its interceptor installed in a
+ * fail-closed state until MediaSession releases the logical player. The service must release
+ * MediaSession first, then close this controller, then close [pair].
  */
 @OptIn(UnstableApi::class)
 @UnstableApi
