@@ -52,7 +52,7 @@
 - [x] User-imported local LRC lyrics: bounded parsing, private per-track storage, timestamp offsets, current-line highlighting, and tap-to-seek. Filename lookup and import run off the UI thread; only a temporary source-document read grant is used. Android CI run #285 passed; physical-device scroll/timing and provider checks remain outstanding.
 - [ ] Provider-supplied timed lyrics and automatic metadata matching through an authorized lyrics source; no Spotify private API or lyrics scraping.
 - [ ] Word-by-word/syllable highlighting and per-character timing; the local LRC renderer currently highlights whole lines only.
-- [ ] Manual lyric offset and line/word display preference.
+- [x] Per-track manual LRC sync offset in 250 ms steps, reset action, ±10-minute bound, and private persistence keyed by hashed local track URI; CI validation pending. Line/word display preferences remain planned.
 - [ ] Translation and romanization through selected providers.
 - [ ] Song meaning/annotation links through a supported provider; no scraping that violates provider terms.
 
