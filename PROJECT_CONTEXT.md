@@ -544,9 +544,16 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 
 - Extracted queue-index remapping into pure `PlaybackQueueRestorePolicy`, shared by Activity restoration and MediaSession resumption.
 - If a non-current URI is unavailable, its index is removed from the saved shuffle order while preserving the current item, position, and remaining cycle. If the saved current URI is unavailable, restoration falls back to the first available item at position zero and discards the old order so a fresh complete cycle is generated.
-- Added JVM tests for complete and partial restores, missing current versus non-current items, legacy/disabled shuffle, malformed orders, and invalid index maps. CI pending.
+- Added JVM tests for complete and partial restores, missing current versus non-current items, legacy/disabled shuffle, malformed orders, and invalid index maps. GitHub Actions run #129 (`50991757670`) passed the full playback/app unit suites and debug APK assembly; temporary CI artifact uploaded and persistent preview publication skipped.
 
 
 ## Restore-policy test expectation correction — 2026-12-22
 
-- CI run #127 (`50991446515`) compiled the new restore-policy code but one test expected the wrong remapped order for a missing non-current item. The implementation correctly filters the missing original queue index and maps the surviving order to the restored queue; the fixture expectation is corrected to `[1, 0, 2]`. Run #128 will validate the correction.
+- CI run #127 (`50991446515`) compiled the new restore-policy code but one test expected the wrong remapped order for a missing non-current item. The implementation correctly filtered the missing original queue index and mapped the surviving order to the restored queue; the fixture expectation was corrected to `[1, 0, 2]`. CI run #129 (`50991757670`) then passed.
+
+
+## Crossfade audio-focus and preload research — 2026-12-22
+
+- Media3 issue #1798 remains open. Its report says two ExoPlayers both configured to handle audio focus can interfere so only one plays in the described scenarios; disabling focus handling on both lets both play but removes automatic call interruption. The reporter later states they solved their case with one manager-level focus handler aware of every active ExoPlayer. This reinforces that a service-owned single audio-focus coordinator is a hard requirement for a dual-player prototype.
+- Media3 `ExoPlayer.PreloadConfiguration` offers single-player playlist preloading, disabled by default, to reduce join latency for the next item. It does not mix two audio sources, so it is not crossfade. The current design treats it as a separate lower-risk optimization and requires validation with custom Smart Shuffle order before activation.
+- Crossfade remains unimplemented at the audio-output level. No second player or Settings switch has been added.

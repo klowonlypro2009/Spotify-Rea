@@ -39,6 +39,12 @@ This is the most practical candidate to prototype, but it is not approved for pr
 
 A real mixer could offer tighter sample-level control, but would require ownership of decoding/output timing, format negotiation, buffering, audio focus, and integration with the current EQ/audio sink. This would be a large architectural change and is not justified before the dual-player prototype is evaluated.
 
+### 4. Single-player playlist preloading — lower-risk gap-reduction fallback, not crossfade
+
+Media3 provides `ExoPlayer.PreloadConfiguration` for preloading the next playlist item; it is disabled by default and accepts a target preload duration. The official guide says playlist preloading is intended to reduce join latency and starts only when the active player is not loading media needed for current playback. It does not make two items audible at once and therefore is not a crossfade. API reference: https://developer.android.com/reference/androidx/media3/exoplayer/ExoPlayer.PreloadConfiguration; guide: https://developer.android.com/blog/posts/elevating-media-playback-introducing-preloading-with-media3-part-1.
+
+This may be a useful separate optimization if true crossfade proves unsafe. Before enabling it, test whether Media3's playlist preloader follows the custom Smart Shuffle order and whether the target preload duration is acceptable for local storage/memory usage. Do not label this fallback Crossfade.
+
 ## Proposed prototype contract
 
 The prototype must remain behind a disabled-by-default setting and use local test files only.
@@ -62,8 +68,10 @@ Transition semantics:
 - Sleep Timer's end-of-current-track mode must still mean the logical current track's end. The current service observes media-item transitions to complete this timer; a crossfade handoff that reports the next item early could pause too soon. Preserve the timer's intended end boundary explicitly.
 - The service snapshot and MediaSession metadata must change at one defined logical handoff point. Do not expose the preload player's title/artwork as the current track before that point.
 
-Audio and ownership:
-- Only one component may own/request audio focus. Two independently configured players must not compete for focus or pause/duck one another. Decide whether the players disable built-in focus handling and a service coordinator owns focus, or prove another single-owner scheme.
+## Audio focus and ownership
+- **Do not enable built-in audio-focus handling on both players.** Media3 issue #1798 reports that with two ExoPlayers both configured with `handleAudioFocus=true`, only one played in the reported scenarios; disabling focus handling on both allowed both to play, but removed automatic phone-call interruption behavior. The reporter resolved their product case with a manager-level focus handler that knew about all active ExoPlayers. This issue remains open: https://github.com/androidx/media/issues/1798.
+- The prototype must have one service-owned focus coordinator. It should acquire/release focus once, handle transient loss, permanent loss, ducking, phone calls, and route changes, then fan the appropriate state changes to the audible players. Do not assume the current `MediaSessionService` focus behavior automatically coordinates two independent ExoPlayers.
+- Media3's `Player.setAudioAttributes(audioAttributes, handleAudioFocus)` explicitly controls whether that player handles focus; changing audio attributes during playback can recreate the audio track and cause a short gap/new audio session id. API reference: https://developer.android.com/reference/androidx/media3/common/Player#setAudioAttributes(androidx.media3.common.AudioAttributes,boolean).
 - Both player pipelines must apply the configured EQ and playback-speed behavior consistently. Confirm skip-silence and effects do not create discontinuities during overlap.
 - Define the gain curve and check clipping/loudness with correlated and uncorrelated content. Equal-power curves are a candidate, not an automatic guarantee against clipping.
 - Release both players on service destruction and on unrecoverable preparation failure. Keep background playback and notification controls attached to the logical player.
