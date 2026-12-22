@@ -296,15 +296,32 @@ internal object PlaybackSnapshotCodec {
         if (encoded.isNullOrBlank()) return null
         val fields = encoded.split("\n")
         if (fields.size != 7 || fields[0] != VERSION) return null
-        val uris = fields[6].split(',').mapNotNull { v ->
-            runCatching { String(decoder.decode(v), Charsets.UTF_8) }.getOrNull()
-        }.filter(String::isNotBlank)
-        if (uris.isEmpty()) return null
+
+        // Treat malformed persisted state as invalid rather than silently changing
+        // queue contents or playback modes during a restore.
+        val shuffleEnabled = when (fields[3]) {
+            "1" -> true
+            "0" -> false
+            else -> return null
+        }
+        val repeat = fields[4].toIntOrNull()?.takeIf { it in 0..2 } ?: return null
+        val wasPlaying = when (fields[5]) {
+            "1" -> true
+            "0" -> false
+            else -> return null
+        }
         val index = fields[1].toIntOrNull() ?: return null
-        val position = fields[2].toLongOrNull()?.coerceAtLeast(0L) ?: return null
-        val repeat = fields[4].toIntOrNull()?.takeIf { it in 0..2 } ?: 0
-        return PlaybackSnapshot(uris, index.coerceIn(0, uris.lastIndex), position,
-            fields[3] == "1", repeat, fields[5] == "1")
+        val position = fields[2].toLongOrNull()?.takeIf { it >= 0L } ?: return null
+        val encodedUris = fields[6].split(',')
+        if (encodedUris.isEmpty() || encodedUris.any(String::isBlank)) return null
+        val uris = encodedUris.map { value ->
+            runCatching { String(decoder.decode(value), Charsets.UTF_8) }.getOrNull()
+                ?.takeIf(String::isNotBlank) ?: return null
+        }
+        return PlaybackSnapshot(
+            uris, index.coerceIn(0, uris.lastIndex), position,
+            shuffleEnabled, repeat, wasPlaying
+        )
     }
     private const val VERSION = "spotify-rea-playback-v1"
 }

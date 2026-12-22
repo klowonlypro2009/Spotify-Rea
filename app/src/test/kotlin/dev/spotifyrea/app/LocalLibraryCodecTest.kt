@@ -211,6 +211,47 @@ class LocalLibraryCodecTest {
     }
 
     @Test
+    fun playbackSnapshotRejectsMalformedModesAndQueueEntries() {
+        val valid = PlaybackSnapshotCodec.encode(
+            PlaybackSnapshot(listOf("content://audio/one"), 0, 0L, false, 0, false)
+        )
+        val fields = valid.split("\n")
+
+        fun withField(index: Int, value: String) =
+            fields.toMutableList().apply { this[index] = value }.joinToString("\n")
+
+        assertEquals(null, PlaybackSnapshotCodec.decode(withField(3, "yes")))
+        assertEquals(null, PlaybackSnapshotCodec.decode(withField(4, "9")))
+        assertEquals(null, PlaybackSnapshotCodec.decode(withField(5, "yes")))
+        assertEquals(null, PlaybackSnapshotCodec.decode(withField(2, "-1")))
+        assertEquals(null, PlaybackSnapshotCodec.decode(withField(6, "@@not-base64@@")))
+        assertEquals(null, PlaybackSnapshotCodec.decode(withField(6, "")))
+    }
+
+    @Test
+    fun reorderedQueueAndCurrentTrackIndexSurviveSnapshotRestore() {
+        val reorderedQueue = listOf(
+            "content://audio/one",
+            "content://audio/three",
+            "content://audio/four",
+            "content://audio/two"
+        )
+        val snapshot = PlaybackSnapshot(
+            queueUris = reorderedQueue,
+            currentIndex = 1,
+            positionMs = 42_500L,
+            shuffleEnabled = false,
+            repeatMode = 1,
+            wasPlaying = true
+        )
+
+        val restored = PlaybackSnapshotCodec.decode(PlaybackSnapshotCodec.encode(snapshot))
+
+        assertEquals(snapshot, restored)
+        assertEquals("content://audio/three", restored?.queueUris?.get(restored.currentIndex ?: 0))
+    }
+
+    @Test
     fun malformedRecordsAreSkippedWithoutLosingValidOnes() {
         val encoded = LocalLibraryCodec.encode(
             LocalLibrarySnapshot(
