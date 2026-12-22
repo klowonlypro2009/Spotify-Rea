@@ -363,7 +363,8 @@ The controller:
 - Subscribes to an event Flowable held by its shared event bridge and registers itself with both observer registries.
 - Cancels any previous coroutine job before installing its new subscription.
 - On shutdown, cancels that coroutine job, clears the stored subscription, stops both observer registries, and disposes its tracked RxJava subscriptions.
-- Handles three singleton event variants plus a separate `vwe1` event class. One event path dispatches a `Pause` feature command identified as `SleepTimerController`; the `vwe1` path wraps a feature pause in a 30,000 ms delayed RxJava sequence and updates a timer/scheduler adapter before and after the delay. Another event cancels the tracked disposable group; one event is a no-op.
+- Handles three singleton event variants plus a separate `vwe1` event class. One event path dispatches a `Pause` feature command identified as `SleepTimerController`; the `vwe1` path interacts with the shared feature-timing adapter using the explicit `SLEEP_TIMER` category, wraps a feature pause in a 30,000 ms delayed RxJava sequence, and updates the adapter before and after the delay. Another event cancels the tracked disposable group; one event is a no-op.
+- The shared feature-timing category enum also contains `AUDIO_FOCUS`, `BYOM`, `VOICE_SESSION`, and `WORKOUT_CUE`, so the adapter is a general feature timer/notification mechanism rather than a dedicated playback-stop clock.
 
 This is evidence of a real lifecycle-managed controller associated with sleep-timer functionality, separate from the player `SetSleepTimer` command and `PlayerState.sleepTimer` model. However, the event classes are obfuscated and the inspected callsites do not establish their user-facing meanings, so the 30-second sequence must not be described as the actual playback sleep-timer countdown or track-stop mechanism. The server/player timer enforcement path remains unresolved.
 
