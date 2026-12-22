@@ -24,6 +24,7 @@ Normal pushes and pull requests run tests, assemble a debug APK, and upload a te
 - **Search and browsing:** search filenames and embedded tags, and browse by artist or album.
 - **Now Playing:** artwork, title, artist, album, progress, elapsed/total time, and playback controls.
 - **Session recovery:** save queue and playback position, and restore them when the service is recreated.
+- **External audio-effect handoff:** publish the active Android audio session to compatible effect controllers; device/vendor support still requires validation.
 
 ## What is not ready yet
 
@@ -57,6 +58,7 @@ The [Android CI workflow](.github/workflows/android-ci.yml) runs unit tests and 
 
 - [Project continuity context](PROJECT_CONTEXT.md)
 - [Architecture and playback research](docs/architecture/)
+- [Audio output and external effect sessions](docs/architecture/audio-output.md)
 - [Research findings index](docs/research/findings-index.md)
 - [Installation and troubleshooting](docs/INSTALLING.md)
 - [Device validation checklist](docs/testing/device-validation.md)
