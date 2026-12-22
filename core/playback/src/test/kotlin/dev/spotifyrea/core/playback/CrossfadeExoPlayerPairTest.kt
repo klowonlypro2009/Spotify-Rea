@@ -27,7 +27,8 @@ class CrossfadeExoPlayerPairTest {
             assertNotSame(pair.activePlayer, pair.standbyPlayer)
             assertSame(looper, pair.activePlayer.applicationLooper)
             assertSame(looper, pair.standbyPlayer.applicationLooper)
-            assertSame(pair.activePlayer, pair.sessionPlayer.currentMediaItem?.let { pair.activePlayer })
+            assertSame(looper, pair.sessionPlayer.applicationLooper)
+            assertEquals(0, pair.sessionPlayer.mediaItemCount)
         } finally {
             pair.close()
         }
