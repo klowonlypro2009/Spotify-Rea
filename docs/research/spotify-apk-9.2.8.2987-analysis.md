@@ -637,3 +637,10 @@ No feature should be marked complete from a resource name, DEX string, or decomp
 - For ONE_TRACK_UNPLAYABLE_AUTO_STOPPED it distinguishes user_capping_reached, not_available, user_streaming_disallowed, age_restriction_filtered, explicit_content_filtered and local_file_not_found. It also maps TOGGLE_SHUFFLE_RESTRICTED differently based on the supplied boolean flag; recognizes SKIP_TO_NEXT_RESTRICTED with mft_disallow; and handles ALL_TRACKS_UNPLAYABLE_AUTO_STOPPED with offline, age/explicit-content, and banned-by-user reason checks.
 - Additional mappings cover video playback/georestriction/unsupported-version/manifest-deleted/country/unavailable/catalogue-restricted categories, PLAY_RESTRICTED with gaia.content_not_supported, TIMEOUT, and PLAYBACK_ERROR with the playback_error_ad_detection_failed reason. Unmatched cases fall back to a generic internal category.
 - The classifier stores either context URI or track URI alongside the numeric category. These numbers are internal identifiers; the resource text/UI wording was not resolved in this pass. The constructor classifies an error for downstream handling and does not itself retry or recover playback.
+
+
+**PlayerError protocol-to-model field mapping**
+
+- The p/qi10 converter maps the typed EsContextPlayerError error value into the app's ErrorType enum, builds a PlayerError, and conditionally copies track_uri, context_uri, view_uri and interaction_id from the event's data map.
+- It reads the reasons field first. If absent, it falls back to the playback_error entry and writes that value into PlayerError.reasons. Missing optional fields remain unset; this is not evidence that every event supplies all identifiers or a reason.
+- This closes the static schema bridge between the typed error event and the client-side PlayerError object used by the stream/classifier paths above. No live payload values were observed.
