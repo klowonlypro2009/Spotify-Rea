@@ -275,11 +275,10 @@ class CrossfadeTransitionCoordinator(
             }
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                if (player !== pair.standbyPlayer) return
-                pendingSeek = null
-                preparedQueue = null
-                lastAttemptKey = null
-                clearStandby()
+                if (player !== pair.standbyPlayer || closed) return
+                // Reset the machine as well as the players; otherwise a later stale callback
+                // could leave a SEEKING/FADING phase armed after the standby decoder failed.
+                cancelTransition()
             }
 
             override fun onPositionDiscontinuity(
@@ -391,6 +390,7 @@ class CrossfadeTransitionCoordinator(
 
     private fun execute(commands: List<CrossfadeTransitionMachine.Command>) {
         var promoted = false
+        var outgoingBoundaryReachedBeforeClear: Boolean? = null
         for (command in commands) {
             when (command) {
                 is CrossfadeTransitionMachine.Command.PrepareIncoming -> {
@@ -423,7 +423,12 @@ class CrossfadeTransitionCoordinator(
                     }
                 }
                 is CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd -> {
-                    pair.setOutgoingPauseAtEnd(command.enabled)
+                    outgoingBoundaryReachedBeforeClear = if (command.enabled) {
+                        pair.setOutgoingPauseAtEnd(true)
+                        false
+                    } else {
+                        pair.setOutgoingPauseAtEnd(false)
+                    }
                 }
                 is CrossfadeTransitionMachine.Command.SetGains -> {
                     pair.setGains(command.outgoing, command.incoming)
@@ -450,7 +455,10 @@ class CrossfadeTransitionCoordinator(
                 }
                 is CrossfadeTransitionMachine.Command.CancelIncoming -> {
                     pendingSeek = null
-                    commandController.cancelStandbyAndBoundary()
+                    commandController.cancelStandbyAndBoundary(
+                        boundaryWasReachedBeforeClear = outgoingBoundaryReachedBeforeClear
+                    )
+                    outgoingBoundaryReachedBeforeClear = null
                     preparedQueue = null
                 }
                 is CrossfadeTransitionMachine.Command.PauseBoth -> pair.pauseForFocusLoss()
