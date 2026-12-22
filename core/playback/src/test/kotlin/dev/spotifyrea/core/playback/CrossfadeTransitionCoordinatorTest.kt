@@ -41,7 +41,8 @@ class CrossfadeTransitionCoordinatorTest {
             pair = pair,
             commandController = commands,
             configurationProvider = { configuration },
-            playerHandler = Handler(Looper.getMainLooper())
+            playerHandler = Handler(Looper.getMainLooper()),
+            prepareStandby = { /* Leave preparation asynchronous for deterministic unit tests. */ }
         )
         return Fixture(pair, commands, coordinator)
     }
@@ -134,23 +135,19 @@ class CrossfadeTransitionCoordinatorTest {
     }
 
     @Test
-    fun logicalCurrentItemChangeAdvancesRevisionAndRebuildsTheCandidate() = withFixture(
+    fun logicalCurrentItemGenerationInvalidatesAndRebuildsTheCandidate() = withFixture(
         CrossfadeTransitionCoordinator.Configuration(enabled = true, durationMs = 4_000L)
     ) { fixture ->
         fixture.pair.activePlayer.setMediaItems(items("one", "two", "three"))
         assertTrue(fixture.coordinator.prepareNext())
         val firstRevision = fixture.commands.currentQueueRevision
 
-        fixture.pair.activePlayer.seekToNextMediaItem()
-        shadowOf(Looper.getMainLooper()).idle()
+        fixture.commands.onLogicalMediaItemChanged()
+        assertEquals(firstRevision + 1L, fixture.commands.currentQueueRevision)
 
-        assertTrue(fixture.commands.currentQueueRevision > firstRevision)
-        // The listener can only prepare the next candidate after the logical item transition has
-        // completed; the exact current source remains the foreground queue owner.
-        assertTrue(
-            fixture.pair.activePlayer.currentMediaItem?.mediaId == "two" ||
-                fixture.pair.activePlayer.currentMediaItem?.mediaId == "one"
-        )
+        assertTrue(fixture.coordinator.refresh())
+        assertEquals(3, fixture.pair.standbyPlayer.mediaItemCount)
+        assertEquals("two", fixture.pair.standbyPlayer.currentMediaItem?.mediaId)
         assertEquals(0f, fixture.pair.standbyPlayer.volume, 0.00001f)
         assertFalse(fixture.pair.standbyPlayer.playWhenReady)
     }
