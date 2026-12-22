@@ -607,3 +607,6 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - The state machine gates overlap on readiness and window-start position, validates transition IDs and queue revision on async readiness/position callbacks, preserves gains through pause/resume, and cancels stale incoming audio on queue changes, backwards seek, explicit cancellation, or re-arm.
 - Added JVM tests for the lifecycle, traversal index, readiness, start/midpoint/end, duplicate completion, pause/resume, stale callbacks, queue mutation, seek cancellation, explicit cancellation, and re-arming.
 - This is a command-producing pure policy. It does not create or control ExoPlayers, synchronize clocks/positions, own audio focus, or change the service's single-player MediaSession path. The real dual-player coordinator remains unimplemented.
+
+
+- Refinement: if standby preparation completes during the overlap, the machine seeks the incoming item to the elapsed overlap offset before starting it with the current gain. If readiness arrives at or after the window end, it cancels instead of emitting an artificial instantaneous promotion. Added tests for both cases.
