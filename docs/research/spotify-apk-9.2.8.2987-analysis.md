@@ -230,7 +230,13 @@ Additional static traces across the supplied Smali archives refine the native-ou
 - Separate dependency loaders reference names such as `crashlytics`, `image_processing_util_jni`, `surface_util_jni`, `androidx.graphics.path`, `rootChecker`, and Rive's native loader. These are dependency/JNI load call sites, not proof that each library is a core playback component or that every path executes in ordinary playback.
 - The modified specimen also contains an LSPatch `AppComponentFactory` path that resolves files below `assets/lspatch/so/` and calls `System.load` on the resolved path. This is the injected framework's asset-loader path and is not a Spotify REA implementation target.
 
-These Smali traces explain how selected native libraries are loaded, but they do not enumerate the APK's embedded `.so` files or establish each library's ABI coverage, runtime reachability, or exported native behavior. The previously recorded 12-versus-13 native-entry count remains unresolved until the original APK ZIP directory can be rechecked, with base APK libraries distinguished from injected asset libraries.
+The original archived APK ZIP directory was subsequently inspected directly (metadata only; no native library was executed or extracted). It contains 4,643 entries with 4,643 unique entry names and no duplicate paths. The outer APK contains 13 `.so` entries in total, separated as follows:
+- **12 base APK libraries**, all under `lib/arm64-v8a/`: `libandroidx.graphics.path.so`, `libc++_shared.so`, `libcomScore.so`, `libcrashlytics-common.so`, `libcrashlytics-handler.so`, `libcrashlytics-trampoline.so`, `libcrashlytics.so`, `libimage_processing_util_jni.so`, `liborbit-jni-spotify.so`, `librive-android.so`, `librootChecker.so`, and `libsurface_util_jni.so`.
+- **1 injected framework library** under `assets/lspatch/so/arm64-v8a/`: `liblspatch.so`.
+
+This resolves the prior 12-versus-13 discrepancy: the base APK inventory is 12, and 13 is the count when the separate LSPatch asset is included. No other `.so` entries outside those two locations were found in the outer APK directory. This establishes the packaged ABI paths, not runtime loading success, exported native behavior, or whether every dependency is reached.
+
+The APK also contains `assets/lspatch/origin.apk` as a nested APK. Its internal archive was not force-extracted because the earlier dump reported overlapping ZIP entries; the outer archive's clean path table does not resolve the nested archive's internal structure.
 
 These traces show that device-specific output-format selection and route observation are distinct from the app's public AudioTrack/Oboe lifecycle callbacks. They do not justify copying proprietary device tables or collecting routed-device addresses. Spotify REA continues to use public Media3/Android output APIs and local diagnostics only; it does not copy these vendor-specific gates or device-address reporting.
 
@@ -355,7 +361,7 @@ No feature should be marked complete from a resource name, DEX string, or decomp
 
 - Continue tracing selected playback/audio classes in the supplied DEX/Smali archives and record exact evidence without exporting proprietary implementation code.
 - Validate the new external audio-effect lifecycle on physical Android devices and complete Android Gradle CI before treating the service integration as verified.
-- Reconcile native-library inventory scope (12 versus 13 entries).
+- Continue targeted reachability tracing for ancillary native/decoder components whose call sites remain unverified.
 - Identify which screen families are materially missing from Spotify REA before proposing UI changes.
 - Keep static observations separate from runtime validation.
 - Complete the broader APK analysis before producing the user's final consolidated TXT report.
