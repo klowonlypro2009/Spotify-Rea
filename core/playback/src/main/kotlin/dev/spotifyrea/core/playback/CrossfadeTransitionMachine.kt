@@ -153,11 +153,18 @@ class CrossfadeTransitionMachine {
      * A queue revision mismatch, or a backwards seek after fading begins, cancels the preload
      * instead of allowing a stale/unsynchronized source to become audible.
      */
-    fun onPosition(positionMs: Long, queueRevision: Long): List<Command> {
+    fun onPosition(
+        positionMs: Long,
+        queueRevision: Long,
+        currentMediaId: String
+    ): List<Command> {
         require(positionMs >= 0L) { "positionMs must not be negative" }
+        require(currentMediaId.isNotBlank()) { "currentMediaId must not be blank" }
         val activePlan = plan ?: return emptyList()
 
-        if (queueRevision != activePlan.queueRevision) return cancel()
+        if (queueRevision != activePlan.queueRevision ||
+            currentMediaId != activePlan.currentMediaId
+        ) return cancel()
         if (phase == Phase.PREPARING || phase == Phase.PAUSED ||
             phase == Phase.IDLE || phase == Phase.COMPLETED
         ) return emptyList()
