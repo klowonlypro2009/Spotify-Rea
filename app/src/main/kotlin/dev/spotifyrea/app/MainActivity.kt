@@ -52,6 +52,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import dev.spotifyrea.core.playback.QueueEditPolicy
 import dev.spotifyrea.core.playback.NowPlayingLayoutPolicy
+import dev.spotifyrea.core.playback.PlaybackQueueRestorePolicy
 import dev.spotifyrea.core.playback.QueueSummary
 import dev.spotifyrea.core.playback.PlaybackSpeedPolicy
 import dev.spotifyrea.core.playback.EqualizerBands
@@ -2734,18 +2735,17 @@ class MainActivity : Activity() {
         }
         val items = indexedItems.map { it.second }
         if (items.isEmpty()) return
-        val oldToNewIndex = indexedItems.mapIndexed { newIndex, entry -> entry.first to newIndex }.toMap()
-        val restoredCurrentIndex = oldToNewIndex[saved.currentIndex] ?: 0
-        val restoredOrder = saved.shuffleOrder
-            ?.mapNotNull(oldToNewIndex::get)
-            ?.toIntArray()
-        controller.setMediaItems(
-            items,
-            restoredCurrentIndex,
-            if (oldToNewIndex.containsKey(saved.currentIndex)) saved.positionMs else 0L
-        )
+        val restorePlan = PlaybackQueueRestorePolicy.create(
+            originalQueueSize = saved.queueUris.size,
+            restoredOriginalIndexes = indexedItems.map { it.first },
+            savedCurrentIndex = saved.currentIndex,
+            savedPositionMs = saved.positionMs,
+            shuffleEnabled = saved.shuffleEnabled,
+            savedShuffleOrder = saved.shuffleOrder
+        ) ?: return
+        controller.setMediaItems(items, restorePlan.currentIndex, restorePlan.positionMs)
         if (saved.shuffleEnabled) {
-            requestSmartShuffle(controller, enabled = true, showFailure = false, shuffleOrder = restoredOrder)
+            requestSmartShuffle(controller, enabled = true, showFailure = false, shuffleOrder = restorePlan.shuffleOrder)
         } else {
             controller.shuffleModeEnabled = false
         }

@@ -19,6 +19,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import dev.spotifyrea.core.playback.Media3PlaybackEngine
 import dev.spotifyrea.core.playback.SleepTimerPolicy
 import dev.spotifyrea.core.playback.PlaybackSpeedPolicy
+import dev.spotifyrea.core.playback.PlaybackQueueRestorePolicy
 import java.util.concurrent.Executors
 
 class PlaybackService : MediaSessionService() {
@@ -195,11 +196,18 @@ class PlaybackService : MediaSessionService() {
             if (items.isEmpty()) return Futures.immediateFailedFuture(
                 IllegalStateException("The saved local audio files are unavailable")
             )
-            val oldToNewIndex = indexedItems.mapIndexed { newIndex, entry -> entry.first to newIndex }.toMap()
-            val restoredCurrentIndex = oldToNewIndex[saved.currentIndex] ?: 0
-            val restoredOrder = saved.shuffleOrder
-                ?.mapNotNull(oldToNewIndex::get)
-                ?.toIntArray()
+            val restorePlan = PlaybackQueueRestorePolicy.create(
+                originalQueueSize = saved.queueUris.size,
+                restoredOriginalIndexes = indexedItems.map { it.first },
+                savedCurrentIndex = saved.currentIndex,
+                savedPositionMs = saved.positionMs,
+                shuffleEnabled = saved.shuffleEnabled,
+                savedShuffleOrder = saved.shuffleOrder
+            ) ?: return Futures.immediateFailedFuture(
+                IllegalStateException("The saved local playback queue could not be restored")
+            )
+            val restoredCurrentIndex = restorePlan.currentIndex
+            val restoredOrder = restorePlan.shuffleOrder
             val response = if (isForPlayback) {
                 pendingResumeSmartShuffle = saved.shuffleEnabled
                 pendingResumeShuffleOrder = if (saved.shuffleEnabled) restoredOrder else null
@@ -213,7 +221,7 @@ class PlaybackService : MediaSessionService() {
             return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(
                 response,
                 if (isForPlayback) restoredCurrentIndex else 0,
-                if (isForPlayback && oldToNewIndex.containsKey(saved.currentIndex)) saved.positionMs else 0L
+                if (isForPlayback) restorePlan.positionMs else 0L
             ))
         }
     }

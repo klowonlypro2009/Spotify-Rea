@@ -538,3 +538,10 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Commit `bb7579c6e07198847262e7d9c2c8f6474690a615` adds `CrossfadePolicy` and ten JVM tests for eligibility, short-track clamping, repeat-one/single-item rejection, missing next entry, unknown/invalid durations, live items, configured duration bounds, and Repeat All traversal wrap.
 - GitHub Actions run #123 (`50990632774`) passed `:core:playback:testDebugUnitTest`, `:app:testDebugUnitTest`, and `:app:assembleDebug`; the temporary `spotify-rea-debug` artifact uploaded. The persistent preview-publishing job was skipped.
 - The policy is not an audible crossfade. A service-owned dual-player prototype, a single audio-focus owner, media/metadata handoff, audio mixing, Settings control, and physical-device listening tests remain outstanding.
+
+
+## Missing-current-track restore edge case — 2026-12-22
+
+- Extracted queue-index remapping into pure `PlaybackQueueRestorePolicy`, shared by Activity restoration and MediaSession resumption.
+- If a non-current URI is unavailable, its index is removed from the saved shuffle order while preserving the current item, position, and remaining cycle. If the saved current URI is unavailable, restoration falls back to the first available item at position zero and discards the old order so a fresh complete cycle is generated.
+- Added JVM tests for complete and partial restores, missing current versus non-current items, legacy/disabled shuffle, malformed orders, and invalid index maps. CI pending.
