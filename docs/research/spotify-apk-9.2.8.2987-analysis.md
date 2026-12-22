@@ -161,6 +161,13 @@ The listener's wiring is also present in the inspected dependency graph, not jus
 - The same constructor registers the Oboe stream statistics listener with `AudioRenderer`. The Oboe adapter class and the Java `AudioTrackAdapterImpl` both implement `AudioTrackAdapter`, so the common listener API can receive lifecycle events from either adapter path.
 - This is static evidence of construction/registration wiring. It still does not prove which renderer is chosen during a given playback session or that an external effects app receives and applies the broadcasts.
 
+Additional Oboe lifecycle and routing trace:
+- `OboeRenderer.onAudioTrackCreated()` is idempotent: it flips its created flag and dispatches the shared `AudioRenderer` track-created event once. `onAudioTrackDestroyed()` dispatches destruction only when created, clears the flag, and detaches the renderer from the shared route-listener handler.
+- If the Oboe session ID changes while its logical track is created, `onAudioSessionIdChanged()` dispatches track-destroyed for the old session, stores the new ID, then dispatches track-created for the new session. This gives listeners a close/reopen lifecycle boundary even when the renderer object remains alive.
+- `onPaused(false)` attaches the renderer to the current shared route-listener handler when needed, posts route-change callbacks to the registered listener handlers, updates play state to PLAYING, and notifies the global audio-driver listeners. `onPaused(true)` sets PAUSED and sends the pause callback; the route attachment logic is only performed on the unpaused branch.
+- `onRouteChanged(deviceId)` clears the routed-device facade for -1 or creates one for a valid ID, then posts the new state to each registered route listener. The Java `AudioTrackAdapterImpl` separately wraps Android `AudioTrack` routing callbacks and safely handles a missing/throwing routed-device query.
+- These callbacks clarify lifecycle and route propagation for the Oboe adapter. They still do not establish that Oboe is selected on a particular device, identify the native stream's complete data path, or prove any route switch succeeds at runtime.
+
 Additional native-driver observations:
 - The normal `maybeStartPlayback(false)` path waits until the buffered-frame counter reaches 512 before calling `AudioTrack.play()`; the method has a separate override path and a track-ended exception.
 - Underrun accounting reads `AudioTrack.getUnderrunCount()`, compares it with the last SDK count, and forwards underrun notifications through the native wrapper. The driver also tracks an in-underrun state and ignore windows. This is instrumentation/handling, not evidence of zero dropouts.
