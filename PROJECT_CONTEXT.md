@@ -582,3 +582,19 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Added JVM tests for default-off, target duration, empty/single-item queue, Repeat One bypass, and Repeat All eligibility.
 - Draft PR #3 CI run #135 (`50996668352`) passed unit tests, debug APK assembly, and artifact upload. The persistent preview-publishing job was skipped.
 - This feature may reduce join/start delay but does not make two tracks audible at once. It is not crossfade. Device latency, memory/battery, shuffle/repeat, local URI and service-recreation tests remain pending.
+
+
+## Crossfade equal-power gain policy groundwork — 2026-12-22
+
+- Created isolated branch `work/crossfade-gain-policy` from main commit `f9f8b487ea5d030353939f759719b69cca93338e`.
+- Added pure `CrossfadeGainPolicy.at(progress)`, using cosine/sine quarter-waves to calculate complementary outgoing/incoming gain values. Progress must be finite and is clamped to [0, 1]; exact transition endpoints return exact zero/full values.
+- Added JVM coverage for start/end, midpoint, squared-gain normalization across 101 samples, bounds and monotonic direction, clamping, and rejection of NaN.
+- This is mathematical groundwork only. It is not wired to the playback engine or service, does not mix audio, and does not make Crossfade an implemented feature. Peak/clipping behavior with correlated material and real-device listening remain unresolved.
+
+
+## MediaSession logical-player architecture discovery — 2026-12-22
+
+- Verified the pinned AndroidX Media3 1.11.1 source for `ForwardingSimpleBasePlayer`: https://github.com/androidx/media/blob/1.11.1/libraries/common/src/main/java/androidx/media3/common/ForwardingSimpleBasePlayer.java.
+- It provides a protected `setPlayer` delegate-swap API, migrates its listener from the old player to the new one, checks for identical application loopers, and invalidates wrapper state. This is the preferred candidate for a MediaSession-facing logical Player in a dual-player prototype.
+- Important constraints: both ExoPlayers must share the same looper; a subclass should expose only service-controlled promotion; the service must release both players because the base release handler only releases the current delegate; and the standby queue/repeat/shuffle/playback parameters must be synchronized before promotion.
+- The wrapper alone does not coordinate commands to both players during overlap, audio focus, clock drift, EQ/speed, metadata/snapshot timing, or sleep-timer semantics. No dual-player runtime code has been added.
