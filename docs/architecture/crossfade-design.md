@@ -139,3 +139,8 @@ Pause/resume preserves the accepted overlap progress. Queue revision changes, ex
 This remains a pure coordinator contract: no Player, ExoPlayer, Handler, audio focus, or UI is touched. The future service owner must serialize all calls on the player application looper and execute commands safely. In particular, it must not promote an incoming player until the relevant media item and queue state have been synchronized with the logical MediaSession player. The state machine does not solve clock drift or synchronize the incoming position; those remain explicit prototype tasks.
 
 JVM tests cover readiness gating, queue traversal index handoff, start/midpoint/completion, exactly-once promotion, pause/resume, stale callbacks, queue mutation, backward seek, cancellation, and re-arming. It is orchestration groundwork, not an audible crossfade feature.
+
+
+#### Late readiness and missed-window handling
+
+If the incoming player finishes preparation after the fade has already started but before the window ends, the machine emits a seek command for the incoming source to catch up to the elapsed overlap offset before starting it at the corresponding gain. If it becomes ready at or after the window end, the machine cancels that preload and leaves normal playlist playback to proceed; it does not emit a pretend instantaneous crossfade. The service coordinator must execute seek, play and gain commands in order on the common player looper and verify the incoming player's seek has taken effect before making it audible.
