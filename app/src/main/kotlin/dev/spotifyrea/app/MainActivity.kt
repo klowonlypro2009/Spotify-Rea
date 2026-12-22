@@ -2187,6 +2187,7 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 (resources.displayMetrics.heightPixels * 0.62f).toInt()
             )
+            setPadding(dp(10), dp(2), dp(10), dp(2))
             addView(panel)
         }
         val enable = CheckBox(this).apply {
@@ -2316,7 +2317,7 @@ class MainActivity : Activity() {
 
         AlertDialog.Builder(this)
             .setTitle("10-band equalizer")
-            .setView(scroller, dp(10), dp(2), dp(10), dp(2))
+            .setView(scroller)
             .setPositiveButton("Done", null)
             .setNeutralButton("Flat", null)
             .setNegativeButton("Close", null)
