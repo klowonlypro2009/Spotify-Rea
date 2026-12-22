@@ -26,7 +26,6 @@ object CrossfadeQueueTraversalPolicy {
         currentIndex: Int,
         actualNextIndex: Int,
         repeatMode: Int,
-        shuffleEnabled: Boolean,
         previousIndex: (Int) -> Int,
         nextIndex: (Int) -> Int
     ): Traversal? {
