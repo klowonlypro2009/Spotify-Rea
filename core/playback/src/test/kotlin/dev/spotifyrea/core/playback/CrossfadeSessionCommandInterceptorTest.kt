@@ -20,7 +20,9 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class CrossfadeSessionCommandInterceptorTest {
 
-    private class Recorder : CrossfadeSessionCommandInterceptor {
+    private class Recorder(
+        private val onVolume: (Float) -> Unit = {}
+    ) : CrossfadeSessionCommandInterceptor {
         val events = mutableListOf<String>()
 
         override fun onPlayRequested() {
@@ -53,6 +55,11 @@ class CrossfadeSessionCommandInterceptorTest {
 
         override fun onTrackSelectionParametersRequested(parameters: TrackSelectionParameters) {
             events += "track-selection"
+        }
+
+        override fun onVolumeRequested(volume: Float) {
+            events += "volume:$volume"
+            onVolume(volume)
         }
     }
 
@@ -147,6 +154,26 @@ class CrossfadeSessionCommandInterceptorTest {
         assertEquals(Player.REPEAT_MODE_ALL, pair.activePlayer.repeatMode)
         assertTrue(pair.activePlayer.shuffleModeEnabled)
         assertEquals(1.5f, pair.activePlayer.playbackParameters.speed, 0.00001f)
+    }
+
+
+    @Test
+    fun mediaSessionVolumeUpdatesMasterVolumeWithoutBreakingTheFadeEnvelope() = withPair { pair ->
+        val recorder = Recorder(pair::setMasterVolume)
+        pair.sessionPlayer.setCommandInterceptor(recorder)
+        pair.setGains(outgoing = 0.4f, incoming = 0.6f)
+
+        pair.sessionPlayer.setVolume(0.5f)
+
+        assertEquals(listOf("volume:0.5"), recorder.events)
+        assertEquals(0.5f, pair.sessionPlayer.volume, 0.00001f)
+        assertEquals(0.2f, pair.activePlayer.volume, 0.00001f)
+        assertEquals(0.3f, pair.standbyPlayer.volume, 0.00001f)
+
+        pair.setGains(outgoing = 0.1f, incoming = 0.9f)
+        assertEquals(0.05f, pair.activePlayer.volume, 0.00001f)
+        assertEquals(0.45f, pair.standbyPlayer.volume, 0.00001f)
+        assertEquals(0.5f, pair.sessionPlayer.volume, 0.00001f)
     }
 
     @Test
