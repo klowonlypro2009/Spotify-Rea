@@ -569,9 +569,10 @@ No feature should be marked complete from a resource name, DEX string, or decomp
 
 ## 8. Remaining investigation
 
-- Continue tracing selected playback/audio classes in the supplied DEX/Smali archives and record exact evidence without exporting proprietary implementation code.
-- Validate the new external audio-effect lifecycle on physical Android devices and complete Android Gradle CI before treating the service integration as verified.
+- Continue tracing selected playback/audio classes in the supplied DEX/Smali archives and record exact evidence without exporting proprietary implementation code. The current active workspace does not contain the original Smali ZIP attachments, so further instruction-level claims must be grounded in already recorded evidence or await those archives being available again.
+- Android CI run #347 passed on branch head `eae2051f789572b2b57521fae73643402294a853`, including unit tests, debug APK assembly, and artifact upload. This validates the checked-in build/test path, not physical-device behavior or audio quality.
 - Continue targeted reachability tracing for ancillary native/decoder components whose call sites remain unverified.
 - Identify which screen families are materially missing from Spotify REA before proposing UI changes.
 - Keep static observations separate from runtime validation.
+- A source audit of the current REA branch confirms `PlaybackService.onCreate()` constructs one `Media3PlaybackEngine` and builds `MediaSession` around its `sessionPlayer`; `onDestroy()` releases the MediaSession before closing the engine. The service file contains no crossfade coordinator references. The dual-player pair, queue synchronizer, state machine, and command/focus bridge remain isolated primitives; no audible crossfade is wired into the service. This confirms the existing design note's integration boundary against the current source, but is not a device test.
 - Complete the broader APK analysis before producing the user's final consolidated TXT report.
