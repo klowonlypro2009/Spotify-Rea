@@ -45,6 +45,12 @@ This index consolidates the project notes from the Orpheon playback-engine analy
 5. What are the exact reset boundaries for every loader and playback metric?
 6. Which DRM behavior is required by legitimate supported content providers, and what licensed APIs are available?
 
+## Original APK container-integrity check
+
+
+
+The archived outer APK ZIP has 4,643 unique central-directory filenames, but its `assets/lspatch/origin.apk` local data range overlaps 4,622 other entry payload ranges. The standard ZIP reader rejects that entry as overlapping; it was not extracted or executed. This concerns the outer ZIP entry layout only; the nested archive's internal contents/structure remain uninspected. Exact offsets, byte length, overlap count, and the safe-reader error are recorded in `spotify-apk-9.2.8.2987-analysis.md`.
+
 ## Source handling
 
 The reviewed exports are research inputs. Do not commit APKs, proprietary decompiled source, credentials, tokens, or private media URLs to this repository. Record concise behavioral findings and evidence references instead. Re-check the original export or exact class before changing a finding from unresolved to confirmed.
