@@ -1,0 +1,213 @@
+package dev.spotifyrea.core.playback
+
+import android.content.Context
+import android.os.Looper
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+
+/**
+ * Owns two independent ExoPlayers and exposes only one logical MediaSession player.
+ *
+ * Both players use the same application looper, the same audio attributes, and the same EQ
+ * processor implementation. Per-player Media3 audio-focus handling is disabled: the service
+ * must use one [CrossfadeAudioFocusController] for the pair. The standby player starts muted.
+ *
+ * This class is a low-level ownership and audio-gain primitive. It intentionally does not mirror
+ * the queue, choose the shuffle traversal, schedule transitions, or update metadata/snapshots.
+ * The service coordinator must synchronize the standby playlist and playback parameters before
+ * starting or promoting it.
+ */
+@UnstableApi
+class CrossfadeExoPlayerPair(
+    context: Context,
+    private val applicationLooper: Looper = Looper.getMainLooper()
+) : AutoCloseable {
+
+    private val appContext = context.applicationContext
+    private val audioAttributes = AudioAttributes.Builder()
+        .setUsage(C.USAGE_MEDIA)
+        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+        .build()
+
+    private val firstPlayer = createPlayer()
+    private val secondPlayer = createPlayer()
+
+    private var active = firstPlayer
+    private var standby = secondPlayer
+    private var incomingStarted = false
+    private var released = false
+
+    /** The single Player instance to attach to MediaSession. */
+    val sessionPlayer: CrossfadeSessionPlayer = CrossfadeSessionPlayer(active)
+
+    /** Current audible/foreground ExoPlayer. All access must use [applicationLooper]. */
+    val activePlayer: ExoPlayer
+        get() {
+            checkActiveAndLooper()
+            return active
+        }
+
+    /** Preloaded/standby ExoPlayer. The service coordinator owns its queue synchronization. */
+    val standbyPlayer: ExoPlayer
+        get() {
+            checkActiveAndLooper()
+            return standby
+        }
+
+    init {
+        check(firstPlayer.applicationLooper == applicationLooper)
+        check(secondPlayer.applicationLooper == applicationLooper)
+        active.volume = 1f
+        standby.volume = 0f
+    }
+
+    /**
+     * Sets source gains for the current outgoing/incoming pair.
+     *
+     * Gains are independent linear volume multipliers in [0, 1]. The transition policy is
+     * responsible for generating them. Both gains are applied before [startIncoming] is called.
+     */
+    fun setGains(outgoing: Float, incoming: Float) {
+        checkActiveAndLooper()
+        require(outgoing.isFinite() && outgoing in 0f..1f) {
+            "outgoing gain must be finite and within [0, 1]"
+        }
+        require(incoming.isFinite() && incoming in 0f..1f) {
+            "incoming gain must be finite and within [0, 1]"
+        }
+        active.volume = outgoing
+        standby.volume = incoming
+    }
+
+    /** Prevents the outgoing playlist from auto-advancing underneath an active overlap. */
+    fun setOutgoingPauseAtEnd(enabled: Boolean) {
+        checkActiveAndLooper()
+        active.setPauseAtEndOfMediaItems(enabled)
+    }
+
+    /**
+     * Starts the prepared standby player after its seek position and gain have been applied.
+     * The caller must first confirm its expected item is prepared and has the desired parameters.
+     */
+    fun startIncoming(expectedMediaId: String) {
+        checkActiveAndLooper()
+        require(standby.currentMediaItem?.mediaId == expectedMediaId) {
+            "Standby player is not positioned on the expected incoming item"
+        }
+        require(standby.playbackState == androidx.media3.common.Player.STATE_READY) {
+            "Standby player must be ready before it can overlap the active player"
+        }
+        check(standby.volume in 0f..1f)
+        incomingStarted = true
+        standby.play()
+    }
+
+    /** Applies focus-granted playback to the active player and, during overlap, the incoming one. */
+    fun playForFocusGain() {
+        checkActiveAndLooper()
+        active.play()
+        if (incomingStarted) standby.play()
+    }
+
+    /** Pauses both sources while retaining their positions and gains for transient focus loss. */
+    fun pauseForFocusLoss() {
+        checkActiveAndLooper()
+        active.pause()
+        if (incomingStarted) standby.pause()
+    }
+
+    /**
+     * Cancels a preloaded/overlapping incoming source and restores the standby to a muted empty
+     * state. The caller is responsible for resetting the outgoing boundary hold and resuming the
+     * active player only when logical play intent remains true.
+     */
+    fun cancelIncoming() {
+        checkActiveAndLooper()
+        standby.pause()
+        standby.stop()
+        standby.clearMediaItems()
+        standby.volume = 0f
+        incomingStarted = false
+    }
+
+    /**
+     * Makes the prepared incoming player the logical MediaSession player.
+     *
+     * The outgoing player becomes standby. The service must then call
+     * [prepareOutgoingForReuse] before assigning it a new queue.
+     */
+    fun promoteIncoming(expectedMediaId: String) {
+        checkActiveAndLooper()
+        require(incomingStarted) { "Incoming player has not started" }
+        require(standby.currentMediaItem?.mediaId == expectedMediaId) {
+            "Standby player is not positioned on the expected incoming item"
+        }
+        sessionPlayer.promoteTo(standby)
+        val oldActive = active
+        active = standby
+        standby = oldActive
+        incomingStarted = false
+    }
+
+    /**
+     * Stops and clears the outgoing player after promotion, then removes its old end-boundary hold.
+     * Queue clearing happens first so resetting the flag cannot trigger an unwanted old-item
+     * playlist advance. It is left muted as the next standby player.
+     */
+    fun prepareOutgoingForReuse() {
+        checkActiveAndLooper()
+        standby.pause()
+        standby.stop()
+        standby.clearMediaItems()
+        standby.setPauseAtEndOfMediaItems(false)
+        standby.volume = 0f
+    }
+
+    override fun close() {
+        if (released) return
+        checkLooper()
+        released = true
+        // The logical facade releases its active delegate; this pair releases the inactive player.
+        sessionPlayer.release()
+        standby.release()
+    }
+
+    private fun createPlayer(): ExoPlayer =
+        ExoPlayer.Builder(appContext, EqualizerRenderersFactory(appContext))
+            .setLooper(applicationLooper)
+            .setAudioAttributes(audioAttributes, /* handleAudioFocus= */ false)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+
+    private fun checkActiveAndLooper() {
+        check(!released) { "CrossfadeExoPlayerPair has already been released" }
+        checkLooper()
+    }
+
+    private fun checkLooper() {
+        check(Looper.myLooper() == applicationLooper) {
+            "CrossfadeExoPlayerPair must be accessed on its application looper"
+        }
+    }
+
+    @UnstableApi
+    private class EqualizerRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
+        override fun buildAudioSink(
+            context: Context,
+            enableFloatOutput: Boolean,
+            enableAudioOutputPlaybackParams: Boolean
+        ): AudioSink {
+            return DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                .setAudioProcessors(arrayOf(TenBandEqualizerProcessor()))
+                .build()
+        }
+    }
+}
