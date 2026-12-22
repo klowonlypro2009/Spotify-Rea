@@ -136,6 +136,35 @@ class CrossfadeSessionCommandInterceptorTest {
         assertEquals(3, pair.activePlayer.mediaItemCount)
     }
 
+
+    @Test
+    fun mediaItemReplacementProducesOnlyOneQueueInvalidation() = withPair { pair ->
+        val recorder = Recorder()
+        pair.sessionPlayer.setCommandInterceptor(recorder)
+        pair.sessionPlayer.setMediaItems(
+            listOf(
+                MediaItem.Builder()
+                    .setMediaId("original")
+                    .setUri("file:///music/original.mp3")
+                    .build()
+            ),
+            /* startIndex= */ 0,
+            /* startPositionMs= */ 0L
+        )
+        recorder.events.clear()
+
+        pair.sessionPlayer.replaceMediaItem(
+            0,
+            MediaItem.Builder()
+                .setMediaId("replacement")
+                .setUri("file:///music/replacement.mp3")
+                .build()
+        )
+
+        assertEquals(listOf("queue"), recorder.events)
+        assertEquals("replacement", pair.activePlayer.getMediaItemAt(0).mediaId)
+    }
+
     @Test
     fun repeatShuffleAndPlaybackSettingsAreAnnounced() = withPair { pair ->
         val recorder = Recorder()
