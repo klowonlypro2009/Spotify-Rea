@@ -36,21 +36,29 @@ class CrossfadeTransitionMachineTest {
             nextMediaId = "next-track"
         ).single() as CrossfadeTransitionMachine.Command.PrepareIncoming
         assertTrue(machine.onIncomingPrepared(command.transitionId, "next-track", queueRevision))
+        return command.transitionId
+    }
+
+    private fun armFading(
+        machine: CrossfadeTransitionMachine,
+        queueRevision: Long = 10L
+    ): Long {
+        val transitionId = armReady(machine, queueRevision)
         val seek = machine.onPosition(16_000L, queueRevision, "current-track")
             .single { it is CrossfadeTransitionMachine.Command.SeekIncoming }
             as CrossfadeTransitionMachine.Command.SeekIncoming
         assertEquals(
             listOf(
                 CrossfadeTransitionMachine.Command.SetGains(
-                    command.transitionId,
+                    transitionId,
                     outgoing = 1f,
                     incoming = 0f,
                     progress = 0f
                 ),
-                CrossfadeTransitionMachine.Command.StartIncoming(command.transitionId)
+                CrossfadeTransitionMachine.Command.StartIncoming(transitionId)
             ),
             machine.onIncomingSeekCompleted(
-                transitionId = command.transitionId,
+                transitionId = transitionId,
                 seekRequestId = seek.seekRequestId,
                 mediaId = "next-track",
                 queueRevision = queueRevision,
@@ -59,7 +67,7 @@ class CrossfadeTransitionMachineTest {
                 activePositionMs = 16_000L
             )
         )
-        return command.transitionId
+        return transitionId
     }
 
 
@@ -690,7 +698,7 @@ class CrossfadeTransitionMachineTest {
     @Test
     fun midpointUsesTheEqualPowerGainPolicy() {
         val machine = CrossfadeTransitionMachine()
-        val id = armReady(machine)
+        val id = armFading(machine)
         machine.onPosition(16_000L, 10L, "current-track")
 
         val gains = CrossfadeGainPolicy.at(0.5f)
@@ -711,7 +719,7 @@ class CrossfadeTransitionMachineTest {
     @Test
     fun endOfWindowPromotesIncomingAndReleasesOutgoingExactlyOnce() {
         val machine = CrossfadeTransitionMachine()
-        val id = armReady(machine)
+        val id = armFading(machine)
         machine.onPosition(16_000L, 10L, "current-track")
 
         assertEquals(
@@ -738,7 +746,7 @@ class CrossfadeTransitionMachineTest {
     @Test
     fun pauseFreezesTheProgressAndResumeRestoresTheSameGains() {
         val machine = CrossfadeTransitionMachine()
-        val id = armReady(machine)
+        val id = armFading(machine)
         machine.onPosition(16_000L, 10L, "current-track")
         machine.onPosition(18_000L, 10L, "current-track")
 
@@ -768,7 +776,7 @@ class CrossfadeTransitionMachineTest {
     @Test
     fun queueRevisionChangeCancelsTheIncomingSource() {
         val machine = CrossfadeTransitionMachine()
-        val id = armReady(machine)
+        val id = armFading(machine)
         machine.onPosition(16_000L, 10L, "current-track")
         machine.onPosition(17_000L, 10L, "current-track")
 
@@ -792,7 +800,7 @@ class CrossfadeTransitionMachineTest {
     @Test
     fun currentTrackChangeCancelsEvenWhenQueueRevisionIsUnchanged() {
         val machine = CrossfadeTransitionMachine()
-        val id = armReady(machine)
+        val id = armFading(machine)
         machine.onPosition(16_000L, 10L, "current-track")
         machine.onPosition(17_000L, 10L, "current-track")
 
@@ -815,7 +823,7 @@ class CrossfadeTransitionMachineTest {
     @Test
     fun backwardSeekDuringOverlapCancelsInsteadOfReversingTheHandoff() {
         val machine = CrossfadeTransitionMachine()
-        val id = armReady(machine)
+        val id = armFading(machine)
         machine.onPosition(16_000L, 10L, "current-track")
         machine.onPosition(18_000L, 10L, "current-track")
 
@@ -838,7 +846,7 @@ class CrossfadeTransitionMachineTest {
     @Test
     fun explicitCancellationRestoresOutgoingGainAndDropsPreparedNextItem() {
         val machine = CrossfadeTransitionMachine()
-        val id = armReady(machine)
+        val id = armFading(machine)
         machine.onPosition(16_000L, 10L, "current-track")
 
         assertEquals(
@@ -889,7 +897,7 @@ class CrossfadeTransitionMachineTest {
     @Test
     fun rearmingDuringOverlapReleasesTheOutgoingBoundaryHoldFirst() {
         val machine = CrossfadeTransitionMachine()
-        val old = armReady(machine)
+        val old = armFading(machine)
         machine.onPosition(16_000L, 10L, "current-track")
 
         assertEquals(
