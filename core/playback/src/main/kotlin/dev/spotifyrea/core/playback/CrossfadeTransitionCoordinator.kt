@@ -219,14 +219,14 @@ class CrossfadeTransitionCoordinator(
     }
 
     /** Cancels all pending preparation/transition work and returns the pair to one-player gains. */
-    fun cancelTransition() {
+    fun cancelTransition(resumeActiveIfEligible: Boolean = true) {
         checkActiveAndPlayerLooper()
-        execute(machine.cancel())
+        execute(machine.cancel(), resumeActiveIfEligible)
         pendingSeek = null
         preparedQueue = null
         lastAttemptKey = null
         removeTick()
-        clearStandby()
+        clearStandby(resumeActiveIfEligible)
     }
 
     /** Allows deterministic service/tests to advance the machine without waiting for the ticker. */
@@ -255,7 +255,7 @@ class CrossfadeTransitionCoordinator(
     override fun close() {
         if (closed) return
         checkPlayerLooper()
-        cancelTransition()
+        cancelTransition(resumeActiveIfEligible = false)
         commandController.setTransitionEventListener(null)
         pair.sessionPlayer.removeListener(logicalPlayerListener)
         preparedListeners.forEach { (player, listener) -> player.removeListener(listener) }
@@ -388,7 +388,10 @@ class CrossfadeTransitionCoordinator(
         }
     }
 
-    private fun execute(commands: List<CrossfadeTransitionMachine.Command>) {
+    private fun execute(
+        commands: List<CrossfadeTransitionMachine.Command>,
+        resumeActiveIfEligible: Boolean = true
+    ) {
         var promoted = false
         var outgoingBoundaryReachedBeforeClear: Boolean? = null
         for (command in commands) {
@@ -456,6 +459,7 @@ class CrossfadeTransitionCoordinator(
                 is CrossfadeTransitionMachine.Command.CancelIncoming -> {
                     pendingSeek = null
                     commandController.cancelStandbyAndBoundary(
+                        resumeActiveIfEligible = resumeActiveIfEligible,
                         boundaryWasReachedBeforeClear = outgoingBoundaryReachedBeforeClear
                     )
                     outgoingBoundaryReachedBeforeClear = null
@@ -518,8 +522,10 @@ class CrossfadeTransitionCoordinator(
         }
     }
 
-    private fun clearStandby() {
-        commandController.cancelStandbyAndBoundary()
+    private fun clearStandby(resumeActiveIfEligible: Boolean = true) {
+        commandController.cancelStandbyAndBoundary(
+            resumeActiveIfEligible = resumeActiveIfEligible
+        )
     }
 
     private fun checkActiveAndPlayerLooper() {
