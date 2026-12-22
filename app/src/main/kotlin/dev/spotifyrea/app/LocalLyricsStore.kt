@@ -66,7 +66,8 @@ internal class LocalLyricsStore(context: Context) {
     /** Per-track calibration is stored separately from the source LRC using a hashed URI key. */
     fun readOffset(trackUri: String): Long {
         if (trackUri.isBlank()) return 0L
-        return offsetPreferences.getLong(offsetKey(trackUri), 0L)
+        return runCatching { offsetPreferences.getLong(offsetKey(trackUri), 0L) }
+            .getOrDefault(0L)
             .let(LyricsOffsetPolicy::clampOffset)
     }
 
