@@ -46,7 +46,10 @@ class LyricsOffsetPolicyTest {
     @Test
     fun timestampAdditionSaturatesInsteadOfWrapping() {
         val parsed = LrcParser.parse("[153722867280912:00]Far future")
-        val adjusted = LyricsOffsetPolicy.applyManualOffset(parsed, 1L)
+        val adjusted = LyricsOffsetPolicy.applyManualOffset(
+            parsed,
+            LyricsOffsetPolicy.MAX_MANUAL_OFFSET_MS
+        )
 
         assertEquals(Long.MAX_VALUE, adjusted.lines.single().timestampMs)
     }
