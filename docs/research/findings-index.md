@@ -48,3 +48,8 @@ This index consolidates the project notes from the Orpheon playback-engine analy
 ## Source handling
 
 The reviewed exports are research inputs. Do not commit APKs, proprietary decompiled source, credentials, tokens, or private media URLs to this repository. Record concise behavioral findings and evidence references instead. Re-check the original export or exact class before changing a finding from unresolved to confirmed.
+
+
+## Visual/UI analysis
+
+A separate screenshot-based Orpheon UI analysis is recorded in [orpheon-ui-analysis.md](orpheon-ui-analysis.md). It describes Home, Search, Library, shared visual hierarchy, the current Spotify REA screenshot mismatch, and a safe implementation order. These are visual observations and clean-room design decisions, not decompiled UI source findings.

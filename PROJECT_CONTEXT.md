@@ -237,3 +237,10 @@ The user supplied current Spotify REA screenshots of Home, Search and Library pl
 - Fixed bottom navigation must remain outside the scrollable content, with Home/Search/Library pages independently scrollable; avoid nested scroll containers and hide scroll indicators.
 - A persistent local-only Liked Songs playlist is added using the existing versioned LocalLibraryStore snapshot, avoiding a new storage format. Track rows get like/unlike actions.
 - Existing Orpheon engine reverse-engineering findings remain architectural guidance only: keep service-owned Media3 player/session, controller-only Activity, event-driven playback state, resilient empty queue, asynchronous metadata/artwork decoding, and persistent queue snapshot semantics. No proprietary source code or proprietary artwork is copied.
+
+
+## Orpheon visual analysis refresh — 2026-12-22
+
+Read `docs/research/orpheon-ui-analysis.md` before the next UI iteration. Its screenshots-based review records the visual anatomy of Home, Search, Library, the system-bar safe-area defect, remaining differences, and the implementation order. Keep visual observation separate from the playback reverse-engineering findings in `docs/research/findings-index.md`.
+
+The latest capture showed the Home brand mark behind the status bar. The app targets API 36; the root view now applies status/navigation/display-cutout insets. This should move the content into the safe area and keep bottom navigation above the gesture-navigation handle. Re-check on the physical device; an automated APK build cannot verify runtime insets on the user's OEM skin.

@@ -15,6 +15,7 @@ import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
@@ -926,10 +927,53 @@ class MainActivity : Activity() {
         ).apply { leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(5); bottomMargin = dp(5) })
         root.addView(bottomNavigation)
         setContentView(root)
+        applySystemBarInsets(root)
         renderLibraryFilterChips()
         updateLibraryGridToggle()
         renderHomeFeed()
         showPage("home")
+    }
+
+    /**
+     * Android 15+ enforces edge-to-edge for apps targeting API 35+.
+     * Keep the app's content (especially the Home toolbar and bottom navigation)
+     * inside the safe system-bar area rather than drawing underneath status icons
+     * or the gesture-navigation handle.
+     */
+    private fun applySystemBarInsets(content: View) {
+        content.setOnApplyWindowInsetsListener { view, insets ->
+            val left: Int
+            val top: Int
+            val right: Int
+            val bottom: Int
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val safe = insets.getInsets(
+                    android.view.WindowInsets.Type.systemBars() or
+                        android.view.WindowInsets.Type.displayCutout()
+                )
+                left = safe.left
+                top = safe.top
+                right = safe.right
+                bottom = safe.bottom
+            } else {
+                @Suppress("DEPRECATION")
+                run {
+                    left = insets.systemWindowInsetLeft
+                    top = insets.systemWindowInsetTop
+                    right = insets.systemWindowInsetRight
+                    bottom = insets.systemWindowInsetBottom
+                }
+            }
+
+            if (view.paddingLeft != left || view.paddingTop != top ||
+                view.paddingRight != right || view.paddingBottom != bottom
+            ) {
+                view.setPadding(left, top, right, bottom)
+            }
+            insets
+        }
+        content.requestApplyInsets()
     }
 
     private fun roundedBackground(color: Int, radius: Int): GradientDrawable =

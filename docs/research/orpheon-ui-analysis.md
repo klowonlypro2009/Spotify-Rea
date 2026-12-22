@@ -1,0 +1,71 @@
+# Orpheon UI and visual analysis
+
+**Status:** screenshot-based visual analysis for an independent clean-room UI implementation. This is separate from the playback-engine findings in [the research index](findings-index.md).
+
+## Evidence and boundaries
+
+The UI notes below are based on the Orpheon screenshots supplied in the project conversation and the current Spotify REA device screenshots. They describe visible layout, hierarchy, color, and interaction affordances. They do **not** claim that Orpheon's source code, layout resources, or exact dimensions have been recovered.
+
+The playback-engine observations in the architecture documents remain a separate evidence stream. UI decisions are design interpretations for Spotify REA, not claims about Orpheon's internal implementation.
+
+## Visual anatomy observed in the Orpheon references
+
+### Home
+
+- A compact, horizontal top strip combines the round profile/avatar affordance with category filters. The visible filters include All, Music, and additional catalog categories.
+- A short-cut row follows, with image-led tiles such as Liked Songs.
+- The main feed is composed of horizontal, image-first shelves rather than long explanatory text blocks.
+- Visible shelf types include Popular albums and singles, Featured Charts, and Popular radio.
+- Shelf cards use large square artwork, restrained title/subtitle lines, and horizontal scrolling.
+- The bottom navigation remains anchored at the bottom of the screen. Its dark/translucent backing is visually separate from the scrollable feed.
+
+### Search
+
+- A distinct Search page title anchors the screen.
+- The search input is a wide rounded dark field; a separate circular microphone affordance sits beside it.
+- Browse all is presented as a two-column grid of bold, colorful category cards.
+- Cards use short labels, large corner radii, and secondary illustrative artwork in the lower/right area.
+- Search browsing occupies the content viewport between the system bars and fixed app navigation.
+
+### Your Library
+
+- The page title and compact add/search/profile-or-more actions share a single top row.
+- Filter chips are horizontally scrollable and include Playlists, By me, Artists, and Albums in the local REA adaptation.
+- A compact sort row follows, with the current sort mode on the left and a grid/list toggle on the right.
+- Library items are image-led rows/tiles, including prominent Liked Songs and Local Files entries.
+- Collection content scrolls independently of the persistent bottom navigation.
+
+## Design system inferred from the screenshots
+
+These are visual interpretations, not recovered source constants:
+
+- Near-black page background with slightly lighter charcoal cards.
+- White primary text, muted grey secondary text, and green selected/primary states.
+- Large rounded category chips and browse cards, with consistent horizontal gutters.
+- Artwork should carry the visual weight; avoid replacing empty shelves with tall paragraphs.
+- Keep section titles prominent but reduce vertical gaps between title, shelf and following section.
+- Status and navigation system bars must have safe insets. No app logo, title, or control should render behind the clock, notification icons, or gesture handle.
+
+## Comparison with the current Spotify REA device capture
+
+The latest Home screenshot exposed a concrete layout defect: the round Spotify REA mark begins behind the status-bar clock/icons. The application targets API 36 and the root content did not apply the edge-to-edge system-bar insets. This is a real layout/insets defect, not merely a padding preference.
+
+Other remaining visual differences:
+
+1. The Home brand/actions row and category chips are split into two rows, while the Orpheon reference groups the avatar and category filters into one compact horizontal strip.
+2. Empty album, playlist, and recent shelves still use explanatory copy cards. The reference prioritizes artwork cards and short labels; empty-state messaging should be compact and action-oriented.
+3. Search's two-column colored-card structure is already close to the reference, but its secondary card artwork is still generic glyphs rather than designed category motifs.
+4. Library's top actions, filters, sort, and grid/list hierarchy now broadly follow the reference; further comparison should focus on row density, artwork sizing, and top safe spacing.
+5. Spotify REA is a local-file player. It must not invent streaming charts, podcast catalogs, or remote album releases. Use local library data for shelves and clearly label any future online-provider feature as separate.
+
+## Implementation order
+
+1. Apply system-bar and display-cutout insets to the root content so Home, Search, Library, and the bottom navigation stay inside the usable viewport.
+2. Rework Home's top strip so brand/avatar and category filters share one horizontal scroller without overlapping the status bar.
+3. Keep Home's shelf height and typography compact; replace verbose empty cards with one concise action state per shelf.
+4. Keep Search browse cards and Library controls on their own independently scrollable pages.
+5. Validate screenshots on the user's phone in portrait and landscape before claiming pixel-level matching.
+
+## Independence
+
+Use these screenshots as visual references only. Implement original layouts and artwork; do not copy Orpheon proprietary source, resources, or media assets.
