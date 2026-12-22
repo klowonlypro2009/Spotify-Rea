@@ -150,3 +150,12 @@ The startup command order is safety-sensitive: seek the incoming player, set bot
 
 
 Position updates also carry the logical current media ID, not only the queue revision. The queue may remain unchanged while normal playback advances to another item; the machine cancels if the current ID no longer matches the item whose end boundary armed the transition. This protects against stale fade callbacks after a normal media-item transition.
+
+
+## MediaSession logical-player facade prototype added
+
+`core/playback/CrossfadeSessionPlayer.kt` now subclasses Media3 1.11.1 `ForwardingSimpleBasePlayer`. Its `promoteTo` method swaps the delegated active `Player`, relying on Media3 to move the forwarding listener and invalidate logical state. Media3 checks the two players have the same application looper. The facade rejects self-promotion and promotion after release.
+
+The facade deliberately releases only its current delegate when `release()` is called. The future service-owned pair manager must release the inactive player separately, exactly once. This keeps player ownership explicit and avoids assuming the wrapper owns both player instances. This is an isolated component; it has not replaced the service's existing single-player session.
+
+Robolectric tests cover current-item state before/after promotion, active-delegate release semantics, rejection of self-promotion, and rejection of promotion after release. They do not validate audio focus, queue mirroring, player synchronization, or audible overlap.
