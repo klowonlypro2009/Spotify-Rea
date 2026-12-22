@@ -530,4 +530,11 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Added pure `CrossfadePolicy` in the playback core. It evaluates configured duration, queue size, current/next indexes, known durations, and live-item flags, then computes a fade start and overlap duration.
 - The overlap is clamped to at most half of the shorter track. Disabled mode, one-item queue, no next item, same-item/Repeat One traversal, live or unknown-duration sources, invalid configured range, and effectively zero-length windows are rejected.
 - The caller contract requires the active Media3 player's `nextMediaItemIndex`, preserving Smart Shuffle and Repeat All order rather than calculating the next item from playlist position.
-- This is pure scheduling logic only. No second ExoPlayer, audio mixing, fade scheduler, Settings control, or user-facing Crossfade toggle has been added. CI and device validation are pending.
+- This is pure scheduling logic only. No second ExoPlayer, audio mixing, fade scheduler, Settings control, or user-facing Crossfade toggle has been added. GitHub Actions run #123 (`50990632774`) passed the Crossfade policy tests and debug APK build; physical-device audio validation is still pending.
+
+
+## Crossfade policy CI checkpoint — 2026-12-22
+
+- Commit `bb7579c6e07198847262e7d9c2c8f6474690a615` adds `CrossfadePolicy` and ten JVM tests for eligibility, short-track clamping, repeat-one/single-item rejection, missing next entry, unknown/invalid durations, live items, configured duration bounds, and Repeat All traversal wrap.
+- GitHub Actions run #123 (`50990632774`) passed `:core:playback:testDebugUnitTest`, `:app:testDebugUnitTest`, and `:app:assembleDebug`; the temporary `spotify-rea-debug` artifact uploaded. The persistent preview-publishing job was skipped.
+- The policy is not an audible crossfade. A service-owned dual-player prototype, a single audio-focus owner, media/metadata handoff, audio mixing, Settings control, and physical-device listening tests remain outstanding.
