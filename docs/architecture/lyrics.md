@@ -8,6 +8,7 @@ Spotify REA supports user-imported, timestamped LRC files for local tracks. It d
 
 - Import is available from the Now Playing panel.
 - The picker opens for the current local track; the selected LRC is parsed before it is saved.
+- Filename lookup and file reading run on a worker thread. REA uses the picker’s temporary read grant only and does not retain a persistent permission to the source document because its text is copied into private app storage.
 - Source size is limited to 256 KiB. The parser caps physical source lines and expanded timed lyric entries at 10,000 each, and rejects files with no timestamped lines.
 - The raw LRC text is stored under the app's private files directory. The filename is a SHA-256 hash of the local track URI; the lyric text is not placed in shared storage or uploaded.
 - A different local media URI has a different lyrics record. Moving a file or importing the same recording under a different URI does not automatically match existing lyrics.
