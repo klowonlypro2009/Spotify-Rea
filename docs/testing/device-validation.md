@@ -42,6 +42,9 @@ Record the following before testing:
 - [ ] Confirm Play/Pause, Previous, Next, Shuffle, Repeat, and Stop controls have visible pressed/focus feedback and correct behavior.
 - [ ] Import a UTF-8 `.lrc` file for the selected local track and confirm the lyrics persist after Activity recreation and app restart.
 - [ ] Confirm tapping a displayed lyric line seeks to its adjusted timestamp and the highlighted line follows playback.
+- [ ] Use the −250 ms and +250 ms lyric sync controls; confirm the displayed active line moves earlier/later relative to playback.
+- [ ] Use Reset and confirm the original LRC timing is restored.
+- [ ] Set different timing offsets for two tracks, switch between them, and confirm each offset is restored independently after app restart.
 - [ ] Test BOM, metadata tags, positive/negative offsets, out-of-order timestamps, repeated timestamps on one line, and Unicode lyrics.
 - [ ] Confirm malformed or over-limit files show an error without crashing; confirm another track's lyrics are never overwritten when playback changes during an import.
 
