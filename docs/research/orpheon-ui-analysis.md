@@ -100,3 +100,6 @@ Use these screenshots as visual references only. Implement original layouts and 
 - Reworked saved playlist entries into compact, artwork-led rows. Each row uses a four-tile collage made only from the first local track artwork files already present in that playlist; empty or untagged entries fall back to a neutral local placeholder.
 - Reduced five persistent actions to a Play action and a single options menu for Add to queue, Edit tracks, Rename and Delete. This prevents the action controls from compressing playlist names on narrow screens.
 - The row remains keyboard/accessibility focusable; delete continues to require confirmation. CI and physical-device width/tap-target checks are pending.
+
+
+- The collage renderer reuses one URI-to-track index for a whole Library render instead of re-reading the persisted library snapshot once per playlist; local artwork file decoding remains asynchronous.

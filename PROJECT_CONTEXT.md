@@ -417,3 +417,10 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Collage tiles use existing local artwork cached by the library store; empty playlists use a built-in local glyph placeholder. No remote images are loaded.
 - Options retain Add to queue, Edit tracks, Rename, and confirmed Delete. The full row is focusable and can play the playlist.
 - This UI change is pending CI and narrow-device screenshot/tap-target validation.
+
+
+## Playlist artwork lookup optimization — 2026-12-22
+
+- Playlist collage rendering now reuses the single `LocalLibrarySnapshot` already obtained by `renderLibrary()`. It builds one URI-to-track lookup per render and passes that map to every row.
+- This avoids reopening and decoding the library store once for each playlist. Artwork files are still decoded asynchronously by the existing single-thread artwork executor.
+- The optimization is pending CI. Device performance with a large library remains part of manual validation.

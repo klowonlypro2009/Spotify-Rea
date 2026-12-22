@@ -2725,7 +2725,12 @@ class MainActivity : Activity() {
                 }
                 if (playlists.isEmpty()) {
                     addLibraryEmptyMessage("Your playlists will appear here. Tap + to create one.")
-                } else playlists.forEach(::addLibraryPlaylistRow)
+                } else {
+                    val tracksByUri = snapshot.tracks.associateBy { it.uri }
+                    playlists.forEach { playlist ->
+                        addLibraryPlaylistRow(playlist, tracksByUri)
+                    }
+                }
             }
             "Liked Songs" -> {
                 addLibrarySectionHeading("Liked Songs")
@@ -2960,8 +2965,10 @@ class MainActivity : Activity() {
     }
 
 
-    private fun createPlaylistArtwork(playlist: SavedPlaylist): View {
-        val tracksByUri = libraryStore.snapshot().tracks.associateBy { it.uri }
+    private fun createPlaylistArtwork(
+        playlist: SavedPlaylist,
+        tracksByUri: Map<String, LocalLibraryTrack>
+    ): View {
         val palette = intArrayOf(
             Color.rgb(92, 47, 150),
             Color.rgb(40, 105, 91),
@@ -3035,7 +3042,10 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun addLibraryPlaylistRow(playlist: SavedPlaylist) {
+    private fun addLibraryPlaylistRow(
+        playlist: SavedPlaylist,
+        tracksByUri: Map<String, LocalLibraryTrack>
+    ) {
         val hasTracks = playlist.trackUris.isNotEmpty()
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -3048,7 +3058,7 @@ class MainActivity : Activity() {
                 if (hasTracks) startQueue(playlist.trackUris.map(Uri::parse))
             }
         }
-        row.addView(createPlaylistArtwork(playlist), LinearLayout.LayoutParams(dp(50), dp(50)).apply {
+        row.addView(createPlaylistArtwork(playlist, tracksByUri), LinearLayout.LayoutParams(dp(50), dp(50)).apply {
             marginEnd = dp(10)
         })
 
