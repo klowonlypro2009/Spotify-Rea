@@ -613,3 +613,6 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 
 
 - Refinement: the startup command sequence is now explicitly `SeekIncoming` → `SetGains` → `StartIncoming`, so the incoming player's volume is set before it can become audible. Tests assert this order.
+
+
+- Refinement: transition position updates now require both the queue revision and the logical current media ID to match the armed plan. A natural track transition can occur without a queue edit; the machine cancels stale work when the current ID changes. Added a regression test for this case.
