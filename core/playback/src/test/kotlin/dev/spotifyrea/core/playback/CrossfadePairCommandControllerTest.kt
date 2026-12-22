@@ -176,6 +176,26 @@ class CrossfadePairCommandControllerTest {
     }
 
     @Test
+    fun cancellingHeldBoundaryResumesOutgoingWhenFocusIsStillGranted() = withFixture { fixture ->
+        val pair = fixture.pair
+        pair.activePlayer.setMediaItem(MediaItem.fromUri("file:///music/current.mp3"))
+        pair.sessionPlayer.play()
+        assertEquals(
+            CrossfadeAudioFocusPolicy.Phase.FOCUSED,
+            fixture.controller.audioFocusSnapshot.phase
+        )
+        pair.activePlayer.pause()
+
+        fixture.controller.cancelStandbyAndBoundary(boundaryWasReachedBeforeClear = true)
+
+        assertTrue(pair.activePlayer.playWhenReady)
+        assertEquals(
+            CrossfadeAudioFocusPolicy.Phase.FOCUSED,
+            fixture.controller.audioFocusSnapshot.phase
+        )
+    }
+
+    @Test
     fun clearingReachedBoundaryAfterTransientFocusLossDoesNotResume() = withFixture { fixture ->
         val pair = fixture.pair
         pair.activePlayer.setMediaItem(MediaItem.fromUri("file:///music/current.mp3"))
