@@ -232,7 +232,8 @@ class CrossfadeTransitionMachine {
      * only after the actual standby position is within [SEEK_ALIGNMENT_TOLERANCE_MS] of the
      * current overlap offset.
      *
-     * Stale callbacks (old transition, seek request, media ID, or queue revision) are ignored.
+     * Stale callbacks from an old transition/request/media ID are ignored. If the active request
+     * reports a changed queue revision or current media ID, the pending transition is cancelled.
      */
     fun onIncomingSeekCompleted(
         transitionId: Long,
@@ -251,12 +252,17 @@ class CrossfadeTransitionMachine {
         if (phase != Phase.SEEKING) return emptyList()
         if (transitionId != activePlan.transitionId ||
             seekRequestId != pendingSeekRequestId ||
-            mediaId != activePlan.nextMediaId ||
-            queueRevision != activePlan.queueRevision ||
-            currentMediaId != activePlan.currentMediaId
+            mediaId != activePlan.nextMediaId
         ) return emptyList()
+        if (queueRevision != activePlan.queueRevision ||
+            currentMediaId != activePlan.currentMediaId
+        ) return cancel()
 
-        val observedPosition = maxOf(activePositionMs, latestActivePositionMs ?: activePositionMs)
+        val lastObservedPosition = latestActivePositionMs
+        if (lastObservedPosition != null && activePositionMs < lastObservedPosition) {
+            return cancel()
+        }
+        val observedPosition = activePositionMs
         val startPosition = activePlan.window.startPositionMs
         val endPosition = startPosition + activePlan.window.durationMs
         if (observedPosition < startPosition || observedPosition >= endPosition) {
