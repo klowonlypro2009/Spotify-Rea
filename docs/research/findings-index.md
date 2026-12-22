@@ -117,7 +117,7 @@ The obfuscated loader is supplied through a DI factory, exposes NOT_LOADED/LOADI
 
 ## SleepTimerControllerDaemon lifecycle
 
-The app composition path registers a distinct `SleepTimerControllerDaemon`, whose controller subscribes to a shared event Flowable, registers with two lifecycle observers, dispatches a feature pause, and uses a 30-second delayed RxJava sequence for one obfuscated event. Shutdown cancels its coroutine job, stops both observers, and disposes tracked subscriptions. The event semantics are unresolved; this must not be confused with the player sleep-timer countdown or stop enforcement. See the sleep-timer subsection in [spotify-apk-9.2.8.2987-analysis.md](spotify-apk-9.2.8.2987-analysis.md).
+The app composition path registers a distinct `SleepTimerControllerDaemon`, whose controller subscribes to a shared event Flowable, registers with two lifecycle observers, dispatches a feature pause, and uses a 30-second delayed RxJava sequence for one obfuscated event. That sequence is tagged with the shared `SLEEP_TIMER` feature category; the same generic timer adapter also supports AUDIO_FOCUS, BYOM, VOICE_SESSION, and WORKOUT_CUE. Shutdown cancels its coroutine job, stops both observers, and disposes tracked subscriptions. The event semantics are unresolved; this must not be confused with the player sleep-timer countdown or stop enforcement. See the sleep-timer subsection in [spotify-apk-9.2.8.2987-analysis.md](spotify-apk-9.2.8.2987-analysis.md).
 
 ## JNI declaration census
 
