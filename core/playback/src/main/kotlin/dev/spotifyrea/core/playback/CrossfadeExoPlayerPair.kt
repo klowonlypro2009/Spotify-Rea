@@ -17,10 +17,11 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
  * processor implementation. Per-player Media3 audio-focus handling is disabled: the service
  * must use one [CrossfadeAudioFocusController] for the pair. The standby player starts muted.
  *
- * This class is a low-level ownership and audio-gain primitive. It intentionally does not mirror
- * the queue, choose the shuffle traversal, schedule transitions, or update metadata/snapshots.
- * The service coordinator must synchronize the standby playlist and playback parameters before
- * starting or promoting it.
+ * This class is a low-level ownership and audio-gain primitive. It tracks the user's master volume
+ * separately from outgoing/incoming transition gains, so MediaSession volume changes scale both
+ * streams without breaking their relative fade curve. It intentionally does not mirror the queue,
+ * choose shuffle traversal, schedule transitions, or update metadata/snapshots. The service
+ * coordinator must synchronize standby before starting or promoting it.
  */
 @OptIn(UnstableApi::class)
 @UnstableApi
@@ -42,6 +43,10 @@ class CrossfadeExoPlayerPair(
     private var standby = secondPlayer
     private var incomingStarted = false
     private var released = false
+    private var masterVolume = 1f
+    private var lastNonZeroMasterVolume = 1f
+    private var outgoingGain = 1f
+    private var incomingGain = 0f
 
     /** The single Player instance to attach to MediaSession. */
     val sessionPlayer: CrossfadeSessionPlayer = CrossfadeSessionPlayer(active)
@@ -63,8 +68,13 @@ class CrossfadeExoPlayerPair(
     init {
         check(firstPlayer.applicationLooper == applicationLooper)
         check(secondPlayer.applicationLooper == applicationLooper)
-        active.volume = 1f
-        standby.volume = 0f
+        active.volume = masterVolume * outgoingGain
+        standby.volume = masterVolume * incomingGain
+        sessionPlayer.setLogicalVolumeProvider(
+            provider = { masterVolume },
+            unmuteVolumeProvider = { lastNonZeroMasterVolume },
+            onSetVolume = ::applyMasterVolumeOperation
+        )
     }
 
     /**
@@ -81,8 +91,53 @@ class CrossfadeExoPlayerPair(
         require(incoming.isFinite() && incoming in 0f..1f) {
             "incoming gain must be finite and within [0, 1]"
         }
-        active.volume = outgoing
-        standby.volume = incoming
+        outgoingGain = outgoing
+        incomingGain = incoming
+        applyPlayerVolumes()
+    }
+
+    /**
+     * Updates the user-controlled master volume without disturbing the crossfade envelope.
+     * Both the outgoing and incoming streams retain their relative fade gains.
+     */
+    fun setMasterVolume(volume: Float) {
+        checkActiveAndLooper()
+        require(volume.isFinite() && volume in 0f..1f) {
+            "master volume must be finite and within [0, 1]"
+        }
+        masterVolume = volume
+        if (volume > 0f) lastNonZeroMasterVolume = volume
+        applyPlayerVolumes()
+    }
+
+    /**
+     * Applies Media3's explicit SET_VOLUME, MUTE, or UNMUTE operation to the shared master level.
+     * The remembered non-zero level survives mute so both players unmute to the same loudness.
+     */
+    fun applyMasterVolumeOperation(volume: Float, volumeOperationType: Int) {
+        checkActiveAndLooper()
+        when (volumeOperationType) {
+            C.VOLUME_OPERATION_TYPE_SET_VOLUME -> setMasterVolume(volume)
+            C.VOLUME_OPERATION_TYPE_MUTE -> setMasterVolume(0f)
+            C.VOLUME_OPERATION_TYPE_UNMUTE -> {
+                val restoredVolume = volume.takeIf { it > 0f } ?: lastNonZeroMasterVolume
+                setMasterVolume(restoredVolume)
+            }
+            else -> throw IllegalArgumentException(
+                "Unknown Media3 volume operation type: $volumeOperationType"
+            )
+        }
+    }
+
+    val logicalMasterVolume: Float
+        get() {
+            checkActiveAndLooper()
+            return masterVolume
+        }
+
+    private fun applyPlayerVolumes() {
+        active.volume = masterVolume * outgoingGain
+        standby.volume = masterVolume * incomingGain
     }
 
     /** Prevents the outgoing playlist from auto-advancing underneath an active overlap. */
@@ -133,7 +188,9 @@ class CrossfadeExoPlayerPair(
         standby.stop()
         standby.clearMediaItems()
         standby.setPauseAtEndOfMediaItems(false)
-        standby.volume = 0f
+        outgoingGain = 1f
+        incomingGain = 0f
+        applyPlayerVolumes()
         incomingStarted = false
     }
 
@@ -153,6 +210,9 @@ class CrossfadeExoPlayerPair(
         val oldActive = active
         active = standby
         standby = oldActive
+        outgoingGain = 1f
+        incomingGain = 0f
+        applyPlayerVolumes()
         incomingStarted = false
     }
 
@@ -167,7 +227,9 @@ class CrossfadeExoPlayerPair(
         standby.stop()
         standby.clearMediaItems()
         standby.setPauseAtEndOfMediaItems(false)
-        standby.volume = 0f
+        outgoingGain = 1f
+        incomingGain = 0f
+        applyPlayerVolumes()
     }
 
     override fun close() {

@@ -13,6 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @OptIn(UnstableApi::class)
@@ -67,6 +68,31 @@ class CrossfadeSessionPlayerTest {
         sessionPlayer.promoteTo(incoming)
 
         assertEquals("incoming", sessionPlayer.currentMediaItem?.mediaId)
+        sessionPlayer.release()
+        outgoing.release()
+    }
+
+    @Test
+    fun delegatePromotionPublishesQueuedLogicalMediaItemTransition() {
+        val outgoing = testPlayer("outgoing")
+        val incoming = testPlayer("incoming")
+        val sessionPlayer = CrossfadeSessionPlayer(outgoing)
+        // Establish the pre-promotion state before observing state-change callbacks.
+        assertEquals("outgoing", sessionPlayer.currentMediaItem?.mediaId)
+
+        val transitions = mutableListOf<String>()
+        sessionPlayer.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                mediaItem?.mediaId?.let(transitions::add)
+            }
+        })
+
+        sessionPlayer.promoteTo(incoming)
+        // Listener notifications are queued on the application looper.
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals("incoming", sessionPlayer.currentMediaItem?.mediaId)
+        assertEquals(listOf("incoming"), transitions)
         sessionPlayer.release()
         outgoing.release()
     }
