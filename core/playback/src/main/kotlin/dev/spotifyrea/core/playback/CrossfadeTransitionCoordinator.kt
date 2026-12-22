@@ -27,7 +27,8 @@ class CrossfadeTransitionCoordinator(
     private val pair: CrossfadeExoPlayerPair,
     private val commandController: CrossfadePairCommandController,
     private val configurationProvider: () -> Configuration,
-    private val playerHandler: Handler = Handler(pair.activePlayer.applicationLooper)
+    private val playerHandler: Handler = Handler(pair.activePlayer.applicationLooper),
+    private val prepareStandby: (ExoPlayer) -> Unit = { it.prepare() }
 ) : AutoCloseable {
 
     data class Configuration(
@@ -45,9 +46,7 @@ class CrossfadeTransitionCoordinator(
     )
 
     private data class PreparedQueue(
-        val queue: CrossfadeQueueSynchronizer.Snapshot,
-        val activeDurationMs: Long,
-        val standbyDurationMs: Long
+        val queue: CrossfadeQueueSynchronizer.Snapshot
     )
 
     private data class PendingSeek(
@@ -120,6 +119,13 @@ class CrossfadeTransitionCoordinator(
                 tick()
             } else if (playbackState == Player.STATE_IDLE) {
                 cancelTransition()
+            } else if (playbackState == Player.STATE_READY &&
+                machine.snapshot.phase == CrossfadeTransitionMachine.Phase.IDLE &&
+                preparedQueue == null && configurationProvider().enabled
+            ) {
+                // The active source may have revealed its duration only after preparation.
+                lastAttemptKey = null
+                prepareNext()
             }
             scheduleTickIfNeeded()
         }
@@ -175,9 +181,9 @@ class CrossfadeTransitionCoordinator(
         val revision = commandController.currentQueueRevision
         val key = revision to currentMediaId
         if (key == lastAttemptKey) return preparedQueue != null
-        lastAttemptKey = key
 
         cancelTransition()
+        lastAttemptKey = key
         preparedQueue = null
         pendingSeek = null
 
@@ -195,12 +201,8 @@ class CrossfadeTransitionCoordinator(
             return false
         }
 
-        preparedQueue = PreparedQueue(
-            queue = queue,
-            activeDurationMs = C.TIME_UNSET.toLong(),
-            standbyDurationMs = C.TIME_UNSET.toLong()
-        )
-        pair.standbyPlayer.prepare()
+        preparedQueue = PreparedQueue(queue = queue)
+        prepareStandby(pair.standbyPlayer)
         if (pair.standbyPlayer.playbackState == Player.STATE_READY) {
             armPreparedQueue()
         }
@@ -221,6 +223,7 @@ class CrossfadeTransitionCoordinator(
         execute(machine.cancel())
         pendingSeek = null
         preparedQueue = null
+        lastAttemptKey = null
         removeTick()
         clearStandby()
     }
@@ -263,6 +266,18 @@ class CrossfadeTransitionCoordinator(
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (player !== pair.standbyPlayer) return
                 if (playbackState == Player.STATE_READY) armPreparedQueue()
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (player === pair.standbyPlayer && isPlaying) scheduleTickIfNeeded()
+            }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                if (player !== pair.standbyPlayer) return
+                pendingSeek = null
+                preparedQueue = null
+                lastAttemptKey = null
+                clearStandby()
             }
 
             override fun onPositionDiscontinuity(
@@ -320,12 +335,9 @@ class CrossfadeTransitionCoordinator(
         if (transitionId == null) {
             clearStandby()
             preparedQueue = null
+            lastAttemptKey = null
             return
         }
-        preparedQueue = prepared.copy(
-            activeDurationMs = activeDuration ?: C.TIME_UNSET.toLong(),
-            standbyDurationMs = standbyDuration ?: C.TIME_UNSET.toLong()
-        )
         scheduleTickIfNeeded()
     }
 
