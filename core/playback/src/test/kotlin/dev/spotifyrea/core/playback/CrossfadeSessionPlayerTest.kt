@@ -13,6 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @OptIn(UnstableApi::class)
@@ -73,7 +74,7 @@ class CrossfadeSessionPlayerTest {
 
 
     @Test
-    fun delegatePromotionUpdatesCurrentItemWithoutSynthesizingMediaItemTransition() {
+    fun delegatePromotionPublishesQueuedLogicalMediaItemTransition() {
         val outgoing = testPlayer("outgoing")
         val incoming = testPlayer("incoming")
         val sessionPlayer = CrossfadeSessionPlayer(outgoing)
@@ -86,11 +87,11 @@ class CrossfadeSessionPlayerTest {
         })
 
         sessionPlayer.promoteTo(incoming)
+        // Listener notifications are queued on the application looper.
+        shadowOf(Looper.getMainLooper()).idle()
 
         assertEquals("incoming", sessionPlayer.currentMediaItem?.mediaId)
-        // Media3's delegate swap changes the logical item state but doesn't emit this event.
-        // The service coordinator must explicitly publish its one logical handoff callback.
-        assertTrue(transitions.isEmpty())
+        assertEquals(listOf("incoming"), transitions)
         sessionPlayer.release()
         outgoing.release()
     }
