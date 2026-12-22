@@ -1,5 +1,6 @@
 package dev.spotifyrea.core.playback
 
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -31,7 +32,7 @@ interface CrossfadeSessionCommandInterceptor {
     fun onTraversalChanged()
     fun onPlaybackParametersRequested(parameters: PlaybackParameters)
     fun onTrackSelectionParametersRequested(parameters: TrackSelectionParameters)
-    fun onVolumeRequested(volume: Float)
+    fun onVolumeRequested(volume: Float, volumeOperationType: Int)
 }
 
 /**
@@ -51,7 +52,8 @@ class CrossfadeSessionPlayer(initialPlayer: Player) : ForwardingSimpleBasePlayer
     private var releaseRequested = false
     private var commandInterceptor: CrossfadeSessionCommandInterceptor? = null
     private var logicalVolumeProvider: (() -> Float)? = null
-    private var logicalVolumeSetter: ((Float) -> Unit)? = null
+    private var logicalUnmuteVolumeProvider: (() -> Float)? = null
+    private var logicalVolumeSetter: ((Float, Int) -> Unit)? = null
     private var queueMutationDepth = 0
 
     /**
@@ -73,19 +75,27 @@ class CrossfadeSessionPlayer(initialPlayer: Player) : ForwardingSimpleBasePlayer
      */
     fun setLogicalVolumeProvider(
         provider: (() -> Float)?,
-        onSetVolume: ((Float) -> Unit)? = null
+        unmuteVolumeProvider: (() -> Float)? = null,
+        onSetVolume: ((Float, Int) -> Unit)? = null
     ) {
         verifyApplicationThread()
         check(!releaseRequested) { "CrossfadeSessionPlayer has already been released" }
         logicalVolumeProvider = provider
+        logicalUnmuteVolumeProvider = unmuteVolumeProvider
         logicalVolumeSetter = onSetVolume
         invalidateState()
     }
 
     override fun getState(): SimpleBasePlayer.State {
         val state = super.getState()
-        val logicalVolume = logicalVolumeProvider?.invoke() ?: return state
-        return state.buildUpon().setVolume(logicalVolume.coerceIn(0f, 1f)).build()
+        val builder = state.buildUpon()
+        logicalVolumeProvider?.invoke()?.let { volume ->
+            builder.setVolume(volume.coerceIn(0f, 1f))
+        }
+        logicalUnmuteVolumeProvider?.invoke()?.let { volume ->
+            builder.setUnmuteVolume(volume.coerceIn(0f, 1f))
+        }
+        return builder.build()
     }
 
     /**
@@ -212,12 +222,12 @@ class CrossfadeSessionPlayer(initialPlayer: Player) : ForwardingSimpleBasePlayer
     ): ListenableFuture<*> {
         val interceptor = commandInterceptor
         if (interceptor != null) {
-            interceptor.onVolumeRequested(volume)
+            interceptor.onVolumeRequested(volume, volumeOperationType)
             return Futures.immediateVoidFuture()
         }
         val volumeSetter = logicalVolumeSetter
         if (volumeSetter != null) {
-            volumeSetter(volume)
+            volumeSetter(volume, volumeOperationType)
             return Futures.immediateVoidFuture()
         }
         return super.handleSetVolume(volume, volumeOperationType)
@@ -233,6 +243,7 @@ class CrossfadeSessionPlayer(initialPlayer: Player) : ForwardingSimpleBasePlayer
         releaseRequested = true
         commandInterceptor = null
         logicalVolumeProvider = null
+        logicalUnmuteVolumeProvider = null
         logicalVolumeSetter = null
         return super.handleRelease()
     }
