@@ -286,3 +286,15 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - On/Off controls are available from Home and Now Playing overflow menus.
 - This applies to REA's local ExoPlayer playback path. Do not imply all future provider/extension audio sources support silence skipping.
 - CI verification and physical-device listen testing remain required.
+
+
+## Feature 4 — Ten-band equalizer
+
+- Added an independent DSP model in playback-core: 31 Hz to 16 kHz, ten bands, -12 to +12 dB and preamp -12 to +12 dB.
+- Added common listening presets and a Custom curve.
+- Added a Media3 BaseAudioProcessor with per-channel RBJ peaking biquads, smoothed setting transitions, 16-bit/float PCM support, and soft output limiting.
+- Flat/off mode copies PCM bytes without sample modification.
+- Wired the processor into ExoPlayer's DefaultAudioSink via a custom DefaultRenderersFactory.
+- Added app-private persistence and service startup restoration.
+- Added a scrollable 10-band UI in Home/Now Playing overflow.
+- The EQ applies only to REA's local ExoPlayer PCM path; hardware routing / offload can vary by device. CI and device audio validation remain required.

@@ -28,6 +28,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -47,6 +48,8 @@ import com.google.common.util.concurrent.ListenableFuture
 import dev.spotifyrea.core.playback.QueueEditPolicy
 import dev.spotifyrea.core.playback.QueueSummary
 import dev.spotifyrea.core.playback.PlaybackSpeedPolicy
+import dev.spotifyrea.core.playback.EqualizerBands
+import dev.spotifyrea.core.playback.EqualizerPreset
 import java.util.Locale
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
@@ -320,7 +323,8 @@ class MainActivity : Activity() {
                         "Save current queue",
                         "Sleep timer",
                         "Playback speed",
-                        "Skip silence"
+                        "Skip silence",
+                        "Equalizer"
                     )) { _, which ->
                         when (which) {
                             0 -> openAudioPicker(REQUEST_OPEN_AUDIO)
@@ -330,6 +334,7 @@ class MainActivity : Activity() {
                             4 -> showSleepTimerDialog()
                             5 -> showPlaybackSpeedDialog()
                             6 -> showSkipSilenceDialog()
+                            7 -> showEqualizerDialog()
                         }
                     }.show()
             }
@@ -602,14 +607,15 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             setOnClickListener {
                 AlertDialog.Builder(this@MainActivity)
-                    .setItems(arrayOf("View queue", "Save queue to playlist", "Sleep timer", "Playback speed", "Skip silence", "Stop playback")) { _, which ->
+                    .setItems(arrayOf("View queue", "Save queue to playlist", "Sleep timer", "Playback speed", "Skip silence", "Equalizer", "Stop playback")) { _, which ->
                         when (which) {
                             0 -> { queuePanel.visibility = View.VISIBLE; showPage("player") }
                             1 -> saveCurrentQueueToPlaylist()
                             2 -> showSleepTimerDialog()
                             3 -> showPlaybackSpeedDialog()
                             4 -> showSkipSilenceDialog()
-                            5 -> stopPlayback()
+                            5 -> showEqualizerDialog()
+                            6 -> stopPlayback()
                         }
                     }.show()
             }
@@ -2165,6 +2171,174 @@ class MainActivity : Activity() {
         )
         libraryRows.addView(row)
     }
+
+    private fun showEqualizerDialog() {
+        EqualizerSettingsStore.apply(applicationContext)
+        var snapshot = EqualizerSettingsStore.snapshot(applicationContext)
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(10))
+        }
+        val scroller = ScrollView(this).apply {
+            isFillViewport = false
+            isVerticalScrollBarEnabled = true
+            addView(panel)
+        }
+        val enable = CheckBox(this).apply {
+            text = "Enable equalizer"
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            buttonTintList = ColorStateList.valueOf(Color.rgb(30, 215, 96))
+            isChecked = snapshot.enabled
+        }
+        panel.addView(enable)
+        val presetButton = Button(this).apply {
+            text = "Preset: " + equalizerPresetLabel(snapshot.preset)
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = roundedBackground(Color.rgb(45, 45, 45), dp(10))
+        }
+        panel.addView(presetButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(44)
+        ).apply { topMargin = dp(8); bottomMargin = dp(8) })
+
+        val sliderRows = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        panel.addView(sliderRows)
+
+        fun addEqualizerSlider(label: String, initialDb: Float, update: (Float) -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(5), 0, dp(3))
+            }
+            val title = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            title.addView(TextView(this).apply {
+                text = label
+                textSize = 12f
+                setTextColor(Color.WHITE)
+            }, LinearLayout.LayoutParams(0, dp(22), 1f))
+            val valueText = TextView(this).apply {
+                text = formatEqualizerDb(initialDb)
+                textSize = 12f
+                setTextColor(Color.rgb(180, 180, 180))
+                gravity = Gravity.CENTER
+            }
+            title.addView(valueText, LinearLayout.LayoutParams(dp(55), dp(22)))
+            row.addView(title)
+            val seek = SeekBar(this).apply {
+                max = 48
+                progress = ((initialDb + 12f) * 2f).toInt().coerceIn(0, 48)
+                progressTintList = ColorStateList.valueOf(Color.rgb(30, 215, 96))
+                thumbTintList = ColorStateList.valueOf(Color.rgb(30, 215, 96))
+                isEnabled = snapshot.enabled
+            }
+            seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    val db = progress / 2f - 12f
+                    valueText.text = formatEqualizerDb(db)
+                    update(db)
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar?) = Unit
+            })
+            row.addView(seek)
+            sliderRows.addView(row)
+        }
+
+        EqualizerBands.FREQUENCIES_HZ.forEachIndexed { index, frequency ->
+            addEqualizerSlider(equalizerFrequencyLabel(frequency), snapshot.tuning.gainsDb[index]) { db ->
+                snapshot = EqualizerSettingsStore.setBand(applicationContext, index, db)
+            }
+        }
+        val preampTitle = TextView(this).apply {
+            text = "Preamp"
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(12), 0, dp(4))
+        }
+        panel.addView(preampTitle)
+        addEqualizerSlider("Output level", snapshot.tuning.preampDb) { db ->
+            snapshot = EqualizerSettingsStore.setPreamp(applicationContext, db)
+        }
+
+        enable.setOnCheckedChangeListener { _, checked ->
+            snapshot = EqualizerSettingsStore.setEnabled(applicationContext, checked)
+            // Disable or enable the slider controls as a group without rebuilding their state.
+            fun setChildrenEnabled(view: View) {
+                if (view is SeekBar) view.isEnabled = checked
+                if (view is ViewGroup) for (i in 0 until view.childCount) setChildrenEnabled(view.getChildAt(i))
+            }
+            setChildrenEnabled(sliderRows)
+        }
+
+        presetButton.setOnClickListener {
+            val presets = EqualizerPreset.entries
+            AlertDialog.Builder(this)
+                .setTitle("Equalizer preset")
+                .setItems(presets.map(::equalizerPresetLabel).toTypedArray()) { _, which ->
+                    snapshot = EqualizerSettingsStore.setPreset(applicationContext, presets[which])
+                    presetButton.text = "Preset: " + equalizerPresetLabel(snapshot.preset)
+                    // Refresh the slider positions to show the new curve.
+                    scroller.removeView(panel)
+                    showEqualizerDialog()
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("10-band equalizer")
+            .setView(scroller, dp(10), dp(2), dp(10), dp(2))
+            .setPositiveButton("Done", null)
+            .setNeutralButton("Flat", null)
+            .setNegativeButton("Close", null)
+            .create()
+            .also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                        snapshot = EqualizerSettingsStore.setPreset(applicationContext, EqualizerPreset.FLAT)
+                        dialog.dismiss()
+                        showEqualizerDialog()
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun equalizerPresetLabel(preset: EqualizerPreset): String = when (preset) {
+        EqualizerPreset.FLAT -> "Flat"
+        EqualizerPreset.BASS_BOOST -> "Bass boost"
+        EqualizerPreset.BASS_CUT -> "Bass cut"
+        EqualizerPreset.TREBLE_BOOST -> "Treble boost"
+        EqualizerPreset.TREBLE_CUT -> "Treble cut"
+        EqualizerPreset.VOCAL -> "Vocal"
+        EqualizerPreset.ROCK -> "Rock"
+        EqualizerPreset.POP -> "Pop"
+        EqualizerPreset.JAZZ -> "Jazz"
+        EqualizerPreset.CLASSICAL -> "Classical"
+        EqualizerPreset.ELECTRONIC -> "Electronic"
+        EqualizerPreset.HIP_HOP -> "Hip-hop"
+        EqualizerPreset.ACOUSTIC -> "Acoustic"
+        EqualizerPreset.SPOKEN_WORD -> "Spoken word"
+        EqualizerPreset.CUSTOM -> "Custom"
+    }
+
+    private fun equalizerFrequencyLabel(frequencyHz: Float): String = when {
+        frequencyHz >= 1_000f -> (frequencyHz / 1_000f).let {
+            (if (it % 1f == 0f) it.toInt().toString() else it.toString()) + " kHz"
+        }
+        else -> frequencyHz.toInt().toString() + " Hz"
+    }
+
+    private fun formatEqualizerDb(value: Float): String =
+        (if (value > 0f) "+" else "") + String.format(Locale.US, "%.1f dB", value)
 
     private fun showSkipSilenceDialog() {
         val controller = mediaController

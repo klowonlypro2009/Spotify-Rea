@@ -160,6 +160,7 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         snapshotStore = PlaybackSnapshotStore(applicationContext)
+        EqualizerSettingsStore.apply(applicationContext)
         val engine = Media3PlaybackEngine(applicationContext)
         playbackEngine = engine
         metadataResolver = LocalTrackMetadataResolver(applicationContext)

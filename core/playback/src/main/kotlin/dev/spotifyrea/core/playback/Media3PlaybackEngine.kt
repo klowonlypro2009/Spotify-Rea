@@ -8,7 +8,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 
 /**
  * Small Media3 adapter for the first playback-core milestone.
@@ -20,8 +23,12 @@ import androidx.media3.exoplayer.ExoPlayer
  */
 class Media3PlaybackEngine(context: Context) : AutoCloseable {
 
+    @OptIn(UnstableApi::class)
     private val player: ExoPlayer =
-        ExoPlayer.Builder(context.applicationContext)
+        ExoPlayer.Builder(
+            context.applicationContext,
+            EqualizerRenderersFactory(context.applicationContext)
+        )
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -41,6 +48,21 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
             checkActive()
             return player
         }
+
+    @UnstableApi
+    private class EqualizerRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
+        override fun buildAudioSink(
+            context: Context,
+            enableFloatOutput: Boolean,
+            enableAudioOutputPlaybackParams: Boolean
+        ): AudioSink {
+            return DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                .setAudioProcessors(arrayOf(TenBandEqualizerProcessor()))
+                .build()
+        }
+    }
 
     private var listener: PlaybackStateListener? = null
     private var terminalFailure: PlaybackState.Failed? = null
