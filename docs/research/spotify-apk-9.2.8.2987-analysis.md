@@ -283,6 +283,31 @@ Dependency names align with several library roles at a broad level: `librive-and
 These traces show that device-specific output-format selection and route observation are distinct from the app's public AudioTrack/Oboe lifecycle callbacks. They do not justify copying proprietary device tables or collecting routed-device addresses. Spotify REA continues to use public Media3/Android output APIs and local diagnostics only; it does not copy these vendor-specific gates or device-address reporting.
 
 
+### JNI declaration census across the supplied Smali archives
+
+A second pass scanned all 15 integrity-checked Smali archives for class files declaring methods with the `.method … native` access flag. The scan found **861 native method declarations across 148 classes**. This is a Java/Kotlin-side JNI surface inventory; it is not a count of native functions in the ELF files, nor proof that each declaration is loaded or called in this APK session.
+
+The namespace split is useful for avoiding false attribution:
+- **Spotify namespaces:** 255 declarations across 69 classes.
+- **Rive runtime:** 300 declarations across 50 classes, primarily artboard, animation, state-machine, rendering, and audio-engine bridge methods. These belong to the bundled Rive animation runtime, not Spotify playback.
+- **comScore:** 288 declarations across 21 classes, covering analytics/configuration/event operations. These are an analytics dependency surface, not a media decoder.
+- **Other bundled dependencies:** 18 declarations across 7 classes, including AndroidX camera/graphics helpers, Firebase Crashlytics NDK, and Ravelin's root-check helper.
+
+The larger Spotify-owned JNI groupings include:
+- **Connectivity:** 96 declarations across 24 classes, including native HTTP call/request wrappers, connection/policy providers, and authenticated/application scope bridges.
+- **Core:** 24 across 3 classes, including application/authenticated scopes and HTTP connection wrappers.
+- **Esperanto:** 19 across 6 classes, including native sync/stream transport and coroutine/observer cancellation bridges.
+- **Core media renderer:** 16 across 2 classes, including `CmrBridge` and `NativeVideoSinkImpl`.
+- **Authentication:** 14 across 5 classes; **Boombox audio sinks:** 10 across 2; **Cosmos routing:** 9 across 3.
+- **Playback-native:** 4 across 2 classes: `AudioDriver` and `MediaCodecFileDecompressor`. Their presence is consistent with a native playback-support namespace, but does not by itself connect the decompressor to ordinary track playback.
+- Smaller Spotify JNI groups cover local files/MediaStore, app storage, content delivery, event sending, remote config, settings, preferences, timers, logging, performance observation, offline foreground state, and platform CPU/clock helpers.
+
+**What this establishes:** Spotify's app layer exposes a substantial native boundary across connectivity, transport, media rendering, audio sinks, local file access, and platform services. It also establishes that the count is heavily inflated by separate Rive and comScore dependency APIs; the 861 total must not be described as 861 playback methods.
+
+**What remains unresolved:** the stripped `liborbit-jni-spotify.so` exports only a limited set of ordinary symbol names in the visible dynamic-symbol table, and `JNI_OnLoad` may register methods dynamically. The supplied Smali does not map each declared native method to a specific packaged `.so`, reveal the native implementation, or prove runtime reachability. The explicit waveform-tag export remains a scannables/tag-reader path. In particular, the native declarations do not prove the `MediaCodecFileDecompressor` class participates in normal playback.
+
+No native library was loaded or executed during this census, and no proprietary implementation was copied.
+
 ### 5.9 Sleep timer and queue command models
 
 The inspected player command model defines a typed timer choice:
