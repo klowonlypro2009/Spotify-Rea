@@ -582,3 +582,11 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Added JVM tests for default-off, target duration, empty/single-item queue, Repeat One bypass, and Repeat All eligibility.
 - Draft PR #3 CI run #135 (`50996668352`) passed unit tests, debug APK assembly, and artifact upload. The persistent preview-publishing job was skipped.
 - This feature may reduce join/start delay but does not make two tracks audible at once. It is not crossfade. Device latency, memory/battery, shuffle/repeat, local URI and service-recreation tests remain pending.
+
+
+## Crossfade equal-power gain policy groundwork — 2026-12-22
+
+- Created isolated branch `work/crossfade-gain-policy` from main commit `f9f8b487ea5d030353939f759719b69cca93338e`.
+- Added pure `CrossfadeGainPolicy.at(progress)`, using cosine/sine quarter-waves to calculate complementary outgoing/incoming gain values. Progress must be finite and is clamped to [0, 1]; exact transition endpoints return exact zero/full values.
+- Added JVM coverage for start/end, midpoint, squared-gain normalization across 101 samples, bounds and monotonic direction, clamping, and rejection of NaN.
+- This is mathematical groundwork only. It is not wired to the playback engine or service, does not mix audio, and does not make Crossfade an implemented feature. Peak/clipping behavior with correlated material and real-device listening remain unresolved.
