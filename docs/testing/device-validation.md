@@ -21,6 +21,13 @@ Record the following before testing:
 - [ ] Confirm each empty-state action opens the correct destination or picker and the full row has an accessible label.
 - [ ] Confirm long empty-state subtitles wrap without clipping on a narrow portrait screen.
 
+## Search Browse all artwork
+
+- [ ] Confirm all six category cards show distinct geometric artwork and no Unicode placeholder glyphs.
+- [ ] Confirm art stays inside each rounded card on narrow portrait screens and does not cover the category label.
+- [ ] Confirm Recently added, Music, Artists, Albums, Playlists and Local files open their correct local-library destinations.
+- [ ] Confirm card focus, TalkBack labels and full-card taps remain usable.
+
 ## Now Playing screen
 
 - [ ] Confirm the compact artwork size and tighter Now Playing layout on a narrow portrait device; empty-state art must not dominate the screen.

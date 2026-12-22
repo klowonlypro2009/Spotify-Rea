@@ -7,6 +7,10 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.BitmapFactory
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -456,16 +460,16 @@ class MainActivity : Activity() {
         browseGridPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val browseRows = listOf(
             listOf(
-                createBrowseCard("New releases", Color.rgb(235, 18, 98), "♫", "By me"),
-                createBrowseCard("Music", Color.rgb(194, 14, 128), "♬", "By me")
+                createBrowseCard("Recently added", Color.rgb(235, 18, 98), BrowseCardArtwork.RECENT, "By me"),
+                createBrowseCard("Music", Color.rgb(194, 14, 128), BrowseCardArtwork.MUSIC, "By me")
             ),
             listOf(
-                createBrowseCard("Artists", Color.rgb(0, 104, 80), "♩", "Artists"),
-                createBrowseCard("Albums", Color.rgb(42, 69, 164), "▣", "Albums")
+                createBrowseCard("Artists", Color.rgb(0, 104, 80), BrowseCardArtwork.ARTISTS, "Artists"),
+                createBrowseCard("Albums", Color.rgb(42, 69, 164), BrowseCardArtwork.ALBUMS, "Albums")
             ),
             listOf(
-                createBrowseCard("Playlists", Color.rgb(31, 49, 93), "☷", "Playlists"),
-                createBrowseCard("Local files", Color.rgb(140, 91, 70), "♫", "By me")
+                createBrowseCard("Playlists", Color.rgb(31, 49, 93), BrowseCardArtwork.PLAYLISTS, "Playlists"),
+                createBrowseCard("Local files", Color.rgb(140, 91, 70), BrowseCardArtwork.LOCAL_FILES, "By me")
             )
         )
         browseRows.forEach { cards ->
@@ -1133,26 +1137,152 @@ class MainActivity : Activity() {
         setTextColor(Color.WHITE)
     }
 
-    private fun createBrowseCard(label: String, color: Int, glyph: String, mode: String): View =
-        FrameLayout(this).apply {
-            background = roundedBackground(color, dp(9))
-            setPadding(dp(12), dp(10), dp(10), dp(8))
-            setOnClickListener { openLibraryMode(mode) }
-            addView(TextView(this@MainActivity).apply {
-                text = label
-                textSize = 15f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.WHITE)
-            }, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT
-            ))
-            addView(TextView(this@MainActivity).apply {
-                text = glyph
-                textSize = 37f
-                gravity = Gravity.CENTER
-                setTextColor(Color.argb(150, 255, 255, 255))
-            }, FrameLayout.LayoutParams(dp(74), dp(70), Gravity.BOTTOM or Gravity.END))
+    private enum class BrowseCardArtwork {
+        RECENT, MUSIC, ARTISTS, ALBUMS, PLAYLISTS, LOCAL_FILES
+    }
+
+    private inner class BrowseCardArtworkView(
+        private val artwork: BrowseCardArtwork
+    ) : View(this@MainActivity) {
+        private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2.4f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
         }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val scale = minOf(width / 78f, height / 72f)
+            if (scale <= 0f) return
+            val checkpoint = canvas.save()
+            canvas.translate(width * 0.5f, height * 0.5f)
+            canvas.scale(scale, scale)
+
+            when (artwork) {
+                BrowseCardArtwork.RECENT -> {
+                    val rotated = canvas.save()
+                    canvas.rotate(-18f)
+                    canvas.drawCircle(0f, 0f, 29f, fill(150))
+                    canvas.drawCircle(0f, 0f, 21f, stroke(205))
+                    canvas.drawCircle(0f, 0f, 11f, stroke(205))
+                    canvas.drawCircle(0f, 0f, 4f, fill(230))
+                    canvas.restoreToCount(rotated)
+                    canvas.drawRoundRect(RectF(-28f, 18f, 25f, 23f), 2.5f, 2.5f, fill(120))
+                }
+
+                BrowseCardArtwork.MUSIC -> {
+                    canvas.drawCircle(0f, 0f, 30f, fill(42))
+                    val heights = floatArrayOf(17f, 27f, 39f, 24f, 34f, 43f, 25f, 16f)
+                    heights.forEachIndexed { index, barHeight ->
+                        val x = -27f + index * 7.5f
+                        canvas.drawRoundRect(
+                            RectF(x, -barHeight / 2f, x + 4f, barHeight / 2f),
+                            2f, 2f, fill(if (index % 2 == 0) 205 else 150)
+                        )
+                    }
+                }
+
+                BrowseCardArtwork.ARTISTS -> {
+                    canvas.drawCircle(-12f, -15f, 9f, fill(215))
+                    canvas.drawRoundRect(RectF(-26f, -3f, 2f, 25f), 12f, 12f, fill(175))
+                    canvas.drawCircle(13f, -12f, 8f, fill(175))
+                    canvas.drawRoundRect(RectF(1f, 0f, 26f, 23f), 11f, 11f, fill(125))
+                    canvas.drawRoundRect(RectF(-4f, 11f, 22f, 27f), 8f, 8f, fill(205))
+                }
+
+                BrowseCardArtwork.ALBUMS -> {
+                    val back = canvas.save()
+                    canvas.rotate(-18f)
+                    canvas.drawRoundRect(RectF(-26f, -27f, 15f, 24f), 4f, 4f, fill(115))
+                    canvas.drawCircle(-5f, -3f, 10f, stroke(200))
+                    canvas.restoreToCount(back)
+                    val front = canvas.save()
+                    canvas.rotate(13f)
+                    canvas.drawRoundRect(RectF(-10f, -23f, 29f, 28f), 4f, 4f, fill(205))
+                    canvas.drawCircle(9f, 1f, 11f, stroke(225))
+                    canvas.drawCircle(9f, 1f, 3f, fill(230))
+                    canvas.restoreToCount(front)
+                }
+
+                BrowseCardArtwork.PLAYLISTS -> {
+                    val back = canvas.save()
+                    canvas.rotate(-13f)
+                    canvas.drawRoundRect(RectF(-25f, -27f, 13f, 25f), 4f, 4f, fill(115))
+                    canvas.drawLine(-16f, -12f, 3f, -12f, stroke(205))
+                    canvas.drawLine(-16f, -2f, 4f, -2f, stroke(205))
+                    canvas.restoreToCount(back)
+                    val front = canvas.save()
+                    canvas.rotate(10f)
+                    canvas.drawRoundRect(RectF(-8f, -22f, 28f, 28f), 4f, 4f, fill(190))
+                    canvas.drawCircle(2f, -5f, 3f, fill(235))
+                    canvas.drawLine(12f, -12f, 12f, 12f, stroke(230))
+                    canvas.drawLine(19f, -9f, 19f, 12f, stroke(230))
+                    canvas.restoreToCount(front)
+                }
+
+                BrowseCardArtwork.LOCAL_FILES -> {
+                    val folder = Path().apply {
+                        moveTo(-29f, -15f)
+                        lineTo(-9f, -15f)
+                        lineTo(-2f, -8f)
+                        lineTo(28f, -8f)
+                        lineTo(25f, 24f)
+                        lineTo(-27f, 24f)
+                        close()
+                    }
+                    canvas.drawPath(folder, fill(180))
+                    canvas.drawRoundRect(RectF(-22f, -3f, 22f, 18f), 3f, 3f, stroke(225))
+                    canvas.drawLine(2f, -9f, 2f, -28f, stroke(235))
+                    canvas.drawLine(2f, -28f, 15f, -24f, stroke(235))
+                    canvas.drawCircle(0f, -8f, 4f, fill(235))
+                }
+            }
+
+            canvas.restoreToCount(checkpoint)
+        }
+
+        private fun fill(alpha: Int): Paint = fillPaint.apply {
+            style = Paint.Style.FILL
+            color = Color.argb(alpha, 255, 255, 255)
+        }
+
+        private fun stroke(alpha: Int): Paint = strokePaint.apply {
+            color = Color.argb(alpha, 255, 255, 255)
+        }
+    }
+
+    private fun createBrowseCard(
+        label: String,
+        color: Int,
+        artwork: BrowseCardArtwork,
+        mode: String
+    ): View = FrameLayout(this).apply {
+        background = roundedBackground(color, dp(9))
+        clipToOutline = true
+        setPadding(dp(12), dp(10), dp(10), dp(8))
+        isClickable = true
+        isFocusable = true
+        contentDescription = "$label. Open $mode."
+        setOnClickListener { openLibraryMode(mode) }
+        addView(TextView(this@MainActivity).apply {
+            text = label
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT
+        ))
+        addView(BrowseCardArtworkView(artwork), FrameLayout.LayoutParams(
+            dp(78), dp(70), Gravity.BOTTOM or Gravity.END
+        ).apply {
+            rightMargin = dp(2)
+            bottomMargin = dp(1)
+        })
+    }
 
     private fun startVoiceSearch() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {

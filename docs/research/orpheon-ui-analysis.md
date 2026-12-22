@@ -54,7 +54,7 @@ Other remaining visual differences:
 
 1. The Home brand/actions row and category chips are split into two rows, while the Orpheon reference groups the avatar and category filters into one compact horizontal strip.
 2. Empty album, playlist, and recent shelves still use explanatory copy cards. The reference prioritizes artwork cards and short labels; empty-state messaging should be compact and action-oriented.
-3. Search's two-column colored-card structure is already close to the reference, but its secondary card artwork is still generic glyphs rather than designed category motifs.
+3. Search keeps the reference's two-column colored Browse all cards and now uses category-specific geometric artwork for recently added music, music, artists, albums, playlists and local files. Real-device screenshot review is still needed for scale and clipping.
 4. Library's top actions, filters, sort, and grid/list hierarchy now broadly follow the reference; further comparison should focus on row density, artwork sizing, and top safe spacing.
 5. Spotify REA is a local-file player. It must not invent streaming charts, podcast catalogs, or remote album releases. Use local library data for shelves and clearly label any future online-provider feature as separate.
 
@@ -85,3 +85,11 @@ Use these screenshots as visual references only. Implement original layouts and 
 - Applied the same compact treatment to the empty album shelf so all three local shelves keep a consistent height and visual rhythm.
 - Each row keeps a short title, one supporting line, and a direct action; the entire row is keyboard/accessibility focusable and clickable.
 - Physical-device screenshot review remains required to confirm the row density, text wrapping, and tap target on the user's phone.
+
+
+## Search browse-card artwork — 2026-12-22
+
+- Replaced single Unicode glyphs with original programmatic artwork drawn in native Android Views: a record for recently added items, waveform for music, overlapping artist silhouettes, stacked album covers, layered playlist sheets, and a folder/music-note motif for local files.
+- The cards remain in the existing two-column grid, retain their original color blocks and local-library destinations, and clip artwork to the rounded card outline.
+- Renamed the former "New releases" card to "Recently added" because this build is a local-file player and should not imply a remote release catalog.
+- CI and physical-device review are pending for this visual pass.

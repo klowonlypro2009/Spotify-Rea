@@ -402,3 +402,10 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Commit `0a3564e5a8647d6d992ee00347e8424d728e1007` replaced tall empty album/playlist/recent shelves with compact horizontal action rows. The full row is focusable and clickable, with short explanatory text and a direct action.
 - GitHub Actions run #100 (`50982471429`) passed the unit-test and debug APK assembly workflow; persistent preview publishing was skipped.
 - Device screenshots and narrow-screen tap-target validation remain pending. The local app is not being represented as pixel-identical to Orpheon until device screenshots are compared.
+
+
+## Search Browse all artwork implementation — 2026-12-22
+
+- Replaced generic text glyphs in the six Search browse cards with original custom Canvas artwork drawn by `BrowseCardArtworkView`: record, waveform, artist silhouettes, album stack, playlist sheets and local-file folder/music note.
+- Cards remain local-library navigation only. The "New releases" label was changed to "Recently added" to avoid implying a remote streaming catalog.
+- The change keeps the 2-column card layout and adds clipped rounded outlines, focusability, and accessible card labels. CI and device screenshot validation are pending.
