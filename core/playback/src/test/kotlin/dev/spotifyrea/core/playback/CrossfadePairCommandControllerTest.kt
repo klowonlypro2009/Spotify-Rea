@@ -105,6 +105,28 @@ class CrossfadePairCommandControllerTest {
     }
 
     @Test
+    fun focusEventsDistinguishTransientAndPermanentLoss() = withFixture { fixture ->
+        val events = mutableListOf<CrossfadePairCommandController.Event>()
+        fixture.controller.setTransitionEventListener(events::add)
+        fixture.pair.sessionPlayer.play()
+
+        val listener = shadowOf(fixture.audioManager).lastAudioFocusRequest.listener
+        listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        assertTrue(events.contains(CrossfadePairCommandController.Event.FOCUS_TRANSIENT_LOSS))
+
+        listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        assertTrue(events.contains(CrossfadePairCommandController.Event.FOCUS_PLAYED))
+
+        listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+        assertTrue(events.contains(CrossfadePairCommandController.Event.FOCUS_PERMANENT_LOSS))
+        assertFalse(fixture.pair.activePlayer.playWhenReady)
+        assertEquals(
+            CrossfadeAudioFocusPolicy.Phase.IDLE,
+            fixture.controller.audioFocusSnapshot.phase
+        )
+    }
+
+    @Test
     fun stopCancelsStandbyAndBoundaryBeforeStoppingLogicalActivePlayer() = withFixture { fixture ->
         val pair = fixture.pair
         pair.activePlayer.setMediaItem(MediaItem.fromUri("file:///music/current.mp3"))
@@ -226,7 +248,7 @@ class CrossfadePairCommandControllerTest {
         assertTrue(events.contains(CrossfadePairCommandController.Event.FOCUS_PLAYED))
 
         fixture.pair.sessionPlayer.pause()
-        assertTrue(events.contains(CrossfadePairCommandController.Event.FOCUS_PAUSED))
+        assertTrue(events.contains(CrossfadePairCommandController.Event.USER_PAUSED))
 
         fixture.controller.onSeekRequested()
         fixture.controller.onQueueMutationRequested()
