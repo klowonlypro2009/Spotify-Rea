@@ -297,6 +297,17 @@ A further static trace shows that playback quality is represented as a structure
 
 No exact numeric bitrate mapping, transport negotiation result, or captured decoder output for a particular song was recovered in this pass. Do not infer actual quality from a requested tier or from a model enum. Spotify REA remains a local-file player; its diagnostics display the format reported by Media3's decoder and explicitly do not claim Spotify-style streaming-quality tiers.
 
+
+### 5.12 Loudness metadata, analyzer responses, and output-volume control
+
+The Smali contains three separate loudness/volume-related structures which should not be conflated:
+
+- The content protocol model `com.spotify.contentagnostic.v2.AudioHosted` has separate `fileNorm` and `groupNorm` fields. Each is a `NormalizationParams` message with `loudnessDb` and `truePeakDb` float fields. In the supplied 15 Smali archives, `NormalizationParams` is referenced only by this hosted-audio message model; no direct reference from the native playback driver or an active gain processor was found. This establishes metadata shape, not that REAUDIO applies ReplayGain or that the player consumes these values.
+- `LoudnessResponseOuterClass.LoudnessResponse` is a separate analyzer response schema containing a repeated loudness-value list, playback ID, and position. It is an analyzer/protocol result, not itself a playback volume instruction.
+- `AudioDriver.VolumeHandler` handles message code 1 by taking a float volume value, applying it to the current Android `AudioTrack` when an adapter exists, and updating the driver's own volume state while holding the driver lock. This is a real output-volume control path. It is distinct from the `AudioHosted.fileNorm/groupNorm` metadata model and does not by itself prove automatic per-track loudness normalization.
+
+The safest clean-room REA behavior remains explicit user volume and optional local-file gain metadata support only when the relevant file tags/metadata are actually read and tested. Do not claim Spotify-style normalization based only on the presence of these protocol fields.
+
 ## 6. Security and provenance cautions
 
 - The APK is a modified third-party package, not a clean official Spotify build.
