@@ -557,3 +557,18 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Media3 issue #1798 remains open. Its report says two ExoPlayers both configured to handle audio focus can interfere so only one plays in the described scenarios; disabling focus handling on both lets both play but removes automatic call interruption. The reporter later states they solved their case with one manager-level focus handler aware of every active ExoPlayer. This reinforces that a service-owned single audio-focus coordinator is a hard requirement for a dual-player prototype.
 - Media3 `ExoPlayer.PreloadConfiguration` offers single-player playlist preloading, disabled by default, to reduce join latency for the next item. It does not mix two audio sources, so it is not crossfade. The current design treats it as a separate lower-risk optimization and requires validation with custom Smart Shuffle order before activation.
 - Crossfade remains unimplemented at the audio-output level. No second player or Settings switch has been added.
+
+
+## Crossfade policy boundary tests merged — 2026-12-22
+
+- Expanded `CrossfadePolicyTest` with explicit checks for invalid current indexes and queue sizes, next-track duration clamping, the maximum configured duration, and the exact minimum effective-overlap boundary.
+- PR #1 was squash-merged as `e7c78971c9d48c807b3812f67beda12f28e8efd7`. PR CI run #124 (`50990902956`) passed unit tests, debug APK assembly, and artifact upload; preview publication was skipped. Main CI run #126 (`50991161151`) also passed.
+- These tests validate eligibility/window math only. No dual-player crossfade, audio mixer, fade scheduler, Settings toggle, or physical-device audio validation is complete.
+
+## Local Search category filters — 2026-12-22
+
+- Added local Search result scopes: All, Songs, and Playlists. The filter is applied after existing query matching, preserving track/playlist matching and result order.
+- Search category filtering uses a pure `LocalSearchFilterPolicy`; MusicBrainz catalog metadata results remain in their separate, explicitly non-playable catalog panel.
+- Added unit tests for all scopes, ordering, empty result sets, and preserving the original matching snapshot. The filter chips are keyboard-focusable and use 48dp minimum height.
+- PR #2 CI run #130 (`50992057903`) passed unit tests, debug APK assembly, and artifact upload; preview publication was skipped. The feature branch was subsequently aligned with main commit `5a35124`, which changes documentation only; a fresh PR check is required.
+- Physical-device screenshot review, narrow-width and large-font layout checks, and touch interaction validation remain pending. Advanced catalog filters remain planned.
