@@ -26,6 +26,7 @@ data class ParsedLyrics(
 object LrcParser {
     const val MAX_SOURCE_CHARS = 256_000
     const val MAX_LINES = 10_000
+    const val MAX_TIMED_LINES = 10_000
     const val MAX_OFFSET_MS = 600_000L
 
     private val timestampPrefix = Regex("""^\[(\d+):(\d{2})(?:[.:](\d{1,3}))?\]""")
@@ -75,6 +76,9 @@ object LrcParser {
             }
 
             if (timestamps.isNotEmpty()) {
+                require(rawLines.size + timestamps.size <= MAX_TIMED_LINES) {
+                    "The LRC file has too many timed lyric lines."
+                }
                 timestamps.forEach { timestamp ->
                     rawLines += TimedLyricLine(timestamp, remainder.trimEnd())
                 }
