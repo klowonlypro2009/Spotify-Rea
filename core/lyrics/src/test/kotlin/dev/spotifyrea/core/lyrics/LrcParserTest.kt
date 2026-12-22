@@ -85,6 +85,13 @@ class LrcParserTest {
     }
 
     @Test
+    fun rejectsTimestampThatWouldOverflowLongMilliseconds() {
+        assertThrows(IllegalArgumentException::class.java) {
+            LrcParser.parse("[153722867280913:00]Too far")
+        }
+    }
+
+    @Test
     fun enforcesSourceSizeLimit() {
         assertThrows(IllegalArgumentException::class.java) {
             LrcParser.parse("x".repeat(LrcParser.MAX_SOURCE_CHARS + 1))
