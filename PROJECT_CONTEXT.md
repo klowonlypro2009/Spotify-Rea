@@ -380,7 +380,7 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 
 - Added an explicit long-press drag grip to each queue row. Drop targets call Media3 `moveMediaItem` only when the queue edit command is available and shuffle is off.
 - Existing accessible up/down controls remain. Drag indexes are checked by `QueueEditPolicy.dropTarget`; invalid, out-of-range and same-position drops are no-ops.
-- The current queue order is still owned by Media3. Persisting a custom queue order across service/process restarts is a separate unfinished task. This change is pending CI and device validation.
+- Media3 remains the queue source of truth. The existing playback snapshot persists ordered queue URIs, current index, position, shuffle and repeat state; MediaSession resumption reconstructs that order. Reordered-queue round-trip and malformed-snapshot tests passed CI run #99 (`50982150953`). Physical-device gesture, service-restart and resumption validation remain pending.
 
 
 ## Queue drag reorder CI result — 2026-12-22
@@ -408,7 +408,7 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 
 - Replaced generic text glyphs in the six Search browse cards with original custom Canvas artwork drawn by `BrowseCardArtworkView`: record, waveform, artist silhouettes, album stack, playlist sheets and local-file folder/music note.
 - Cards remain local-library navigation only. The "New releases" label was changed to "Recently added" to avoid implying a remote streaming catalog.
-- The change keeps the 2-column card layout and adds clipped rounded outlines, focusability, and accessible card labels. CI and device screenshot validation are pending.
+- The change keeps the 2-column card layout and adds clipped rounded outlines, focusability, and accessible card labels. GitHub Actions run #102 (`50983305151`) passed; real-device screenshots and tap-target validation remain pending.
 
 
 ## Library playlist row refinement — 2026-12-22
@@ -416,25 +416,36 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Converted saved playlist rows from five always-visible action buttons to an image-led 50dp collage, compact name/count area, Play, and a single options menu.
 - Collage tiles use existing local artwork cached by the library store; empty playlists use a built-in local glyph placeholder. No remote images are loaded.
 - Options retain Add to queue, Edit tracks, Rename, and confirmed Delete. The full row is focusable and can play the playlist.
-- This UI change is pending CI and narrow-device screenshot/tap-target validation.
+- GitHub Actions run #103 (`50983772886`) passed; narrow-device screenshot/tap-target validation remains pending.
 
 
 ## Playlist artwork lookup optimization — 2026-12-22
 
 - Playlist collage rendering now reuses the single `LocalLibrarySnapshot` already obtained by `renderLibrary()`. It builds one URI-to-track lookup per render and passes that map to every row.
 - This avoids reopening and decoding the library store once for each playlist. Artwork files are still decoded asynchronously by the existing single-thread artwork executor.
-- The optimization is pending CI. Device performance with a large library remains part of manual validation.
+- GitHub Actions run #104 (`50984224355`) passed. Device performance with a large library remains part of manual validation.
 
 
 ## Catalog local-match responsiveness fix — 2026-12-22
 
 - The recording detail page previously loaded the library snapshot and ranked every local candidate synchronously on the UI thread. This has been moved to a dedicated `catalog-local-match` executor.
 - The page now displays a short loading status while the snapshot and similarity ranking run in the background. Results are applied only if the same catalog detail request is still active and visible; stale results from previous detail pages are ignored.
-- The matcher remains read-only and still requires explicit user confirmation before playing the chosen local file. This change is pending CI and large-library device validation.
+- The matcher remains read-only and still requires explicit user confirmation before playing the chosen local file. GitHub Actions run #105 (`50984599079`) passed; large-library device validation remains pending.
 
 
 ## Now Playing responsive artwork sizing — 2026-12-22
 
 - The main Now Playing cover is now capped by both available screen width and 40% of the display height, with a 160dp minimum and 310dp maximum. Short displays get a smaller square cover while wider/taller phones and tablets retain a large artwork-first layout.
 - The page remains a vertical ScrollView and the queue remains collapsed by default, so controls stay reachable without clipping or assuming one exact device size.
-- This change is pending CI. Small-height, landscape and edge-to-edge device validation remains pending.
+- GitHub Actions run #106 (`50985037055`) passed. Small-height, landscape and edge-to-edge device validation remains pending.
+
+
+## Consolidated UI verification — 2026-12-22
+
+- Search Browse all geometric artwork: CI run #102 passed.
+- Library playlist rows and local artwork collages: CI run #103 passed.
+- Reused playlist artwork track lookup: CI run #104 passed.
+- Background catalog-to-local matching and stale-result guard: CI run #105 passed.
+- Responsive Now Playing artwork sizing: CI run #106 passed.
+- These successes cover automated tests/build only. Device screenshot, narrow-display, accessibility, large-library and install validation are still outstanding.
+- Queue-order persistence is already implemented by `PlaybackSnapshot` / `PlaybackSnapshotCodec` and MediaSession resumption; it is not an unfinished feature. Validate it on a physical device after dragging items and restarting the service.

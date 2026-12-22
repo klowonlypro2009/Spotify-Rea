@@ -92,23 +92,24 @@ Use these screenshots as visual references only. Implement original layouts and 
 - Replaced single Unicode glyphs with original programmatic artwork drawn in native Android Views: a record for recently added items, waveform for music, overlapping artist silhouettes, stacked album covers, layered playlist sheets, and a folder/music-note motif for local files.
 - The cards remain in the existing two-column grid, retain their original color blocks and local-library destinations, and clip artwork to the rounded card outline.
 - Renamed the former "New releases" card to "Recently added" because this build is a local-file player and should not imply a remote release catalog.
-- CI and physical-device review are pending for this visual pass.
+- GitHub Actions run #102 (`50983305151`) passed; physical-device screenshot review remains pending.
 
 
 ## Library playlist row refinement — 2026-12-22
 
 - Reworked saved playlist entries into compact, artwork-led rows. Each row uses a four-tile collage made only from the first local track artwork files already present in that playlist; empty or untagged entries fall back to a neutral local placeholder.
 - Reduced five persistent actions to a Play action and a single options menu for Add to queue, Edit tracks, Rename and Delete. This prevents the action controls from compressing playlist names on narrow screens.
-- The row remains keyboard/accessibility focusable; delete continues to require confirmation. CI and physical-device width/tap-target checks are pending.
+- The row remains keyboard/accessibility focusable; delete continues to require confirmation. GitHub Actions run #103 (`50983772886`) passed; physical-device width/tap-target checks are pending.
 
 
-- The collage renderer reuses one URI-to-track index for a whole Library render instead of re-reading the persisted library snapshot once per playlist; local artwork file decoding remains asynchronous.
+- The collage renderer reuses one URI-to-track index for a whole Library render instead of re-reading the persisted library snapshot once per playlist; local artwork file decoding remains asynchronous. GitHub Actions run #104 (`50984224355`) passed.
 
 
-- Recording-to-local-file suggestions now compute away from the main thread. The detail page shows a loading state, ignores stale results when navigating between catalog records, and returns results only to the still-visible detail request.
+- Recording-to-local-file suggestions now compute away from the main thread. The detail page shows a loading state, ignores stale results when navigating between catalog records, and returns results only to the still-visible detail request. GitHub Actions run #105 (`50984599079`) passed.
 
 
 ## Now Playing responsive artwork
 
 - Cover sizing now considers 40% of the display height as well as available width (160dp minimum, 310dp maximum). This reduces vertical pressure on short displays while preserving a large artwork-first experience on taller screens.
 - Queue remains collapsed by default; the Now Playing page is still scrollable so controls are not clipped if system bars, fonts or accessibility scaling increase its height.
+- GitHub Actions run #106 (`50985037055`) passed; physical-device portrait, landscape, and font-scaling validation remains pending.
