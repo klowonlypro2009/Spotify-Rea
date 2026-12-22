@@ -166,6 +166,7 @@ class MainActivity : Activity() {
     private var currentLyricsTrackUri: String? = null
     private var renderedLyricsIndex: Int = Int.MIN_VALUE
     private var lyricsRequestId: Long = 0L
+    private var pendingLyricsTrackUri: String? = null
     private val lyricsExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "local-lyrics").apply { isDaemon = true }
     }
@@ -2878,11 +2879,12 @@ class MainActivity : Activity() {
     }
 
     private fun openLyricsPicker() {
-        val trackUri = mediaController?.currentMediaItem?.localConfiguration?.uri
-        if (trackUri == null) {
+        val trackUri = mediaController?.currentMediaItem?.localConfiguration?.uri?.toString()
+        if (trackUri.isNullOrBlank()) {
             Toast.makeText(this, "Choose a local track first", Toast.LENGTH_SHORT).show()
             return
         }
+        pendingLyricsTrackUri = trackUri
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
@@ -2896,9 +2898,10 @@ class MainActivity : Activity() {
     }
 
     private fun importLyrics(uri: Uri) {
-        val trackUri = mediaController?.currentMediaItem?.localConfiguration?.uri?.toString()
+        val trackUri = pendingLyricsTrackUri
+        pendingLyricsTrackUri = null
         if (trackUri.isNullOrBlank()) {
-            Toast.makeText(this, "Choose a local track before importing lyrics", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "The selected track is no longer available", Toast.LENGTH_SHORT).show()
             return
         }
         val fileName = runCatching { displayName(uri) }.getOrDefault(uri.lastPathSegment.orEmpty())
@@ -2981,7 +2984,9 @@ class MainActivity : Activity() {
             if (resultCode == RESULT_OK) {
                 val uri = data?.data
                 if (uri != null) importLyrics(uri)
-                else Toast.makeText(this, "No lyrics file was selected", Toast.LENGTH_SHORT).show()
+                else pendingLyricsTrackUri = null
+            } else {
+                pendingLyricsTrackUri = null
             }
             return
         }
