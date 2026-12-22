@@ -607,6 +607,10 @@ class MainActivity : Activity() {
             "Skip silent passages during local audio playback.") {
             showSkipSilenceDialog()
         }
+        addSettingsRow(settingsContent, "Preload next track",
+            "Prepare the next queue item to reduce start delay. This is not crossfade.") {
+            showNextItemPreloadingDialog()
+        }
         addSettingsRow(settingsContent, "Equalizer",
             "Adjust ten frequency bands, preamp and sound presets.") {
             showEqualizerDialog()
@@ -3745,6 +3749,48 @@ class MainActivity : Activity() {
                             !success -> "Could not change skip silence"
                             enabled -> "Skip silence enabled"
                             else -> "Skip silence disabled"
+                        }
+                        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+                    }
+                }, Executor { runnable -> runnable.run() })
+                dialog.dismiss()
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun showNextItemPreloadingDialog() {
+        val controller = mediaController
+        if (controller == null) {
+            Toast.makeText(this, "Playback service is not connected yet", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val preferences = getSharedPreferences("playback_preferences", MODE_PRIVATE)
+        val isEnabled = preferences.getBoolean("next_item_preloading_enabled", false)
+        val options = arrayOf("Off", "On — preload up to 3 seconds")
+        AlertDialog.Builder(this)
+            .setTitle("Preload next track")
+            .setMessage("Prepares the next item in the current queue traversal when the player has spare loading capacity. It can reduce the start delay after a skip, but it does not overlap tracks.")
+            .setSingleChoiceItems(options, if (isEnabled) 1 else 0) { dialog, which ->
+                val enabled = which == 1
+                val command = SessionCommand(
+                    PlaybackService.ACTION_SET_NEXT_ITEM_PRELOADING,
+                    Bundle.EMPTY
+                )
+                val args = Bundle().apply {
+                    putBoolean(PlaybackService.EXTRA_NEXT_ITEM_PRELOADING_ENABLED, enabled)
+                }
+                val future = controller.sendCustomCommand(command, args)
+                future.addListener({
+                    val success = runCatching {
+                        future.get().resultCode == androidx.media3.session.SessionResult.RESULT_SUCCESS
+                    }.getOrDefault(false)
+                    runOnUiThread {
+                        val message = when {
+                            !success -> "Could not change next-track preloading"
+                            enabled -> "Next-track preloading enabled"
+                            else -> "Next-track preloading disabled"
                         }
                         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
                     }
