@@ -267,6 +267,21 @@ class CrossfadeSessionCommandInterceptorTest {
     }
 
     @Test
+    fun settingSliderToZeroKeepsTheLastNonZeroUnmuteLevel() = withPair { pair ->
+        pair.setGains(outgoing = 0.4f, incoming = 0.6f)
+        pair.sessionPlayer.setVolume(0.35f)
+        pair.sessionPlayer.setVolume(0f)
+
+        assertEquals(0f, pair.logicalMasterVolume, 0.00001f)
+
+        pair.sessionPlayer.unmute()
+
+        assertEquals(0.35f, pair.logicalMasterVolume, 0.00001f)
+        assertEquals(0.14f, pair.activePlayer.volume, 0.00001f)
+        assertEquals(0.21f, pair.standbyPlayer.volume, 0.00001f)
+    }
+
+    @Test
     fun removingInterceptorRestoresTransparentMedia3Forwarding() = withPair { pair ->
         val recorder = Recorder()
         pair.sessionPlayer.setCommandInterceptor(recorder)
