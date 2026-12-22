@@ -137,6 +137,45 @@ class CrossfadePairCommandControllerTest {
     }
 
     @Test
+    fun clearingBoundaryAfterExplicitUserPauseNeverResumesThePlayer() = withFixture { fixture ->
+        val pair = fixture.pair
+        pair.activePlayer.setMediaItem(MediaItem.fromUri("file:///music/current.mp3"))
+        pair.sessionPlayer.play()
+        pair.setOutgoingPauseAtEnd(true)
+
+        pair.sessionPlayer.pause()
+        assertFalse(pair.activePlayer.playWhenReady)
+
+        fixture.controller.cancelStandbyAndBoundary()
+
+        assertFalse(pair.activePlayer.playWhenReady)
+        assertFalse(pair.activePlayer.pauseAtEndOfMediaItems)
+        assertEquals(CrossfadeAudioFocusPolicy.Phase.IDLE, fixture.controller.audioFocusSnapshot.phase)
+    }
+
+    @Test
+    fun transitionObserverReceivesFocusAndExternalMutationEvents() = withFixture { fixture ->
+        val events = mutableListOf<CrossfadePairCommandController.Event>()
+        fixture.controller.setTransitionEventListener(events::add)
+
+        fixture.pair.sessionPlayer.play()
+        assertTrue(events.contains(CrossfadePairCommandController.Event.FOCUS_PLAYED))
+
+        fixture.pair.sessionPlayer.pause()
+        assertTrue(events.contains(CrossfadePairCommandController.Event.FOCUS_PAUSED))
+
+        fixture.controller.onSeekRequested()
+        fixture.controller.onQueueMutationRequested()
+        fixture.controller.onTraversalChanged()
+        fixture.controller.onStopRequested()
+
+        assertTrue(events.contains(CrossfadePairCommandController.Event.SEEKED))
+        assertTrue(events.contains(CrossfadePairCommandController.Event.QUEUE_CHANGED))
+        assertTrue(events.contains(CrossfadePairCommandController.Event.TRAVERSAL_CHANGED))
+        assertTrue(events.contains(CrossfadePairCommandController.Event.STOPPED))
+    }
+
+    @Test
     fun queueAndTraversalCommandsAdvanceTheGenerationAndClearStaleStandby() = withFixture { fixture ->
         val pair = fixture.pair
         pair.standbyPlayer.setMediaItem(MediaItem.fromUri("file:///music/stale.mp3"))
