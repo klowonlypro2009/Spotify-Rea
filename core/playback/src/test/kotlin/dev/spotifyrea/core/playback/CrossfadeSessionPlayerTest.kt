@@ -1,10 +1,12 @@
 package dev.spotifyrea.core.playback
 
+import android.os.Looper
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.test.utils.FakePlayer
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -18,26 +20,46 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class CrossfadeSessionPlayerTest {
 
-    private fun fakePlayer(mediaId: String): FakePlayer {
+    private class TestPlayer(
+        looper: Looper,
+        mediaItem: MediaItem
+    ) : SimpleBasePlayer(looper) {
+        var released = false
+            private set
+
+        private val playerState = State.Builder()
+            .setAvailableCommands(Player.Commands.Builder().addAllCommands().build())
+            .setPlaybackState(Player.STATE_READY)
+            .setPlaylist(
+                listOf(
+                    MediaItemData.Builder(mediaItem.mediaId)
+                        .setMediaItem(mediaItem)
+                        .build()
+                )
+            )
+            .setCurrentMediaItemIndex(0)
+            .build()
+
+        override fun getState(): State = playerState
+
+        override fun handleRelease(): ListenableFuture<*> {
+            released = true
+            return Futures.immediateVoidFuture()
+        }
+    }
+
+    private fun testPlayer(mediaId: String): TestPlayer {
         val mediaItem = MediaItem.Builder()
             .setMediaId(mediaId)
             .setUri("https://example.invalid/$mediaId.mp3")
             .build()
-        val mediaItemData = SimpleBasePlayer.MediaItemData.Builder(mediaId)
-            .setMediaItem(mediaItem)
-            .build()
-
-        return FakePlayer(
-            playbackState = Player.STATE_READY,
-            playlist = listOf(mediaItemData),
-            bufferingDelayMs = 0L
-        )
+        return TestPlayer(Looper.getMainLooper(), mediaItem)
     }
 
     @Test
     fun promotionChangesTheLogicalCurrentItem() {
-        val outgoing = fakePlayer("outgoing")
-        val incoming = fakePlayer("incoming")
+        val outgoing = testPlayer("outgoing")
+        val incoming = testPlayer("incoming")
         val sessionPlayer = CrossfadeSessionPlayer(outgoing)
 
         assertEquals("outgoing", sessionPlayer.currentMediaItem?.mediaId)
@@ -51,8 +73,8 @@ class CrossfadeSessionPlayerTest {
 
     @Test
     fun releasingFacadeReleasesOnlyCurrentDelegate() {
-        val outgoing = fakePlayer("outgoing")
-        val incoming = fakePlayer("incoming")
+        val outgoing = testPlayer("outgoing")
+        val incoming = testPlayer("incoming")
         val sessionPlayer = CrossfadeSessionPlayer(outgoing)
 
         sessionPlayer.promoteTo(incoming)
@@ -65,7 +87,7 @@ class CrossfadeSessionPlayerTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun promotingCurrentDelegateIsRejected() {
-        val active = fakePlayer("active")
+        val active = testPlayer("active")
         val sessionPlayer = CrossfadeSessionPlayer(active)
 
         try {
@@ -77,8 +99,8 @@ class CrossfadeSessionPlayerTest {
 
     @Test
     fun promotionAfterReleaseIsRejected() {
-        val active = fakePlayer("active")
-        val standby = fakePlayer("standby")
+        val active = testPlayer("active")
+        val standby = testPlayer("standby")
         val sessionPlayer = CrossfadeSessionPlayer(active)
         sessionPlayer.release()
 
