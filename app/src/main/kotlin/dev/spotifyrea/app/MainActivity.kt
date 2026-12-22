@@ -2960,63 +2960,134 @@ class MainActivity : Activity() {
     }
 
 
+    private fun createPlaylistArtwork(playlist: SavedPlaylist): View {
+        val tracksByUri = libraryStore.snapshot().tracks.associateBy { it.uri }
+        val palette = intArrayOf(
+            Color.rgb(92, 47, 150),
+            Color.rgb(40, 105, 91),
+            Color.rgb(65, 79, 130),
+            Color.rgb(133, 83, 54)
+        )
+        val positions = intArrayOf(
+            Gravity.TOP or Gravity.START,
+            Gravity.TOP or Gravity.END,
+            Gravity.BOTTOM or Gravity.START,
+            Gravity.BOTTOM or Gravity.END
+        )
+        return FrameLayout(this).apply {
+            background = roundedBackground(Color.rgb(35, 35, 35), dp(6))
+            clipToOutline = true
+            playlist.trackUris.take(4).forEachIndexed { index, uri ->
+                val track = tracksByUri[uri]
+                val tile = ImageView(this@MainActivity).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    background = roundedBackground(palette[index], dp(2))
+                    clipToOutline = true
+                    contentDescription = track?.let { "Artwork for ${it.displayTitle}" }
+                        ?: "Playlist artwork tile"
+                }
+                if (track != null) loadLibraryArtwork(track, tile)
+                addView(tile, FrameLayout.LayoutParams(dp(23), dp(23), positions[index]).apply {
+                    setMargins(dp(1), dp(1), dp(1), dp(1))
+                })
+            }
+            if (playlist.trackUris.isEmpty()) {
+                addView(TextView(this@MainActivity).apply {
+                    text = "♫"
+                    textSize = 25f
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                }, FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                ))
+            }
+        }
+    }
+
+    private fun showLibraryPlaylistOptions(playlist: SavedPlaylist) {
+        val options = arrayOf("Add to queue", "Edit tracks", "Rename", "Delete")
+        AlertDialog.Builder(this)
+            .setTitle(playlist.name)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> {
+                        if (playlist.trackUris.isEmpty()) {
+                            Toast.makeText(this, "This playlist is empty", Toast.LENGTH_SHORT).show()
+                        } else {
+                            startQueue(playlist.trackUris.map(Uri::parse), append = true)
+                        }
+                    }
+                    1 -> showEditPlaylistDialog(playlist.id)
+                    2 -> showRenamePlaylistDialog(playlist)
+                    3 -> AlertDialog.Builder(this)
+                        .setTitle("Delete playlist?")
+                        .setMessage("Delete ${playlist.name}? The audio files in your library will not be deleted.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Delete") { _, _ ->
+                            libraryStore.deletePlaylist(playlist.id)
+                            renderLibrary()
+                        }
+                        .show()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun addLibraryPlaylistRow(playlist: SavedPlaylist) {
+        val hasTracks = playlist.trackUris.isNotEmpty()
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(2), dp(4), dp(2))
+            setPadding(dp(4), dp(5), dp(4), dp(5))
+            isClickable = true
+            isFocusable = true
+            contentDescription = "${playlist.name}, ${playlist.trackUris.size} tracks"
+            setOnClickListener {
+                if (hasTracks) startQueue(playlist.trackUris.map(Uri::parse))
+            }
         }
-        row.addView(
-            TextView(this).apply {
-                text = "${playlist.name}\n${playlist.trackUris.size} tracks"
-                textSize = 13f
-                setTextColor(Color.WHITE)
-                maxLines = 2
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                gravity = Gravity.CENTER_VERTICAL
-            },
-            LinearLayout.LayoutParams(0, dp(54), 1f)
-        )
-        val hasTracks = playlist.trackUris.isNotEmpty()
+        row.addView(createPlaylistArtwork(playlist), LinearLayout.LayoutParams(dp(50), dp(50)).apply {
+            marginEnd = dp(10)
+        })
+
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        details.addView(TextView(this).apply {
+            text = playlist.name
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        details.addView(TextView(this).apply {
+            text = "${playlist.trackUris.size} tracks"
+            textSize = 11f
+            setTextColor(Color.rgb(165, 165, 165))
+            maxLines = 1
+        })
+        row.addView(details, LinearLayout.LayoutParams(0, dp(50), 1f))
         row.addView(
             createQueueActionButton("Play", "Play playlist ${playlist.name}", hasTracks) {
                 startQueue(playlist.trackUris.map(Uri::parse))
             },
-            LinearLayout.LayoutParams(dp(58), LinearLayout.LayoutParams.WRAP_CONTENT)
+            LinearLayout.LayoutParams(dp(54), LinearLayout.LayoutParams.WRAP_CONTENT)
         )
         row.addView(
-            createQueueActionButton("+Q", "Add playlist ${playlist.name} to queue", hasTracks) {
-                startQueue(playlist.trackUris.map(Uri::parse), append = true)
+            createQueueActionButton("⋮", "Options for playlist ${playlist.name}", true) {
+                showLibraryPlaylistOptions(playlist)
             },
-            LinearLayout.LayoutParams(dp(48), LinearLayout.LayoutParams.WRAP_CONTENT)
+            LinearLayout.LayoutParams(dp(42), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                marginStart = dp(4)
+            }
         )
-        row.addView(
-            createQueueActionButton("Edit", "Edit playlist ${playlist.name}", true) {
-                showEditPlaylistDialog(playlist.id)
-            },
-            LinearLayout.LayoutParams(dp(48), LinearLayout.LayoutParams.WRAP_CONTENT)
-        )
-        row.addView(
-            createQueueActionButton("Rename", "Rename playlist ${playlist.name}", true) {
-                showRenamePlaylistDialog(playlist)
-            },
-            LinearLayout.LayoutParams(dp(64), LinearLayout.LayoutParams.WRAP_CONTENT)
-        )
-        row.addView(
-            createQueueActionButton("×", "Delete playlist ${playlist.name}", true) {
-                AlertDialog.Builder(this)
-                    .setTitle("Delete playlist?")
-                    .setMessage("Delete ${playlist.name}? The audio files in your library will not be deleted.")
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton("Delete") { _, _ ->
-                        libraryStore.deletePlaylist(playlist.id)
-                        renderLibrary()
-                    }
-                    .show()
-            },
-            LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.WRAP_CONTENT)
-        )
-        libraryRows.addView(row)
+        libraryRows.addView(row, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
     }
 
     private fun showPlaybackStatsDialog() {

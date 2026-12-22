@@ -193,3 +193,7 @@ Do not upload private audio files, account tokens, or personally identifying med
 - [ ] Confirm the active track remains the active track after moving another item around it.
 
 - [ ] Confirm queue drag-and-drop does not interfere with scroll gestures in a long queue and works on both gesture and three-button navigation devices.
+
+- [ ] Confirm playlist rows show 2×2 local artwork collages where cover art exists, with neutral placeholders for missing artwork.
+- [ ] Confirm long playlist names remain readable with Play and overflow options on a narrow portrait display.
+- [ ] Confirm overflow options still add to queue, edit, rename, and delete (with confirmation) correctly.

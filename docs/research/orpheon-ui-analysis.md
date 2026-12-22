@@ -93,3 +93,10 @@ Use these screenshots as visual references only. Implement original layouts and 
 - The cards remain in the existing two-column grid, retain their original color blocks and local-library destinations, and clip artwork to the rounded card outline.
 - Renamed the former "New releases" card to "Recently added" because this build is a local-file player and should not imply a remote release catalog.
 - CI and physical-device review are pending for this visual pass.
+
+
+## Library playlist row refinement — 2026-12-22
+
+- Reworked saved playlist entries into compact, artwork-led rows. Each row uses a four-tile collage made only from the first local track artwork files already present in that playlist; empty or untagged entries fall back to a neutral local placeholder.
+- Reduced five persistent actions to a Play action and a single options menu for Add to queue, Edit tracks, Rename and Delete. This prevents the action controls from compressing playlist names on narrow screens.
+- The row remains keyboard/accessibility focusable; delete continues to require confirmation. CI and physical-device width/tap-target checks are pending.
