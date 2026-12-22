@@ -403,6 +403,36 @@ The crossfade evidence has three distinct layers: user settings/protocol state, 
 - The exact transition-length predicate, curve shape, source of per-track fade metadata, beat-match math, audio-clock synchronization, output mixing path, fallback trigger, and remote-device enforcement remain unresolved. No live service endpoint was called and no native code was executed for this analysis.
 - Spotify REA's current crossfade work is a clean-room prototype/design path. It must not be described as audible or production-complete until the service coordinator, queue/session handoff, transition scheduling and physical-device playback validation are complete. Do not copy Spotify's native code, protocol endpoints, transition audio, tokens, or assets.
 
+### 5.14 Smart Shuffle state, signals, and Lens integration
+
+Smart Shuffle is a distinct playback mode, not just another label for ordinary shuffle. The evidence spans UI/mode telemetry, user settings, Remote Config, typed playback-history signals, and playlist Lens APIs. It does not disclose the recommendation/ranking algorithm.
+
+**Mode, settings, and UI surface**
+- The shuffle-mode telemetry builder (`p/r9f1`) emits `select_shuffle_mode` with `previous_mode` and `selected_mode`. It explicitly distinguishes `linear`, `shuffle`, and `smart_shuffle`; a Smart Shuffle button selection is represented as `selected_mode=smart_shuffle`, not ordinary `shuffle`.
+- `PlaybackSettingsEsperantoService.UserSettings` contains a separate `disableSmartShuffle` boolean (field 6). This is distinct from the crossfade, normalization, and quality fields in the same settings family.
+- The app contains an Encore `SmartShuffleButtonView`, a Smart Shuffle play-mode picker, and explicit upsell/learn-more/recommendation routes: `spotify:internal:contextual-shuffle:upsell:smart-shuffle`, `spotify:internal:smart-shuffle:learn-more`, `spotify:smart-shuffle:playmodepicker`, `spotify:smart-shuffle:playmodepicker:learnmore`, `spotify:smart-shuffle-recommendations:card`, and `spotify:smart-shuffle-recommendations:page`. Route registration and UI classes establish client support surfaces, not proof every route was reachable/enabled in the inspected session.
+
+**Remote Config and availability controls**
+- The `android-system-smart-shuffle` property adapter (`p/yb5`) reads flags for Jam support and Jam/Connect state restoration; delayed tap signaling; Smart-vs-linear state detection; education snackbar; liked-songs and playlist defaults; user-created playlist support; phased Spotify Sets support; third-party playlist support; recommendation counts; Lens timeout values (including a Connect-specific timeout); reset-signal behavior; centralized shuffle state; and whether to use the Player Signals API for reset and Smart Shuffle.
+- These properties show that behavior is feature-gated and adjusted for playlist type, Jam, Connect and state synchronization. The APK's local property holder does not reveal the server-delivered Remote Config values in this run, so no specific flag can be called active based on static defaults.
+
+**Signal payload and playback-history model**
+- `com.spotify.smartshuffle.signalsimpl.proto.SignalPayloadProto.SignalPayload` contains `playHistory` (field 1), `signalReference` (field 2), and `curationDisabled` (field 3). `PlayHistory` contains a `current` item (field 1) and repeated `history` items (field 2).
+- Both `CurrentItem` and `HistoryItem` carry a track URI (field 1), item ID (field 2), start timestamp (field 3), time played in milliseconds (field 4), and track length in milliseconds (field 5). This is a structured playback-context payload, not a list of recommendation scores or a ranking formula.
+- The Smart Shuffle signal adapter (`p/xaf1`) receives a typed `SignalPayload`; its coroutine path serializes the protobuf with `toByteString()` and passes the bytes plus list/item context through the playlist provider. The provider builds a `PlaylistMultiItemSignalRequest` with item ID (field 1), list URI (field 2), and repeated signals (field 3), then invokes `PlaylistService.EmitItemSignals` through the playlist Esperanto client. This confirms an implemented client-side signal-send path; it does not show the actual signal values sent during this specimen's use.
+- A response handler logs successful Smart Shuffle signal submission and maps a failed response to `SendSignalFailedException`. These are success/error branches in the client code, not evidence that a live server accepted a signal during this analysis.
+
+**Playlist Lens and batch-signal protocol**
+- A separate `PlaylistMultiSignalRequest` carries a list URI (field 1), repeated signals (field 2), and repeated Lens entries (field 3). Its playlist client operation is `PlaylistService.EmitSignals`; the typed response includes overall status and repeated signal results.
+- `PlaylistLensRequest` carries a URI (field 1) and repeated Lens entries (field 2), and the client exposes `PlaylistService.RequestLenses`. The inspected `PlaylistLensResponse` contains a response status. The request model alone does not prove a successful Lens fetch or establish the semantics of every Lens type.
+- `com.spotify.scrollsita.v1.SmartShuffle` is a typed Scrollsita section/entity containing `entityUri` (field 1); its builder adds it as a distinct section kind alongside other content-section types. This is a content/navigation representation and should not be confused with the full Smart Shuffle recommendation engine.
+- The client contains an explicit `Lens signal not allowed for context` branch, and a separate playback-result callback logs `Success starting lens Smart Shuffle playback`. Those strings identify validation and success-handling paths; they do not prove the inspected APK session actually started Lens playback.
+
+**Interpretation and limits**
+- The evidence confirms that the client distinguishes three shuffle modes, carries playback history into Smart Shuffle signal payloads, submits per-item signals through the playlist service, and has batch-signal/Lens request plumbing. This is materially more than a Smart Shuffle button or feature-name string.
+- No recommendation ranking formula, scoring weights, candidate-generation logic, model, or playlist selection algorithm was recovered from the supplied Smali. No live service responses, recommendation values, or actual signal contents were observed; Remote Config activation and successful Lens use remain unverified.
+- Spotify REA should not attempt to clone proprietary recommendation logic or call Spotify's private services. A clean-room Smart Shuffle can be designed independently from a local library using transparent signals (recent play history, skips, repeats, liked state, and user exclusions), with deterministic tests and user controls; that would be a separate implementation, not parity proven by these static findings.
+
 ## 6. Security and provenance cautions
 
 - The APK is a modified third-party package, not a clean official Spotify build.
