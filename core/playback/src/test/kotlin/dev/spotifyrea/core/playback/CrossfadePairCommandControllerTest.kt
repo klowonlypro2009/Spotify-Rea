@@ -167,6 +167,7 @@ class CrossfadePairCommandControllerTest {
 
         pair.sessionPlayer.pause()
         assertFalse(pair.activePlayer.playWhenReady)
+        pair.setOutgoingPauseAtEnd(false)
 
         fixture.controller.cancelStandbyAndBoundary(boundaryWasReachedBeforeClear = true)
 
@@ -185,28 +186,10 @@ class CrossfadePairCommandControllerTest {
             fixture.controller.audioFocusSnapshot.phase
         )
 
+        pair.setOutgoingPauseAtEnd(true)
         pair.activePlayer.pause()
         assertFalse(pair.activePlayer.playWhenReady)
-
-        fixture.controller.cancelStandbyAndBoundary(boundaryWasReachedBeforeClear = true)
-
-        assertTrue(pair.activePlayer.playWhenReady)
-        assertEquals(
-            CrossfadeAudioFocusPolicy.Phase.FOCUSED,
-            fixture.controller.audioFocusSnapshot.phase
-        )
-    }
-
-    @Test
-    fun cancellingHeldBoundaryResumesOutgoingWhenFocusIsStillGranted() = withFixture { fixture ->
-        val pair = fixture.pair
-        pair.activePlayer.setMediaItem(MediaItem.fromUri("file:///music/current.mp3"))
-        pair.sessionPlayer.play()
-        assertEquals(
-            CrossfadeAudioFocusPolicy.Phase.FOCUSED,
-            fixture.controller.audioFocusSnapshot.phase
-        )
-        pair.activePlayer.pause()
+        pair.setOutgoingPauseAtEnd(false)
 
         fixture.controller.cancelStandbyAndBoundary(boundaryWasReachedBeforeClear = true)
 
@@ -229,6 +212,7 @@ class CrossfadePairCommandControllerTest {
             fixture.controller.audioFocusSnapshot.phase
         )
         assertFalse(pair.activePlayer.playWhenReady)
+        pair.setOutgoingPauseAtEnd(false)
 
         fixture.controller.cancelStandbyAndBoundary(boundaryWasReachedBeforeClear = true)
 
