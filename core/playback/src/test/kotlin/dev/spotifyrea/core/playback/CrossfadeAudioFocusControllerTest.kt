@@ -5,7 +5,6 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
-import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -14,6 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
@@ -28,7 +28,7 @@ class CrossfadeAudioFocusControllerTest {
     )
 
     private fun fixture(): Fixture {
-        val context = ApplicationProvider.getApplicationContext<Context>()
+        val context = RuntimeEnvironment.getApplication<Context>()
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val commands = mutableListOf<CrossfadeAudioFocusPolicy.Command>()
         val controller = CrossfadeAudioFocusController(
