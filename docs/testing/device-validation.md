@@ -146,3 +146,14 @@ Do not upload private audio files, account tokens, or personally identifying med
 - [ ] Terminate service without Force Stop and use a Bluetooth/media-button control to request resumption.
 - [ ] Revoke a persisted document URI permission and confirm a playback error rather than an app crash.
 - [ ] Verify System UI resumption separately; MediaLibraryService is not implemented.
+
+
+## Public MusicBrainz catalog search and detail pages
+
+- [ ] Search public catalog for a query returning more than 20 results; confirm the displayed count and Load more control.
+- [ ] Load a second page; confirm it appends after existing results without replacing or duplicating the first page.
+- [ ] Continue to the last page; confirm no extra empty-page control appears after the result count is reached.
+- [ ] Trigger a temporary network failure during page loading; confirm Retry fetches only the failed page and preserves earlier results.
+- [ ] Change the query or catalog entity type while a request is in flight; confirm stale results do not overwrite the new search.
+- [ ] Open artist and album detail pages; confirm Back returns to search and metadata-only tracks are not offered as playable queue items.
+- [ ] Repeat the test on a slow connection and confirm the interface remains responsive while the provider's one-request-per-second throttle is observed.

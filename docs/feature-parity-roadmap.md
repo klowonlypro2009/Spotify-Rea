@@ -42,7 +42,7 @@
 - [x] Dedicated album detail pages with release-backed tracklists (CI run #87 passed).
 - [ ] Catalog-to-local-file matching with explicit confidence and user override.
 - [ ] Search filters.
-- [ ] Public catalog search pagination (MusicBrainz offset pages, guarded Load more and retry, automated page-boundary tests; implementation complete, CI pending).
+- [x] Public catalog search pagination (MusicBrainz offset pages, guarded Load more and retry, automated page-boundary tests; CI run #88 passed; manual device validation pending).
 
 ### 3. Lyrics and song information
 
