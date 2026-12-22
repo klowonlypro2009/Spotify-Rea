@@ -38,6 +38,16 @@ class CrossfadeTransitionMachine {
             val positionMs: Long
         ) : Command
 
+        /**
+         * Holds the outgoing ExoPlayer at its current media-item boundary while the incoming
+         * source overlaps it, preventing the outgoing playlist from auto-advancing underneath
+         * the logical handoff.
+         */
+        data class SetOutgoingPauseAtEnd(
+            val transitionId: Long,
+            val enabled: Boolean
+        ) : Command
+
         data class StartIncoming(val transitionId: Long) : Command
 
         data class SetGains(
@@ -189,6 +199,7 @@ class CrossfadeTransitionMachine {
             val elapsedOverlapMs = (positionMs - startPosition).coerceAtLeast(0L)
             val commands = mutableListOf<Command>(
                 Command.SeekIncoming(activePlan.transitionId, elapsedOverlapMs),
+                Command.SetOutgoingPauseAtEnd(activePlan.transitionId, enabled = true),
                 Command.SetGains(
                     transitionId = activePlan.transitionId,
                     outgoing = gains.outgoing,
@@ -263,6 +274,10 @@ class CrossfadeTransitionMachine {
                 outgoing = 1f,
                 incoming = 0f,
                 progress = 0f
+            )
+            commands += Command.SetOutgoingPauseAtEnd(
+                activePlan.transitionId,
+                enabled = false
             )
         }
         commands += Command.CancelIncoming(
