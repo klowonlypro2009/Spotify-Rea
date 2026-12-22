@@ -50,6 +50,23 @@ The APKTool-decoded archive contains 4,964 files and approximately 371.6 MB of u
 
 These are resource-path counts, not counts of unique screens or unique UI components.
 
+### 4.1 Compiled-layout hierarchy spot checks
+
+The supplied UI-resource ZIP contains binary Android XML, so the following structures were inspected from their compiled element and attribute nodes. Resource IDs and some theme/dimension references remain numeric where the corresponding resource-table value has not been resolved.
+
+- `activity_now_playing.xml` is a full-screen `FrameLayout` shell. It contains an `EncoreThemeInstaller`, two full-screen `CoordinatorLayout` layers, two clipped full-screen `FrameLayout` content surfaces, and a `TooltipContainer`. This is a host/surface hierarchy rather than a static arrangement of every player control.
+- `activity_now_playing_duo.xml` is a `ConstraintLayout` split into two 50%-width regions. The second region hosts a background frame and two clipped full-size content surfaces; the parent also contains the theme installer and tooltip container. This supports a two-pane Now Playing variant but does not show when that variant is selected.
+- `now_playing_bar.xml` is a `MotionLayout` with a constrained artwork `ImageView`, a square overlay `FrameLayout`, and a 16:9 `VideoSurfaceView` whose initial visibility is GONE. A `CarouselView` spans the remaining horizontal area, with multiple `EncoreViewStub`/ `ViewStub` control slots and a `ProgressBar`. This is evidence of a dynamic player bar that can host image/video and changing controls, not a fixed row of only play/pause buttons.
+- `now_playing_container_bottom_sheet.xml` is a full-size custom rounded `ConstraintLayout` configured with Material `BottomSheetBehavior`; it is hideable, skips the collapsed state, has a named transition surface, and uses a theme corner radius. The mini-player container is a simple `FrameLayout` placeholder whose children are provided elsewhere.
+- `layout_queue_sheet_content.xml` uses the app-specific `QueueInteractionLayout` as its root, with a vertical content column. It has separate header and control slots, then a body frame containing both a `RecyclerView` and a `ComposeView`. The earlier Smali trace of `QueueInteractionLayout.dispatchTouchEvent` confirms an ACTION_DOWN callback before normal dispatch.
+- `layout_queue_controls.xml` is a `merge` hierarchy around the app-specific `QueueControlsLayout`. It contains a drop-shadow control region, a `SessionModifierContainerView`, and an `EditModeBarContainerView` that is initially GONE; a popup/anchor frame is positioned relative to the session-modifier container. This is structural evidence of distinct normal and queue-edit control surfaces.
+- `search_fragment_layout.xml` is a `ConstraintLayout` with a Compose filter surface initially GONE and a remaining `RelativeLayout` content surface constrained below it.
+- `funkis_home.xml` uses a `CoordinatorLayout` with `AppBarLayout` and `CollapsingToolbarLayout`, a relative header region, a horizontal header/action strip, and a full-screen content frame. `playlist_root.xml` is only nested frame containers; its visible content is populated dynamically.
+- The dedicated fullscreen lyrics route is implemented programmatically by `LyricsFullscreenPageActivity` and its page-element factory; the resource archive contains enter/exit activity animations but no dedicated `lyrics` layout XML. A filename-only layout inventory would therefore miss this screen.
+
+These spot checks improve the structural UI map, but do not reconstruct text, exact colors, iconography, resolved dimension values, dynamic Compose content, or every responsive state. The remaining resource-table and screenshot comparison work is still outstanding.
+
+
 Representative layouts include:
 - Now Playing: `activity_now_playing.xml`, `activity_now_playing_duo.xml`, `now_playing_bar.xml`, `now_playing_mini_container.xml`, and `now_playing_container_bottom_sheet.xml`;
 - Home/search/library: `funkis_home.xml`, `search_fragment_layout.xml`, `playlist_root.xml`, `playlist_header_layout.xml`, and `playlist_card.xml`;
