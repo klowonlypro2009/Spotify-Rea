@@ -318,3 +318,13 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - If the original item cannot be restored after service recreation, cancels the mode rather than unexpectedly pausing a different track.
 - Uses the same service-owned pause path as the duration timer and does not clear the queue.
 - CI verification and physical-device timing tests remain required.
+
+
+## Feature 7 — MusicBrainz catalog search
+
+- Added public MusicBrainz JSON search for recordings, release groups (albums) and artists.
+- Client uses HTTPS, a meaningful User-Agent, one-request-per-second throttling, connect/read timeouts, a 1 MiB response cap and at most 20 results.
+- Search UI keeps local library matches separate from catalog metadata and starts provider requests only on explicit tap, not on each keystroke.
+- Catalog results open their MusicBrainz record and are clearly metadata-only; they do not queue or claim to play audio.
+- Query validation, normalization and rate-slot calculations have unit tests.
+- CI verification pending.
