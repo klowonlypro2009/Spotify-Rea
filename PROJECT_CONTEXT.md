@@ -672,3 +672,13 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Pair close releases the active delegate through the logical player and releases the inactive player itself. Operations enforce the shared looper and reject use after close.
 - Added Robolectric tests for player distinction/shared looper, initial mute state, gain bounds, active-only boundary hold, standby cleanup, outgoing queue clear before boundary reset, and idempotent release.
 - Important unfinished work: no queue/shuffle synchronization, MediaSession play-command gating, metadata/snapshot handoff, transition-machine executor, or AudioManager controller wiring has been added. This is an ownership primitive only; do not connect it to `PlaybackService` or expose a setting until those behaviors are implemented and validated.
+
+
+## Crossfade queue/shuffle synchronizer prototype — 2026-12-22
+
+- Created isolated branch `work/crossfade-queue-mirroring` from main commit `50003d65cfee9b905f444f9c75cf1a8f6c00cc8c`.
+- Added pure `CrossfadeQueueTraversalPolicy`: walks Timeline previous/next links with repeat off to reconstruct the full underlying traversal order, then verifies the calculated next index against the active player's actual `nextMediaItemIndex` for its repeat mode. Repeat One, no next item, incomplete/invalid traversal and mismatches fail closed.
+- Added `CrossfadeQueueSynchronizer`: captures queue items, current/next indices, queue revision, repeat/shuffle settings, full traversal permutation, playback/track-selection parameters, playlist metadata, audio attributes, skip-silence state and app looper. It validates one window per item, matching timeline/playlist IDs and URIs, and distinct nonblank IDs because transition callbacks key on media ID.
+- `applyToStandby` clears old standby state, installs underlying MediaItems with the active next entry selected at position zero, applies the exact `DefaultShuffleOrder`, restores repeat/shuffle and playback/audio settings, and keeps standby muted/unprepared. It deliberately does not call prepare; coordinator arms the matching revision and decides when to prepare/wait READY. `synchronize` clears standby if capture is ineligible to prevent stale next-track playback.
+- Added JUnit traversal tests for sequential, mid-permutation shuffle, Repeat All wraparound, Repeat One, final Repeat Off, single-item, malformed permutation and next-index mismatch; added Robolectric actual ExoPlayer mirror tests including queue/shuffle/repeat/speed/metadata/audio attributes/skip silence.
+- No PlaybackService wiring, transition-machine execution, or audible Crossfade setting yet. Queue-revision ownership, logical metadata/snapshot handoff and device validation remain outstanding.
