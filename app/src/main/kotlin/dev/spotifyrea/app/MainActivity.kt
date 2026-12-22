@@ -2869,10 +2869,7 @@ class MainActivity : Activity() {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "audio/*"
             putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-            addFlags(
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
-            )
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         @Suppress("DEPRECATION")
         startActivityForResult(intent, requestCode)
@@ -2904,24 +2901,15 @@ class MainActivity : Activity() {
             Toast.makeText(this, "The selected track is no longer available", Toast.LENGTH_SHORT).show()
             return
         }
-        val fileName = runCatching { displayName(uri) }.getOrDefault(uri.lastPathSegment.orEmpty())
-        if (!fileName.endsWith(".lrc", ignoreCase = true)) {
-            Toast.makeText(this, "Choose an .lrc lyrics file", Toast.LENGTH_SHORT).show()
-            return
-        }
-        try {
-            contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-        } catch (_: SecurityException) {
-            // The imported text is copied into private storage, so a temporary grant is enough.
-        }
-
         val requestId = ++lyricsRequestId
         lyricsStatusText.text = "Importing synced lyrics…"
         lyricsExecutor.execute {
             val result = runCatching {
+                val fileName = runCatching { displayName(uri) }
+                    .getOrDefault(uri.lastPathSegment.orEmpty())
+                require(fileName.endsWith(".lrc", ignoreCase = true)) {
+                    "Choose an .lrc lyrics file."
+                }
                 val source = contentResolver.openInputStream(uri)?.use { input ->
                     val output = java.io.ByteArrayOutputStream()
                     val buffer = ByteArray(8_192)
