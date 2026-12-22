@@ -235,6 +235,19 @@ The supplied DEX and resources contain a separate remote-output subsystem:
 
 The exact remote transport, authentication flow, backend endpoints, eligibility rules, discovery implementation, and runtime behavior are not established by this static slice. The repository must not copy private Connect protocols, tokens, receiver authentication, or Spotify backend services. A future REA remote-output feature needs a supported provider/SDK and explicit user authorization; local Media3 playback remains independent.
 
+
+### 5.11 Playback-quality and source-strategy model
+
+A further static trace shows that playback quality is represented as a structured state model, not only as a single bitrate label:
+
+- `BitrateLevel` declares `UNKNOWN`, `LOW`, `NORMAL`, `HIGH`, `VERY_HIGH`, `HIFI`, `HIFI_24`, and `PETREL`. These are enum identifiers; the enum itself does not define numeric bitrates, sample rates, codecs, or guarantee that every tier is available to this build/account/device.
+- `BitrateStrategy` declares `UNKNOWN`, `BEST_MATCHING`, `BACKEND_ADVISED`, `OFFLINED_FILE`, `CACHED_FILE`, and `LOCAL_FILE`. This separates source-selection strategy labels from the requested/selected quality tier.
+- The `PlaybackQuality` model contains the selected bitrate level, strategy, target bitrate level, whether target bitrate is available, HiFi status, highest available quality, file origin, current playing sample rate, playing bit depth, hardware sample rate, resampled flag, and a quality-restriction reason. Its default `EMPTY` model sets quality/strategy to UNKNOWN, HiFi to NONE, target bitrate unavailable, and numeric format values to zero.
+- The adapter `p/nki0.a(...)` consumes player-quality state and source/connection context, branches on backend-advised, cached, offlined, and local-file strategies, and constructs an internal quality presentation model with the selected/target levels and source classification. A second consumer `p/arg1` reads the current `PlaybackQuality.bitrateLevel()` and distinguishes LOW from other tiers when computing a boolean result. These call paths establish consumption of the model, but not the exact user-visible text or a specific bitrate in kbps.
+- Serialization/configuration helpers reference HIFI, HIFI_24 and PETREL as distinct values. Their presence is not evidence that a particular stream was delivered at 24-bit depth or that those tiers are generally enabled.
+
+No exact numeric bitrate mapping, transport negotiation result, or captured decoder output for a particular song was recovered in this pass. Do not infer actual quality from a requested tier or from a model enum. Spotify REA remains a local-file player; its diagnostics display the format reported by Media3's decoder and explicitly do not claim Spotify-style streaming-quality tiers.
+
 ## 6. Security and provenance cautions
 
 - The APK is a modified third-party package, not a clean official Spotify build.
