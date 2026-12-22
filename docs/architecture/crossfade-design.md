@@ -144,3 +144,6 @@ JVM tests cover readiness gating, queue traversal index handoff, start/midpoint/
 #### Late readiness and missed-window handling
 
 If the incoming player finishes preparation after the fade has already started but before the window ends, the machine emits a seek command for the incoming source to catch up to the elapsed overlap offset before starting it at the corresponding gain. If it becomes ready at or after the window end, the machine cancels that preload and leaves normal playlist playback to proceed; it does not emit a pretend instantaneous crossfade. The service coordinator must execute seek, play and gain commands in order on the common player looper and verify the incoming player's seek has taken effect before making it audible.
+
+
+The startup command order is safety-sensitive: seek the incoming player, set both source gains (including incoming gain) and only then start the incoming player. The service coordinator must await or otherwise verify the incoming seek before applying the gain and play commands. This prevents a newly-started standby player from briefly emitting at its default full volume.
