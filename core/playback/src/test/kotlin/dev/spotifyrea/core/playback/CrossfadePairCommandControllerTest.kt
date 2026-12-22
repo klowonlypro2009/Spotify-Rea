@@ -159,6 +159,12 @@ class CrossfadePairCommandControllerTest {
 
         assertEquals(2L, fixture.controller.currentQueueRevision)
         assertEquals(0, pair.standbyPlayer.mediaItemCount)
+
+        pair.standbyPlayer.setMediaItem(MediaItem.fromUri("file:///music/old-next.mp3"))
+        fixture.controller.onLogicalMediaItemChanged()
+
+        assertEquals(3L, fixture.controller.currentQueueRevision)
+        assertEquals(0, pair.standbyPlayer.mediaItemCount)
     }
 
     @Test
