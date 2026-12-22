@@ -312,6 +312,21 @@ The larger Spotify-owned JNI groupings include:
 
 **What this establishes:** Spotify's app layer exposes a substantial native boundary across connectivity, transport, media rendering, audio sinks, local file access, and platform services. It also establishes that the count is heavily inflated by separate Rive and comScore dependency APIs; the 861 total must not be described as 861 playback methods.
 
+### Confirmed native audio-sink chain in the media processing pipeline
+
+A focused caller trace resolves an important reachability question that the JNI declaration census alone could not answer.
+
+- `NativeFullAuthenticatedScopeImpl.audioSinkChainFactory()` is consumed by the obfuscated scope assembly path in `p/lqo`. That path stores both the associated Esperanto transport and native audio-sink factory in `p/pi8`.
+- `p/pi8` implements the public `NativeAudioSinkChainFactory` interface and delegates `create(boolean, int, int, boolean, float, float)` to the injected native factory when present.
+- The factory is passed into `p/d5w`, an audio-processing stage implementing the app's `p/fic` processing interface. The media-pipeline assembly path in `p/xue0` constructs this stage from the factory and passes it into the surrounding processing chain.
+- `p/d5w` submits incoming PCM-like `ByteBuffer` ranges to `NativeAudioSinkChain.write(buffer, offset, length)`, then obtains output using `read(outputBuffer)`. It validates returned byte counts against buffer capacity and the configured frame-byte alignment, grows direct buffers when the native side requests more capacity, and forwards flush/reset/end-of-stream lifecycle calls.
+- The adapter has an explicit fallback: if the native chain is unavailable or rejects a buffer, it copies the input buffer through unchanged and logs the condition. This means the native stage is optional at this adapter boundary rather than a prerequisite for every buffer to pass.
+- The native handle API exposes `write`, `read`, `flush`, `eof`, `signalEndOfStream`, `setInputBuffer`, `setOutputBuffer`, and `destroy`. The factory's constructor parameters are present in the interface but their semantic meanings are not named in the inspected Smali, so they are not assigned speculative labels here.
+
+**Conclusion:** unlike the standalone `MediaCodecFileDecompressor` (whose external caller remains unresolved), the native audio-sink chain is statically connected to a media-processing pipeline and has a concrete PCM-buffer handoff contract. This is strong evidence of an integrated native audio-processing stage in the inspected app architecture. It does **not** reveal the native DSP algorithms, prove which effects are active in a given playback session, or establish that this chain performs file decoding, streaming, or the complete audio output path.
+
+The separate `AudioDriver` class extends `AudioRenderer`, owns an `AudioTrackAdapterImpl`, tracks an audio-session ID, and declares native callbacks for buffer underrun, flush, and destruction. Its Smali also contains volume/ducking state and Android playback-position callbacks. This supports a distinct Android output-driver role; the inspected references are not sufficient to map every renderer construction site or prove that this driver is used for every route/device.
+
 **What remains unresolved:** the stripped `liborbit-jni-spotify.so` exports only a limited set of ordinary symbol names in the visible dynamic-symbol table, and `JNI_OnLoad` may register methods dynamically. The supplied Smali does not map each declared native method to a specific packaged `.so`, reveal the native implementation, or prove runtime reachability. The explicit waveform-tag export remains a scannables/tag-reader path. In particular, the native declarations do not prove the `MediaCodecFileDecompressor` class participates in normal playback.
 
 No native library was loaded or executed during this census, and no proprietary implementation was copied.
