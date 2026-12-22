@@ -418,8 +418,7 @@ class CrossfadeTransitionCoordinator(
                 }
                 is CrossfadeTransitionMachine.Command.CancelIncoming -> {
                     pendingSeek = null
-                    pair.setOutgoingPauseAtEnd(false)
-                    pair.cancelIncoming()
+                    commandController.cancelStandbyAndBoundary()
                     preparedQueue = null
                 }
                 is CrossfadeTransitionMachine.Command.PauseBoth -> pair.pauseForFocusLoss()
@@ -480,8 +479,7 @@ class CrossfadeTransitionCoordinator(
     }
 
     private fun clearStandby() {
-        pair.setOutgoingPauseAtEnd(false)
-        pair.cancelIncoming()
+        commandController.cancelStandbyAndBoundary()
     }
 
     private fun checkActiveAndPlayerLooper() {
