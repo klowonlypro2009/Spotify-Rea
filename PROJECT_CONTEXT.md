@@ -374,3 +374,10 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - CI run #92 passed the eight `MusicBrainzLocalMatchPolicyTest` cases and assembled the debug APK.
 - The heuristic matcher remains read-only and suggestion-only. There is no persistent catalog ID field, no automatic tag mutation and no claim that a score represents probability.
 - Physical-device validation is outstanding, particularly checking false positives, ranking and the confirmation dialog.
+
+
+## Queue drag-and-drop — 2026-12-22
+
+- Added an explicit long-press drag grip to each queue row. Drop targets call Media3 `moveMediaItem` only when the queue edit command is available and shuffle is off.
+- Existing accessible up/down controls remain. Drag indexes are checked by `QueueEditPolicy.dropTarget`; invalid, out-of-range and same-position drops are no-ops.
+- The current queue order is still owned by Media3. Persisting a custom queue order across service/process restarts is a separate unfinished task. This change is pending CI and device validation.

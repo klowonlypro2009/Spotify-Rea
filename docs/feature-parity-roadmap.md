@@ -31,7 +31,7 @@
 - [x] Read-only playback diagnostics ("Stats for nerds") with decoder-reported codec/container/rate/channels/bitrate, buffer ahead, seek/live state, processing options, and carefully labeled connected-output/mixer information (CI run #83 passed; device-specific output validation pending).
 - [ ] Crossfade for local queues with overlap handling and audio-focus safety.
 - [ ] Smart shuffle that traverses the remaining queue before starting a new cycle.
-- [ ] Queue drag-and-drop and saved queue order.
+- [ ] Queue drag-and-drop is now implemented with guarded drop indexes and existing arrow controls retained; saved queue order persistence remains planned (CI pending).
 
 ### 2. Discovery and catalog metadata
 

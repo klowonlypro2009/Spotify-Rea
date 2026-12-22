@@ -39,3 +39,19 @@ class QueueEditPolicyTest {
         assertFalse(QueueEditPolicy.canMoveDown(index = -1, itemCount = -1))
     }
 }
+
+
+    @Test
+    fun dragDropAcceptsOnlyDistinctExistingQueueIndexes() {
+        assertEquals(2, QueueEditPolicy.dropTarget(fromIndex = 0, targetIndex = 2, itemCount = 3))
+        assertEquals(0, QueueEditPolicy.dropTarget(fromIndex = 2, targetIndex = 0, itemCount = 3))
+        assertEquals(null, QueueEditPolicy.dropTarget(fromIndex = 1, targetIndex = 1, itemCount = 3))
+    }
+
+    @Test
+    fun dragDropRejectsIndexesOutsideQueueBounds() {
+        assertEquals(null, QueueEditPolicy.dropTarget(fromIndex = -1, targetIndex = 1, itemCount = 3))
+        assertEquals(null, QueueEditPolicy.dropTarget(fromIndex = 3, targetIndex = 1, itemCount = 3))
+        assertEquals(null, QueueEditPolicy.dropTarget(fromIndex = 1, targetIndex = 3, itemCount = 3))
+        assertEquals(null, QueueEditPolicy.dropTarget(fromIndex = 0, targetIndex = 0, itemCount = 0))
+    }

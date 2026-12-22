@@ -16,4 +16,10 @@ object QueueEditPolicy {
 
     fun canRemove(index: Int, itemCount: Int): Boolean =
         itemCount > 0 && index in 0 until itemCount
+
+    /** Returns a valid destination for a dropped queue item, or null for a no-op/invalid drop. */
+    fun dropTarget(fromIndex: Int, targetIndex: Int, itemCount: Int): Int? {
+        if (!canRemove(fromIndex, itemCount) || !canRemove(targetIndex, itemCount)) return null
+        return targetIndex.takeIf { it != fromIndex }
+    }
 }

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -3706,7 +3707,7 @@ class MainActivity : Activity() {
         queueHintText.text = if (player.shuffleModeEnabled) {
             "Shuffle is on. Turn it off to reorder the playlist; play and remove still work."
         } else {
-            "Tap a track to play. Use the arrows to reorder, or remove a track."
+            "Tap a track to play. Long-press the grip to drag, or use the arrows to reorder."
         }
 
         if (itemCount == 0) {
@@ -3736,6 +3737,69 @@ class MainActivity : Activity() {
                 setBackgroundColor(
                     if (isCurrent) Color.rgb(31, 62, 43) else Color.rgb(38, 38, 38)
                 )
+            }
+
+            val dragHandle = TextView(this).apply {
+                text = "⠿"
+                textSize = 20f
+                gravity = Gravity.CENTER
+                setTextColor(if (canReorder) Color.rgb(175, 175, 175) else Color.rgb(90, 90, 90))
+                contentDescription = "Drag to reorder " + title
+                isEnabled = canReorder
+                setOnLongClickListener {
+                    val active = mediaController
+                    if (
+                        active == null ||
+                        !active.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) ||
+                        active.shuffleModeEnabled ||
+                        index !in 0 until active.mediaItemCount
+                    ) {
+                        return@setOnLongClickListener false
+                    }
+                    val clip = ClipData.newPlainText("spotify-rea-queue-index", index.toString())
+                    itemRow.startDragAndDrop(clip, View.DragShadowBuilder(itemRow), null, 0)
+                }
+            }
+            itemRow.addView(dragHandle, LinearLayout.LayoutParams(dp(30), dp(50)))
+
+            itemRow.setOnDragListener { view, event ->
+                when (event.action) {
+                    android.view.DragEvent.ACTION_DRAG_STARTED -> {
+                        canReorder && event.clipDescription?.hasMimeType("text/plain") == true
+                    }
+                    android.view.DragEvent.ACTION_DRAG_ENTERED -> {
+                        view.setBackgroundColor(Color.rgb(58, 72, 62))
+                        true
+                    }
+                    android.view.DragEvent.ACTION_DRAG_EXITED -> {
+                        view.setBackgroundColor(
+                            if (isCurrent) Color.rgb(31, 62, 43) else Color.rgb(38, 38, 38)
+                        )
+                        true
+                    }
+                    android.view.DragEvent.ACTION_DROP -> {
+                        val from = event.clipData?.getItemAt(0)?.text?.toString()?.toIntOrNull()
+                        val active = mediaController
+                        if (
+                            from != null &&
+                            active != null &&
+                            active.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) &&
+                            !active.shuffleModeEnabled
+                        ) {
+                            QueueEditPolicy.dropTarget(from, index, active.mediaItemCount)?.let { target ->
+                                active.moveMediaItem(from, target)
+                            }
+                        }
+                        true
+                    }
+                    android.view.DragEvent.ACTION_DRAG_ENDED -> {
+                        view.setBackgroundColor(
+                            if (isCurrent) Color.rgb(31, 62, 43) else Color.rgb(38, 38, 38)
+                        )
+                        true
+                    }
+                    else -> true
+                }
             }
 
             val titleView = TextView(this).apply {

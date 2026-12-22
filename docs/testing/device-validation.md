@@ -172,3 +172,8 @@ Do not upload private audio files, account tokens, or personally identifying med
 - [ ] Confirm matching suggestions never rewrite embedded tags or local library metadata.
 
 - [ ] Confirm the heuristic scores are presented as estimates, not as exact match probabilities or verified identities.
+
+- [ ] Drag a queued track to an earlier and later position; confirm the displayed order and playback order agree.
+- [ ] Try dragging onto itself and outside the list; confirm no item is lost or duplicated.
+- [ ] Confirm drag is disabled while shuffle is active and the existing up/down controls remain available when shuffle is off.
+- [ ] Confirm the active track remains the active track after moving another item around it.
