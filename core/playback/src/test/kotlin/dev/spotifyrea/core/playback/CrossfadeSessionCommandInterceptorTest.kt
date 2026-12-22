@@ -1,6 +1,7 @@
 package dev.spotifyrea.core.playback
 
 import android.os.Looper
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -21,7 +22,7 @@ import org.robolectric.annotation.Config
 class CrossfadeSessionCommandInterceptorTest {
 
     private class Recorder(
-        private val onVolume: (Float) -> Unit = {}
+        private val onVolume: (Float, Int) -> Unit = { _, _ -> }
     ) : CrossfadeSessionCommandInterceptor {
         val events = mutableListOf<String>()
 
@@ -57,9 +58,9 @@ class CrossfadeSessionCommandInterceptorTest {
             events += "track-selection"
         }
 
-        override fun onVolumeRequested(volume: Float) {
-            events += "volume:$volume"
-            onVolume(volume)
+        override fun onVolumeRequested(volume: Float, volumeOperationType: Int) {
+            events += "volume:$volume:$volumeOperationType"
+            onVolume(volume, volumeOperationType)
         }
     }
 
@@ -201,13 +202,13 @@ class CrossfadeSessionCommandInterceptorTest {
 
     @Test
     fun mediaSessionVolumeUpdatesMasterVolumeWithoutBreakingTheFadeEnvelope() = withPair { pair ->
-        val recorder = Recorder(pair::setMasterVolume)
+        val recorder = Recorder(pair::applyMasterVolumeOperation)
         pair.sessionPlayer.setCommandInterceptor(recorder)
         pair.setGains(outgoing = 0.4f, incoming = 0.6f)
 
         pair.sessionPlayer.setVolume(0.5f)
 
-        assertEquals(listOf("volume:0.5"), recorder.events)
+        assertEquals(listOf("volume:0.5:${C.VOLUME_OPERATION_TYPE_SET_VOLUME}"), recorder.events)
         assertEquals(0.5f, pair.sessionPlayer.volume, 0.00001f)
         assertEquals(0.2f, pair.activePlayer.volume, 0.00001f)
         assertEquals(0.3f, pair.standbyPlayer.volume, 0.00001f)
@@ -216,6 +217,53 @@ class CrossfadeSessionCommandInterceptorTest {
         assertEquals(0.05f, pair.activePlayer.volume, 0.00001f)
         assertEquals(0.45f, pair.standbyPlayer.volume, 0.00001f)
         assertEquals(0.5f, pair.sessionPlayer.volume, 0.00001f)
+    }
+
+    @Test
+    fun muteAndUnmuteAreInterceptedAsDistinctPairWideVolumeOperations() = withPair { pair ->
+        val recorder = Recorder(pair::applyMasterVolumeOperation)
+        pair.sessionPlayer.setCommandInterceptor(recorder)
+        pair.setGains(outgoing = 0.4f, incoming = 0.6f)
+        pair.sessionPlayer.setVolume(0.5f)
+
+        pair.sessionPlayer.mute()
+
+        assertEquals(0f, pair.logicalMasterVolume, 0.00001f)
+        assertEquals(0f, pair.activePlayer.volume, 0.00001f)
+        assertEquals(0f, pair.standbyPlayer.volume, 0.00001f)
+
+        pair.sessionPlayer.unmute()
+
+        assertEquals(
+            listOf(
+                "volume:0.5:${C.VOLUME_OPERATION_TYPE_SET_VOLUME}",
+                "volume:0.0:${C.VOLUME_OPERATION_TYPE_MUTE}",
+                "volume:0.5:${C.VOLUME_OPERATION_TYPE_UNMUTE}"
+            ),
+            recorder.events
+        )
+        assertEquals(0.5f, pair.logicalMasterVolume, 0.00001f)
+        assertEquals(0.5f, pair.sessionPlayer.volume, 0.00001f)
+        assertEquals(0.2f, pair.activePlayer.volume, 0.00001f)
+        assertEquals(0.3f, pair.standbyPlayer.volume, 0.00001f)
+    }
+
+    @Test
+    fun fallbackVolumeSetterPreservesLastNonZeroLevelAcrossMuteAndUnmute() = withPair { pair ->
+        pair.setGains(outgoing = 0.4f, incoming = 0.6f)
+        pair.sessionPlayer.setVolume(0.35f)
+
+        pair.sessionPlayer.mute()
+
+        assertEquals(0f, pair.logicalMasterVolume, 0.00001f)
+        assertEquals(0f, pair.activePlayer.volume, 0.00001f)
+        assertEquals(0f, pair.standbyPlayer.volume, 0.00001f)
+
+        pair.sessionPlayer.unmute()
+
+        assertEquals(0.35f, pair.logicalMasterVolume, 0.00001f)
+        assertEquals(0.14f, pair.activePlayer.volume, 0.00001f)
+        assertEquals(0.21f, pair.standbyPlayer.volume, 0.00001f)
     }
 
     @Test
