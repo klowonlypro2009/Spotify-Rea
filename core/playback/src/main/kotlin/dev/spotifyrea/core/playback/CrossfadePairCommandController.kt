@@ -69,8 +69,9 @@ class CrossfadePairCommandController(
 
     override fun onStopRequested() {
         checkActiveAndPlayerLooper()
-        cancelStandbyAndBoundary()
+        // Clear logical play intent/focus before releasing a held item boundary.
         audioFocusController.stopPlayback()
+        cancelStandbyAndBoundary(resumeActiveIfEligible = false)
     }
 
     override fun onSeekRequested() {
@@ -96,6 +97,29 @@ class CrossfadePairCommandController(
     fun onLogicalMediaItemChanged() {
         checkActiveAndPlayerLooper()
         invalidateQueueAndStandby()
+    }
+
+    /**
+     * Clears the standby stream and outgoing boundary hold.
+     *
+     * The active player is resumed only when removing a boundary hold had actually stopped it,
+     * the user still has playback requested, and the shared focus request is currently focused.
+     * This prevents cancellation from stranding playback at the outgoing boundary without
+     * restarting after a user pause, Stop, or transient/permanent focus loss.
+     */
+    fun cancelStandbyAndBoundary(resumeActiveIfEligible: Boolean = true) {
+        checkActiveAndPlayerLooper()
+        val boundaryWasReached = pair.setOutgoingPauseAtEnd(false)
+        pair.setGains(outgoing = 1f, incoming = 0f)
+        pair.cancelIncoming()
+
+        val focus = audioFocusController.snapshot
+        if (resumeActiveIfEligible && boundaryWasReached &&
+            focus.playbackRequested &&
+            focus.phase == CrossfadeAudioFocusPolicy.Phase.FOCUSED
+        ) {
+            pair.activePlayer.play()
+        }
     }
 
     override fun onPlaybackParametersRequested(parameters: PlaybackParameters) {
@@ -126,8 +150,9 @@ class CrossfadePairCommandController(
     override fun close() {
         if (closed) return
         checkPlayerLooper()
-        cancelStandbyAndBoundary()
+        // Abandon focus before releasing the boundary so teardown can never resume playback.
         audioFocusController.close()
+        cancelStandbyAndBoundary(resumeActiveIfEligible = false)
         closed = true
     }
 
@@ -149,12 +174,6 @@ class CrossfadePairCommandController(
         cancelStandbyAndBoundary()
         check(queueRevision != Long.MAX_VALUE) { "Crossfade queue revision is exhausted" }
         queueRevision += 1L
-    }
-
-    private fun cancelStandbyAndBoundary() {
-        pair.setGains(outgoing = 1f, incoming = 0f)
-        pair.setOutgoingPauseAtEnd(false)
-        pair.cancelIncoming()
     }
 
     private fun checkActiveAndPlayerLooper() {
