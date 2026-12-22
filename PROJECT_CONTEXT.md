@@ -477,4 +477,4 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Added a dedicated scrollable Settings page reachable from the Home overflow and Now Playing overflow menus.
 - The Playback section routes to the existing service-backed Sleep Timer, Playback Speed, Skip Silence, Equalizer and Stats for nerds dialogs. No duplicate controls, fake state or parallel preference store were introduced.
 - Added a short About section that accurately describes Spotify REA as a local audio player using the Android media service.
-- Settings Back and system Back return to the originating Home, Library or Now Playing page. This implementation is pending CI and physical-device navigation/tap-target checks.
+- Home and Now Playing entry points passed GitHub Actions run #110 (`50986843910`). A Library-header shortcut is being added as a follow-up; physical-device navigation/tap-target checks remain pending.

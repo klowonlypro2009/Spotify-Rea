@@ -656,6 +656,7 @@ class MainActivity : Activity() {
                     }
                 }.show()
         })
+        libraryHeader.addView(smallIconButton("⚙", "Settings") { openSettings() })
         libraryHeader.addView(smallIconButton("⌕", "Search music") { showPage("search") })
         libraryHeader.addView(smallIconButton("⋮", "Library options") {
             AlertDialog.Builder(this@MainActivity)
