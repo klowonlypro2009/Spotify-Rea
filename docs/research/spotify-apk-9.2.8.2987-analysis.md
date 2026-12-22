@@ -289,7 +289,13 @@ The request and state paths were traced further in the Smali bridge:
 - Restriction adaptation (`p/s3i0`) checks three independent reason collections: `disallowSleepTimerClearReasons`, `disallowSleepTimerDurationReasons`, and `disallowSleepTimerEndOfTrackReasons`. Each corresponding disallowed flag is true when its reason collection is non-empty.
 - A player-state-to-Bundle adapter (`p/ril0`) exports the current type (Timestamp, EndOfTrack, or None), the timestamp value when applicable, and three separate clear/duration/end-of-track disallowed flags under `com.spotify.music.extra.*` keys.
 
-This supports a backend-facing command/state bridge and restriction-aware client presentation. It still does not reveal who owns the expiration clock, whether a fade is applied, how playback is stopped at expiry, or whether the timer continues under every playback/connection state. The timestamp field's exact unit and epoch interpretation also remain unverified from this trace.
+This supports a backend-facing command/state bridge and restriction-aware client presentation. It still does not reveal who owns the expiration clock, whether a fade is applied, how playback is stopped at expiry, or whether the timer continues under every playback/connection state.
+
+Additional UI/feature evidence was found, but it covers a **nudge** rather than the full timer picker:
+- The supplied UI-resource archive contains one timer-specific layout, `sleep_timer_nudge_bottom_sheet.xml`, plus a density-qualified `ic_sleep_timer_nudge` drawable family and a bottom-sheet background. Its decoded binary XML includes a `LinearLayout`, an `EncoreButton`, and an `EncoreTextView`; this archive did not contain a dedicated full sleep-timer picker layout by name.
+- The component registry descriptor `p/p34` labels one registered page implementation as `Implementation of sleep timer nudge bottom sheet` and maps that entry to `p/hwe1`. The feature-property adapter `p/j95` reads `android-sleep-timer-nudge:enable_page_api`, so the page API path is Remote Config gated. The flag's server-delivered value and actual page launch were not observed.
+- A separate action-model builder (`p/mqe1`) constructs records named `set_sleep_timer_end_of_item`, `set_sleep_timer_in_minutes`, and `remove_sleep_timer`, with metadata keys `sleep_item` and `sleep_time_in_minutes`. These are an additional app action/event representation; they are not the `ContextPlayer.SetSleepTimer` Esperanto request itself and do not prove those action records were dispatched.
+ The timestamp field's exact unit and epoch interpretation also remain unverified from this trace.
 
 Queue command models also distinguish three operations:
 - `AddToQueueCommand` holds a single `ContextTrack`.
