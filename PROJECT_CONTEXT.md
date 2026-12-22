@@ -352,4 +352,11 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 
 - Added the in-app recording detail flow on top of the artist and album pages: recording lookup requests artist credits, ISRCs and associated releases; release rows open the corresponding MusicBrainz release page. Duration and ISRC metadata are shown when the service supplies them.
 - Catalog metadata remains non-playable. A MusicBrainz recording or release does not provide an authorized audio stream; no catalog row is added to the local playback queue.
-- This recording-page change is implementation-pending until its CI run passes. The last verified code commit was `307cde8157520a47eecba7da253d0edc404c644e` (CI run #88 passed). Documentation commit `36c9f0fd3646a2c7fc2566d3be45c404f05a4c31` also passed CI run #89.
+- Recording detail pages passed GitHub Actions run #90 for commit `24b8b37342f3500434b26336ac5bc76bc230b5ad`: unit tests and debug APK assembly succeeded; publish job skipped. Catalog pages now cover recordings, artists, albums, pagination, and associated release links. Device testing is still outstanding.
+
+
+## Recording detail CI result — 2026-12-22
+
+- GitHub Actions run #90 (`50978858291`) passed unit tests and debug APK assembly for commit `24b8b37342f3500434b26336ac5bc76bc230b5ad`; the preview publish job was skipped.
+- Recording lookup is bounded to 25 linked releases, uses the shared MusicBrainz request limiter and response cap, and displays duration/ISRCs only when present in catalog metadata.
+- Device-only UI, navigation, slow-network and provider-response validation remains pending.

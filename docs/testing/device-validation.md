@@ -161,3 +161,6 @@ Do not upload private audio files, account tokens, or personally identifying med
 - [ ] Open a public recording search result; confirm duration and ISRC identifiers appear when supplied.
 - [ ] Confirm associated release versions show date/country/status when available and open the correct MusicBrainz release page.
 - [ ] Confirm recording details remain informational only and never become playable queue entries.
+
+- [ ] Confirm a recording with no ISRCs or associated releases still displays a clean detail page without blank metadata rows.
+- [ ] Confirm a recording with many associated releases displays no more than the provider-linked entity limit and shows the full-record link.
