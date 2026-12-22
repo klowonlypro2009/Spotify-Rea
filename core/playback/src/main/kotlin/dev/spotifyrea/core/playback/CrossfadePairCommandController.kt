@@ -104,13 +104,16 @@ class CrossfadePairCommandController(
     }
 
     /**
-     * Detaches the MediaSession command hook, clears any standby/boundary state and abandons focus.
-     * The pair remains owned by the caller and must be closed separately.
+     * Clears standby/boundary state and abandons focus without releasing [pair].
+     *
+     * The closed interceptor intentionally remains installed until the pair's MediaSession player
+     * is released. Further Play/Pause commands fail closed instead of silently falling back to a
+     * single ExoPlayer that no longer has a shared audio-focus owner. The service must release
+     * MediaSession before closing this controller, then close the pair.
      */
     override fun close() {
         if (closed) return
         checkPlayerLooper()
-        pair.sessionPlayer.setCommandInterceptor(null)
         cancelStandbyAndBoundary()
         audioFocusController.close()
         closed = true
