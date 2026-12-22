@@ -1423,27 +1423,7 @@ class MainActivity : Activity() {
     }
 
     private fun showCatalogResultDetails(result: MusicBrainzResult) {
-        if (result.type == MusicBrainzEntityType.ARTIST ||
-            result.type == MusicBrainzEntityType.RELEASE_GROUP
-        ) {
-            openCatalogDetail(result)
-            return
-        }
-        val message = buildString {
-            result.subtitle?.let { append(it).append("\n") }
-            result.detail?.let { append(it).append("\n") }
-            append("\nMusicBrainz ID: ").append(result.id)
-            append("\n\nMetadata only. Playback requires a separate audio source.")
-        }
-        AlertDialog.Builder(this)
-            .setTitle(result.title)
-            .setMessage(message)
-            .setPositiveButton("Open MusicBrainz") { _, _ ->
-                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(result.webUrl))) }
-                    .onFailure { Toast.makeText(this, "No browser is available", Toast.LENGTH_SHORT).show() }
-            }
-            .setNegativeButton("Close", null)
-            .show()
+        openCatalogDetail(result)
     }
 
     private fun openCatalogDetail(result: MusicBrainzResult) {
@@ -1456,7 +1436,7 @@ class MainActivity : Activity() {
                 when (result.type) {
                     MusicBrainzEntityType.ARTIST -> musicBrainzCatalog.lookupArtist(result.id)
                     MusicBrainzEntityType.RELEASE_GROUP -> musicBrainzCatalog.lookupReleaseGroup(result.id)
-                    MusicBrainzEntityType.RECORDING -> error("Recording details are not available yet.")
+                    MusicBrainzEntityType.RECORDING -> musicBrainzCatalog.lookupRecording(result.id)
                 }
             }
             mainExecutor.execute {
@@ -1562,6 +1542,22 @@ class MainActivity : Activity() {
                 setPadding(0, 0, 0, dp(12))
             })
         }
+        detail.durationMs?.let { duration ->
+            catalogDetailContent.addView(TextView(this).apply {
+                text = "Duration · " + formatTime(duration)
+                textSize = 12f
+                setTextColor(Color.rgb(185, 185, 185))
+                setPadding(0, 0, 0, dp(6))
+            })
+        }
+        if (detail.isrcs.isNotEmpty()) {
+            catalogDetailContent.addView(TextView(this).apply {
+                text = "ISRC · " + detail.isrcs.joinToString(" · ")
+                textSize = 11f
+                setTextColor(Color.rgb(145, 145, 145))
+                setPadding(0, 0, 0, dp(12))
+            })
+        }
         catalogDetailContent.addView(TextView(this).apply {
             text = "Catalog metadata · MusicBrainz"
             textSize = 11f
@@ -1590,7 +1586,20 @@ class MainActivity : Activity() {
                     addCatalogDetailEmpty("No tracklist was returned for this release group.")
                 } else detail.tracks.forEach(::addCatalogTrackRow)
             }
-            MusicBrainzEntityType.RECORDING -> Unit
+            MusicBrainzEntityType.RECORDING -> {
+                catalogDetailContent.addView(sectionHeading("Associated releases").apply {
+                    textSize = 18f
+                    setPadding(0, dp(10), 0, dp(6))
+                })
+                if (detail.releases.isEmpty()) {
+                    addCatalogDetailEmpty("No associated releases were returned for this recording.")
+                } else {
+                    detail.releases.forEach(::addCatalogReleaseRow)
+                    if (detail.releases.size >= 25) {
+                        addCatalogDetailEmpty("Up to 25 linked releases are shown. Open MusicBrainz for the full recording record.")
+                    }
+                }
+            }
         }
         catalogDetailContent.addView(TextView(this).apply {
             text = "This page contains public metadata only. Tracks are not playable unless a separate authorized audio source provides them."
@@ -1659,6 +1668,54 @@ class MainActivity : Activity() {
         catalogDetailContent.addView(View(this).apply {
             setBackgroundColor(Color.rgb(38, 38, 38))
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+    }
+
+    private fun addCatalogReleaseRow(release: MusicBrainzRecordingRelease) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, dp(8))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { openCatalogExternalUrl(release.webUrl) }
+        }
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        info.addView(TextView(this).apply {
+            text = release.title
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        val metadata = listOfNotNull(release.date, release.country, release.status)
+        if (metadata.isNotEmpty()) {
+            info.addView(TextView(this).apply {
+                text = metadata.joinToString(" · ")
+                textSize = 10f
+                setTextColor(Color.rgb(150, 150, 150))
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+        }
+        row.addView(info, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(TextView(this).apply {
+            text = "↗"
+            textSize = 16f
+            setTextColor(Color.rgb(30, 215, 96))
+            setPadding(dp(8), 0, dp(4), 0)
+        })
+        catalogDetailContent.addView(row)
+        catalogDetailContent.addView(View(this).apply {
+            setBackgroundColor(Color.rgb(38, 38, 38))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+    }
+
+    private fun openCatalogExternalUrl(url: String) {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            .onFailure {
+                Toast.makeText(this, "No browser is available", Toast.LENGTH_SHORT).show()
+            }
     }
 
     private fun addTrackRowTo(target: LinearLayout, track: LocalLibraryTrack) {

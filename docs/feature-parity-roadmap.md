@@ -40,6 +40,7 @@
 - [ ] Additional metadata providers (iTunes, subject to current API terms).
 - [x] Dedicated artist detail pages with MusicBrainz release-group discography (CI run #87 passed).
 - [x] Dedicated album detail pages with release-backed tracklists (CI run #87 passed).
+- [ ] Recording detail pages with duration, ISRCs and associated release links (implementation complete; CI pending).
 - [ ] Catalog-to-local-file matching with explicit confidence and user override.
 - [ ] Search filters.
 - [x] Public catalog search pagination (MusicBrainz offset pages, guarded Load more and retry, automated page-boundary tests; CI run #88 passed; manual device validation pending).

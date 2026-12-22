@@ -157,3 +157,7 @@ Do not upload private audio files, account tokens, or personally identifying med
 - [ ] Change the query or catalog entity type while a request is in flight; confirm stale results do not overwrite the new search.
 - [ ] Open artist and album detail pages; confirm Back returns to search and metadata-only tracks are not offered as playable queue items.
 - [ ] Repeat the test on a slow connection and confirm the interface remains responsive while the provider's one-request-per-second throttle is observed.
+
+- [ ] Open a public recording search result; confirm duration and ISRC identifiers appear when supplied.
+- [ ] Confirm associated release versions show date/country/status when available and open the correct MusicBrainz release page.
+- [ ] Confirm recording details remain informational only and never become playable queue entries.

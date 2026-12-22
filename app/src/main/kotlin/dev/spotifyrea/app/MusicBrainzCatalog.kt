@@ -44,7 +44,19 @@ internal data class MusicBrainzDetail(
     val detail: String?,
     val webUrl: String,
     val albums: List<MusicBrainzResult> = emptyList(),
-    val tracks: List<MusicBrainzTrack> = emptyList()
+    val tracks: List<MusicBrainzTrack> = emptyList(),
+    val releases: List<MusicBrainzRecordingRelease> = emptyList(),
+    val durationMs: Long? = null,
+    val isrcs: List<String> = emptyList()
+)
+
+internal data class MusicBrainzRecordingRelease(
+    val id: String,
+    val title: String,
+    val date: String?,
+    val country: String?,
+    val status: String?,
+    val webUrl: String
 )
 
 internal data class MusicBrainzSearchPage(
@@ -78,6 +90,46 @@ internal class MusicBrainzCatalog(
             totalCount = root.optInt("count", offset + results.size).coerceAtLeast(0),
             offset = root.optInt("offset", offset).coerceAtLeast(0)
         )
+    }
+
+    fun lookupRecording(id: String): MusicBrainzDetail {
+        requireValidMbid(id)
+        val root = fetchJson("/recording/$id?inc=artist-credits+isrcs+releases&fmt=json")
+        val title = root.optString("title").ifBlank { "Untitled recording" }
+        val artist = artistCredit(root.optJSONArray("artist-credit"))
+        val disambiguation = root.optString("disambiguation").takeIf(String::isNotBlank)
+        val duration = root.optLong("length", -1L).takeIf { it >= 0L }
+        val isrcs = stringArray(root.optJSONArray("isrcs"))
+        val releases = parseRecordingReleases(root.optJSONArray("releases"))
+        return MusicBrainzDetail(
+            id = id,
+            type = MusicBrainzEntityType.RECORDING,
+            title = title,
+            subtitle = artist,
+            detail = disambiguation,
+            webUrl = "$WEB_BASE/recording/$id",
+            releases = releases,
+            durationMs = duration,
+            isrcs = isrcs
+        )
+    }
+
+    private fun parseRecordingReleases(array: JSONArray?): List<MusicBrainzRecordingRelease> {
+        if (array == null) return emptyList()
+        val releases = ArrayList<MusicBrainzRecordingRelease>()
+        for (index in 0 until minOf(array.length(), MAX_LINKED_RELEASES)) {
+            val release = array.optJSONObject(index) ?: continue
+            val id = release.optString("id").takeIf(String::isNotBlank) ?: continue
+            releases += MusicBrainzRecordingRelease(
+                id = id,
+                title = release.optString("title").ifBlank { "Untitled release" },
+                date = release.optString("date").takeIf(String::isNotBlank),
+                country = release.optString("country").takeIf(String::isNotBlank),
+                status = release.optString("status").takeIf(String::isNotBlank),
+                webUrl = "$WEB_BASE/release/$id"
+            )
+        }
+        return releases
     }
 
     fun lookupArtist(id: String): MusicBrainzDetail {
@@ -283,6 +335,7 @@ internal class MusicBrainzCatalog(
         const val BASE_URL = "https://musicbrainz.org/ws/2"
         const val WEB_BASE = "https://musicbrainz.org"
         const val RESULT_LIMIT = MusicBrainzQueryPolicy.SEARCH_PAGE_SIZE
+        const val MAX_LINKED_RELEASES = 25
         const val MAX_RESPONSE_BYTES = 1024 * 1024
         val MBID_REGEX = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
         const val USER_AGENT = "SpotifyREA/0.1.0 (https://github.com/klowonlypro2009/Spotify-Rea)"

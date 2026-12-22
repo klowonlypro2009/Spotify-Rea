@@ -346,3 +346,10 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Commit `d7422ff11f201e6339e3ac92250aaf9c7845d40b` added in-app MusicBrainz artist and release-group detail pages. GitHub Actions run #87 passed unit tests and debug APK assembly; its persistent-preview publish job was skipped. Do not publish or send a finished APK until the user explicitly requests release.
 - Commit `307cde8157520a47eecba7da253d0edc404c644e` added MusicBrainz search pagination using 20-result `limit`/`offset` pages, result counts, guarded Load more, retry, stale-response protection, and page-boundary tests. GitHub Actions run #88 passed unit tests and debug APK assembly; artifact `spotify-rea-debug` uploaded. The persistent preview publish job was skipped. Manual device verification is still pending.
 - Keep device-only checks explicitly pending. CI success does not establish physical-device playback, audio quality, Android Auto, notification, Bluetooth, or install success.
+
+
+## Current catalog detail extension — 2026-12-22
+
+- Added the in-app recording detail flow on top of the artist and album pages: recording lookup requests artist credits, ISRCs and associated releases; release rows open the corresponding MusicBrainz release page. Duration and ISRC metadata are shown when the service supplies them.
+- Catalog metadata remains non-playable. A MusicBrainz recording or release does not provide an authorized audio stream; no catalog row is added to the local playback queue.
+- This recording-page change is implementation-pending until its CI run passes. The last verified code commit was `307cde8157520a47eecba7da253d0edc404c644e` (CI run #88 passed). Documentation commit `36c9f0fd3646a2c7fc2566d3be45c404f05a4c31` also passed CI run #89.
