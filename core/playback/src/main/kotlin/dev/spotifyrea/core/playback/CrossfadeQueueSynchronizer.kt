@@ -1,7 +1,6 @@
 package dev.spotifyrea.core.playback
 
 import android.os.Looper
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
@@ -25,6 +24,7 @@ import androidx.media3.exoplayer.source.ShuffleOrder
  * intentionally does not call prepare(): the transition coordinator decides when to prepare and
  * handles readiness callbacks against the captured queue revision.
  */
+@OptIn(UnstableApi::class)
 @UnstableApi
 object CrossfadeQueueSynchronizer {
 
@@ -78,6 +78,11 @@ object CrossfadeQueueSynchronizer {
         if (timeline.windowCount != mediaItemCount) return null
 
         val mediaItems = List(mediaItemCount) { index -> source.getMediaItemAt(index) }
+        // The transition state machine uses media IDs to reject stale callbacks. If IDs are blank
+        // or duplicated, it cannot distinguish queue occurrences reliably, so fail closed.
+        val mediaIds = mediaItems.map { it.mediaId }
+        if (mediaIds.any(String::isBlank) || mediaIds.toSet().size != mediaIds.size) return null
+
         val window = Timeline.Window()
         for (index in mediaItems.indices) {
             timeline.getWindow(index, window)
@@ -95,7 +100,6 @@ object CrossfadeQueueSynchronizer {
             currentIndex = currentIndex,
             actualNextIndex = actualNextIndex,
             repeatMode = repeatMode,
-            shuffleEnabled = shuffleEnabled,
             previousIndex = { index ->
                 timeline.getPreviousWindowIndex(
                     index,
