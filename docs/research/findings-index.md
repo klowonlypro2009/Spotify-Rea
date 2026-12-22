@@ -130,3 +130,10 @@ The crossfade preference adapter reads separate `crossfade_enabled` and `use_pla
 ## Oboe renderer session and route lifecycle
 
 The Oboe adapter dispatches idempotent track-created/destroyed notifications. A session-ID change while created is represented as destroy-old then create-new; pause/unpause updates play state and notifies driver listeners; unpaused playback attaches to a shared route-listener handler; route changes update a device facade and post callbacks to registered handlers; destruction detaches from route observation. This clarifies the Java-side lifecycle without proving Oboe selection or successful runtime routing. See section 5.5 of [spotify-apk-9.2.8.2987-analysis.md](spotify-apk-9.2.8.2987-analysis.md).
+
+
+## Spotify REA playback recovery and crossfade integration audit
+
+The current Media3PlaybackEngine latches PlaybackState.Failed after onPlayerError and clears it only on a new setMedia() or stop(); no app-level retry/reload coordinator was found in the inspected PlaybackService/engine path. This does not rule out Media3's internal load retry policy, which still needs separate inspection. The distinction between endpoint failover, load retry, player recovery and application recovery is documented in [error-recovery.md](../architecture/error-recovery.md).
+
+The crossfade groundwork is more advanced than a pure policy spike: it includes a two-ExoPlayer owner, a queue/traversal snapshot synchronizer that fails closed on ambiguous timelines or IDs, a logical MediaSession player facade, a pair-level audio-focus controller, a command interceptor, and a transition state machine with asynchronous seek alignment (100 ms tolerance; up to three alignment attempts). However, these remain disconnected from PlaybackService: no service-owned transition coordinator schedules preparation/progress/promotion, no setting UI is wired, and the production service still exposes the single-player Media3PlaybackEngine. There is no audible crossfade yet. See [crossfade-design.md](../architecture/crossfade-design.md).
