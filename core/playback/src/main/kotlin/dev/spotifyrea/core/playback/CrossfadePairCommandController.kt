@@ -121,7 +121,7 @@ class CrossfadePairCommandController(
         when (command) {
             CrossfadeAudioFocusPolicy.Command.PlayPlayers -> pair.playForFocusGain()
             CrossfadeAudioFocusPolicy.Command.PausePlayers -> pair.pauseForFocusLoss()
-            CrossfadeAudioFocusPolicy.Command.SetDucked,
+            is CrossfadeAudioFocusPolicy.Command.SetDucked,
             CrossfadeAudioFocusPolicy.Command.RequestFocus,
             CrossfadeAudioFocusPolicy.Command.AbandonFocus -> {
                 // The Android adapter owns Request/AbandonFocus. It opts into system-wide
