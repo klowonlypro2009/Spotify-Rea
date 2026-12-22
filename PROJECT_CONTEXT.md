@@ -735,3 +735,15 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Controller close clears standby and outgoing boundary state, abandons focus, and does not release the pair. Its closed interceptor deliberately remains installed until the MediaSession player is released, so a late Play command fails closed rather than falling back to single-player playback. Required teardown order: release MediaSession, close controller, then close pair.
 - Added Robolectric tests for delayed focus, focus transient loss/gain, play/pause, stop cleanup, seek cleanup, queue/traversal revision, parameter mirroring, volume/mute, and close ownership.
 - This is the command/focus bridge only: it does not synchronize/prepare queues, execute the transition machine, schedule ticks/seeks, promote players, or wire into `PlaybackService`. No audible crossfade or setting is enabled. CI validation is pending for the latest fail-closed teardown revision.
+
+## Spotify APK research integration — 2026-12-22
+
+The modified Spotify APK 9.2.8.2987 has a working static-analysis record at `docs/research/spotify-apk-9.2.8.2987-analysis.md`. It documents the package/resource inventory, verified startup call sites for third-party injection code, the promotional dialog and remote updater evidence, SpotXero/LSPatch metadata, and strict limits on what the static evidence proves.
+
+A clean-room streaming foundation was added in `:core:streaming`:
+- `StickyEndpointSelector` validates unique HTTPS endpoints and orders them by configured order until a successful endpoint is recorded.
+- The most recently successful endpoint is preferred on later requests, with remaining configured endpoints as fallbacks.
+- This is policy-only; it does not issue HTTP requests or implement a Media3 DataSource.
+- Unit tests cover order, sticky preference, reset, invalid IDs, duplicate IDs, and HTTPS validation.
+
+The module is included in Gradle settings and Android CI. Do not claim online streaming is implemented until a provider contract, authorized source, Media3 data-source integration, request cancellation/timeouts, status/range validation, and device tests exist. Never copy Spotify decompiled code, assets, tokens, private URLs, or subscription/DRM bypass logic.
