@@ -45,6 +45,13 @@ Media3 provides `ExoPlayer.PreloadConfiguration` for preloading the next playlis
 
 This may be a useful separate optimization if true crossfade proves unsafe. Before enabling it, test whether Media3's playlist preloader follows the custom Smart Shuffle order and whether the target preload duration is acceptable for local storage/memory usage. Do not label this fallback Crossfade.
 
+**Spotify REA implementation checkpoint — CI PR run #135 passed:**
+
+- The Playback settings page now exposes an off-by-default `Preload next track` option. When enabled, the service persists the preference and configures Media3 with a three-second target.
+- The engine reapplies the configuration when queue membership/order, shuffle mode, or repeat mode changes. Media3 1.11.1's `MediaPeriodQueue` obtains the next window using the timeline's current repeat mode and shuffle flag, so the preload follows the actual traversal rather than calculating `currentIndex + 1`. Source: https://github.com/androidx/media/blob/1.11.1/libraries/exoplayer/src/main/java/androidx/media3/exoplayer/MediaPeriodQueue.java.
+- Spotify REA disables the effective target for empty/single-item queues and Repeat One. The default Media3 load control continues preloading only when no player loading state is active, and reserves a separate preload buffer target. Source: https://developer.android.com/reference/androidx/media3/exoplayer/DefaultLoadControl.
+- This feature only prepares samples for the next item; it does not mix audio or overlap tracks. It is not crossfade. Device validation of latency, memory/battery use, route changes and service recreation is still required.
+
 ## Proposed prototype contract
 
 The prototype must remain behind a disabled-by-default setting and use local test files only.
