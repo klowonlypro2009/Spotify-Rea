@@ -199,3 +199,6 @@ Native disassembly now confirms the liborbit getAudioTransition logs are in a br
 
 
 The native bridge inventory is now cross-checked at the method-signature level: the audio-sink factory/handle expose create/write/read/flush/EOF/buffer/EOS/destroy methods, AudioDriver exposes underrun/destroy/flush callbacks, and MediaCodecFileDecompressor exposes an output-buffer callback. This ties the Smali interfaces to the liborbit class strings and native registration diagnostics without claiming runtime construction.
+
+
+**Specimen identity:** the analyzed modified APK is 130,206,544 bytes, SHA-256 `f9214581d27fbd48cab9d413dd78292da691aea9f83e9216e4d7d4c58040c746`. The static coverage checkpoint and remaining runtime-only gaps are summarized in section 9 of the main APK analysis.
