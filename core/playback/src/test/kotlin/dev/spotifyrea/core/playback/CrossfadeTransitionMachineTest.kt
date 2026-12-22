@@ -163,7 +163,7 @@ class CrossfadeTransitionMachineTest {
             ),
             machine.onPosition(18_000L, 10L)
         )
-        assertEquals(0.5f, machine.snapshot.progress)
+        assertEquals(0.5f, machine.snapshot.progress, 0.00001f)
     }
 
     @Test
@@ -207,7 +207,7 @@ class CrossfadeTransitionMachineTest {
             ),
             machine.onPosition(18_000L, 10L)
         )
-        assertEquals(0.5f, machine.snapshot.progress)
+        assertEquals(0.5f, machine.snapshot.progress, 0.00001f)
     }
 
     @Test
@@ -249,7 +249,7 @@ class CrossfadeTransitionMachineTest {
             machine.pause()
         )
         assertTrue(machine.onPosition(19_000L, 10L).isEmpty())
-        assertEquals(0.5f, machine.snapshot.progress)
+        assertEquals(0.5f, machine.snapshot.progress, 0.00001f)
 
         val gains = CrossfadeGainPolicy.at(0.5f)
         assertEquals(
