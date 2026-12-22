@@ -883,8 +883,13 @@ class MainActivity : Activity() {
                 intArrayOf(Color.rgb(30, 74, 54), Color.rgb(18, 35, 29), Color.rgb(12, 12, 12))
             )
             setPadding(dp(16), dp(8), dp(16), dp(12))
-            val artworkSize = minOf(dp(310),
-                (resources.displayMetrics.widthPixels - pagePadding * 2 - dp(32)).coerceAtLeast(dp(180)))
+            val widthBasedArtwork = (
+                resources.displayMetrics.widthPixels - pagePadding * 2 - dp(32)
+            ).coerceAtLeast(dp(180))
+            val heightBasedArtwork = (
+                resources.displayMetrics.heightPixels * 0.40f
+            ).toInt().coerceAtLeast(dp(160))
+            val artworkSize = minOf(dp(310), widthBasedArtwork, heightBasedArtwork)
             addView(artworkView, LinearLayout.LayoutParams(artworkSize, artworkSize).apply {
                 gravity = Gravity.CENTER
                 topMargin = dp(8)

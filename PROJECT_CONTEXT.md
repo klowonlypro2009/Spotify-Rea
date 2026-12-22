@@ -431,3 +431,10 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - The recording detail page previously loaded the library snapshot and ranked every local candidate synchronously on the UI thread. This has been moved to a dedicated `catalog-local-match` executor.
 - The page now displays a short loading status while the snapshot and similarity ranking run in the background. Results are applied only if the same catalog detail request is still active and visible; stale results from previous detail pages are ignored.
 - The matcher remains read-only and still requires explicit user confirmation before playing the chosen local file. This change is pending CI and large-library device validation.
+
+
+## Now Playing responsive artwork sizing — 2026-12-22
+
+- The main Now Playing cover is now capped by both available screen width and 40% of the display height, with a 160dp minimum and 310dp maximum. Short displays get a smaller square cover while wider/taller phones and tablets retain a large artwork-first layout.
+- The page remains a vertical ScrollView and the queue remains collapsed by default, so controls stay reachable without clipping or assuming one exact device size.
+- This change is pending CI. Small-height, landscape and edge-to-edge device validation remains pending.

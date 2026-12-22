@@ -106,3 +106,9 @@ Use these screenshots as visual references only. Implement original layouts and 
 
 
 - Recording-to-local-file suggestions now compute away from the main thread. The detail page shows a loading state, ignores stale results when navigating between catalog records, and returns results only to the still-visible detail request.
+
+
+## Now Playing responsive artwork
+
+- Cover sizing now considers 40% of the display height as well as available width (160dp minimum, 310dp maximum). This reduces vertical pressure on short displays while preserving a large artwork-first experience on taller screens.
+- Queue remains collapsed by default; the Now Playing page is still scrollable so controls are not clipped if system bars, fonts or accessibility scaling increase its height.

@@ -201,3 +201,6 @@ Do not upload private audio files, account tokens, or personally identifying med
 - [ ] With at least 50 saved playlists, open the Playlists view and confirm collage rendering remains responsive and does not repeatedly reload the library snapshot.
 
 - [ ] Open and switch between recording details with a large local library; confirm the screen remains responsive and stale match suggestions never appear on the wrong recording.
+
+- [ ] On a short-height phone, confirm the Now Playing cover scales down and play/pause, seek, speed, shuffle and repeat controls remain reachable without being clipped.
+- [ ] Repeat in landscape and with increased font/display size; confirm the page scrolls naturally and the queue remains collapsed until opened.
