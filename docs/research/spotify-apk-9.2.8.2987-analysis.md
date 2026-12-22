@@ -1,6 +1,6 @@
 # Spotify APK 9.2.8.2987 — static analysis notes
 
-**Status:** working research record; not the final consolidated TXT report.
+**Status:** detailed source research record; final consolidated TXT companion is maintained at `docs/research/Spotify_APK_9.2.8.2987_Complete_Analysis.txt`.
 **Specimen:** `Spotify V9.2.8.2987 Premium.apk`
 **Reported package/version:** `com.spotify.music.test`, version `9.2.8.2987`, version code `149442989`.
 **Scope:** static inspection of the supplied APK exports, decoded resources, DEX/Smali archives, and embedded modification components.
@@ -576,12 +576,12 @@ No feature should be marked complete from a resource name, DEX string, or decomp
 - The equalizer processor advertises support only for PCM 16-bit and PCM float input with valid channel count and sample rate. Other encodings return `AudioProcessor.AudioFormat.NOT_SET` so they are not processed by this EQ stage. The processor runs ten per-channel peaking biquad sections, smooths gain/preamp targets over approximately 25 ms in blocks up to 128 frames, and applies a soft limiter above its knee. When flat and settled, it copies input bytes unchanged. This is REA implementation evidence, not a reconstruction of Spotify's proprietary DSP.
 - `Media3PlaybackEngine` registers `AnalyticsListener.onAudioUnderrun` and records callback count plus the latest buffer size, buffer duration, and elapsed-since-feed values. `AudioUnderrunTracker` explicitly defines the count as callback events, not audible-glitch duration or a normalized underrun rate; buffer duration may be absent for non-PCM output.
 - `PlaybackService.onDestroy()` persists the playback snapshot, removes the periodic snapshot callback and player listeners, closes the audio-effect session policy, shuts down metadata work, releases `MediaSession`, then closes the playback engine/ExoPlayer. This is a concrete service teardown order in the current source. It does not prove behavior across abrupt process death or every Android lifecycle edge case.
-- Android CI run #371 passed on branch head `70fbf77425e31540d4e402136533a62268c1d0ba`: unit tests and debug APK build succeeded; the persistent-preview publication job was skipped. Physical-device audio quality, codec/route combinations, and external-effect compatibility remain unverified.
+- Android CI run #372 passed on commit `b94ba0ddd927035b551d72c27e5bbd7d729ca81e`: unit tests and debug APK build succeeded; the persistent-preview publication job was skipped. The later TXT-companion commit has its own CI run pending. Physical-device audio quality, codec/route combinations, and external-effect compatibility remain unverified.
 
 ## 8. Remaining investigation
 
 - Continue tracing selected playback/audio classes in the supplied DEX/Smali archives and record exact evidence without exporting proprietary implementation code. The complete 15-archive Smali set was re-accessed from the user's Library in this session, all ZIP integrity checks passed, and the archive census again totals 114,004 Smali class files; targeted instruction-level follow-up can continue from this verified set.
-- The earlier CI runs #347, #348, #363, #366, #367, #368 and #369 are superseded by #371. The current PR #17 remains open/draft and unmerged; CI validates the repository build/test path, not physical-device behavior or audio quality.
+- The earlier CI runs #347, #348, #363, #366, #367, #368, #369 and #371 are superseded by #372. The current PR #17 remains open/draft and unmerged; CI validates the repository build/test path, not physical-device behavior or audio quality.
 - Remaining static-analysis gaps are now narrower: exact JNI registration for the final unmatched wrappers, complete native transition/recovery control flow, effective Remote Config/player-setting values, and runtime source selection. The native binary contains intended class-registration and recovery paths, but no device trace confirms which branches execute.
 - Identify which screen families are materially missing from Spotify REA before proposing UI changes.
 - Keep static observations separate from runtime validation.
@@ -721,7 +721,7 @@ A disassembly cross-reference to the AudioTrackPlayer error messages shows one n
 - All 15 supplied Smali archives were re-accessed from the user's Library and passed ZIP integrity checks; the 114,004-class census was revalidated.
 - The decoded output package's 12 ARM64 native libraries were extracted and inspected; liborbit-jni-spotify.so was checked for ELF dependencies, MediaCodec/ANativeWindow imports, JNI registration diagnostics, audio-renderer configuration and native crossfade/recovery branches.
 - JNI declaration-to-binary cross-matching is recorded above; a complete RegisterNatives table is still not available.
-- Latest successful repository CI: run #371 on branch head `70fbf77425e31540d4e402136533a62268c1d0ba` (unit tests/debug APK passed; preview publication skipped). PR #17 is open, draft, unmerged, with 35 changed files.
+- Latest successful pre-report repository CI: run #372 on commit `b94ba0ddd927035b551d72c27e5bbd7d729ca81e` (unit tests/debug APK passed; preview publication skipped). PR #17 remains open, draft and unmerged; the TXT-companion commit is included on the same feature branch.
 - Remaining proof gaps are runtime-only: effective feature flags, service responses, active native renderer/transition path, actual retry outcomes, and physical-device audio behavior.
 
 
