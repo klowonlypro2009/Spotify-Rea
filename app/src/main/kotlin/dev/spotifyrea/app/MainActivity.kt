@@ -117,6 +117,8 @@ class MainActivity : Activity() {
     private lateinit var searchPageContent: LinearLayout
     private lateinit var searchInput: EditText
     private lateinit var searchResultsRows: LinearLayout
+    private lateinit var localSearchFilterRow: LinearLayout
+    private var selectedLocalSearchFilter: LocalSearchFilter = LocalSearchFilter.ALL
     private lateinit var browseGridPanel: LinearLayout
     private lateinit var catalogSearchPanel: LinearLayout
     private lateinit var catalogSearchRows: LinearLayout
@@ -500,6 +502,13 @@ class MainActivity : Activity() {
             ).apply { bottomMargin = dp(8) })
         }
         searchPageContent.addView(browseGridPanel)
+        localSearchFilterRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            setPadding(0, dp(12), 0, dp(2))
+        }
+        searchPageContent.addView(localSearchFilterRow)
         searchResultsRows = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -1455,16 +1464,28 @@ class MainActivity : Activity() {
         searchResultsRows.visibility = if (query.isBlank()) View.GONE else View.VISIBLE
         catalogSearchPanel.visibility = if (query.isBlank()) View.GONE else View.VISIBLE
         if (query.isBlank()) {
+            selectedLocalSearchFilter = LocalSearchFilter.ALL
+            localSearchFilterRow.visibility = View.GONE
+            localSearchFilterRow.removeAllViews()
             catalogRequestId++
             catalogSearchRows.removeAllViews()
             return
         }
 
-        val results = LocalLibraryFilter.filter(libraryStore.snapshot(), query)
+        localSearchFilterRow.visibility = View.VISIBLE
+        renderLocalSearchFilterRow()
+
+        val matchingLibrary = LocalLibraryFilter.filter(libraryStore.snapshot(), query)
+        val results = LocalSearchFilterPolicy.apply(matchingLibrary, selectedLocalSearchFilter)
         val userPlaylists = results.playlists.filter { it.id != LIKED_SONGS_PLAYLIST_ID }
         if (results.tracks.isEmpty() && userPlaylists.isEmpty()) {
+            val emptyMessage = when (selectedLocalSearchFilter) {
+                LocalSearchFilter.ALL -> "No local music found for \"$query\""
+                LocalSearchFilter.SONGS -> "No local songs found for \"$query\""
+                LocalSearchFilter.PLAYLISTS -> "No matching playlists found for \"$query\""
+            }
             searchResultsRows.addView(TextView(this).apply {
-                text = "No local music found for \"" + query + "\""
+                text = emptyMessage
                 textSize = 13f
                 setTextColor(Color.rgb(170, 170, 170))
                 setPadding(0, dp(14), 0, dp(8))
@@ -1491,6 +1512,42 @@ class MainActivity : Activity() {
                     setOnClickListener { startQueue(playlist.trackUris.map(Uri::parse)) }
                 })
             }
+        }
+    }
+
+    private fun renderLocalSearchFilterRow() {
+        if (!::localSearchFilterRow.isInitialized) return
+        localSearchFilterRow.removeAllViews()
+        LocalSearchFilter.entries.forEach { filter ->
+            val selected = filter == selectedLocalSearchFilter
+            val chip = TextView(this).apply {
+                text = filter.label
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(if (selected) Color.BLACK else Color.WHITE)
+                background = roundedBackground(
+                    if (selected) Color.rgb(30, 215, 96) else Color.rgb(43, 43, 43),
+                    dp(18)
+                )
+                setPadding(dp(14), dp(8), dp(14), dp(8))
+                isClickable = true
+                isFocusable = true
+                isSelected = selected
+                contentDescription = "${filter.label} local search results" +
+                    if (selected) ", selected" else ""
+                setOnClickListener {
+                    if (selectedLocalSearchFilter != filter) {
+                        selectedLocalSearchFilter = filter
+                        renderSearchResults()
+                    }
+                }
+            }
+            localSearchFilterRow.addView(chip, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)
+            ).apply {
+                marginEnd = dp(8)
+            })
         }
     }
 
