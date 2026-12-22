@@ -126,3 +126,7 @@ A class-wide scan of all 15 Smali archives found 861 Java/Kotlin native-method d
 ## Crossfade settings-route selection and duration units
 
 The crossfade preference adapter reads separate `crossfade_enabled` and `use_playback_settings_crossfade` Remote Config properties. The latter selects between a newer Playback Settings API path (typed boolean plus duration in milliseconds, converted from an integer seconds input) and the legacy Settings Esperanto path (separate Boolean and seconds fields). Both local property defaults are false; server values and live service results remain unknown. See the additional trace under section 5.13 of [spotify-apk-9.2.8.2987-analysis.md](spotify-apk-9.2.8.2987-analysis.md).
+
+## Oboe renderer session and route lifecycle
+
+The Oboe adapter dispatches idempotent track-created/destroyed notifications. A session-ID change while created is represented as destroy-old then create-new; pause/unpause updates play state and notifies driver listeners; unpaused playback attaches to a shared route-listener handler; route changes update a device facade and post callbacks to registered handlers; destruction detaches from route observation. This clarifies the Java-side lifecycle without proving Oboe selection or successful runtime routing. See section 5.5 of [spotify-apk-9.2.8.2987-analysis.md](spotify-apk-9.2.8.2987-analysis.md).
