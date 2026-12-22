@@ -30,6 +30,7 @@ interface CrossfadeSessionCommandInterceptor {
     fun onTraversalChanged()
     fun onPlaybackParametersRequested(parameters: PlaybackParameters)
     fun onTrackSelectionParametersRequested(parameters: TrackSelectionParameters)
+    fun onVolumeRequested(volume: Float)
 }
 
 /**
@@ -48,6 +49,7 @@ class CrossfadeSessionPlayer(initialPlayer: Player) : ForwardingSimpleBasePlayer
 
     private var releaseRequested = false
     private var commandInterceptor: CrossfadeSessionCommandInterceptor? = null
+    private var logicalVolumeProvider: (() -> Float)? = null
 
     /**
      * Installs or removes the service-owned pair command interceptor.
@@ -58,6 +60,25 @@ class CrossfadeSessionPlayer(initialPlayer: Player) : ForwardingSimpleBasePlayer
         verifyApplicationThread()
         check(!releaseRequested) { "CrossfadeSessionPlayer has already been released" }
         commandInterceptor = interceptor
+    }
+
+    /**
+     * Supplies the app's master volume separately from the per-player crossfade gains.
+     *
+     * MediaSession reads the logical volume through this provider while the concrete ExoPlayers
+     * receive masterVolume × outgoing/incomingGain. Passing null restores delegate volume reads.
+     */
+    fun setLogicalVolumeProvider(provider: (() -> Float)?) {
+        verifyApplicationThread()
+        check(!releaseRequested) { "CrossfadeSessionPlayer has already been released" }
+        logicalVolumeProvider = provider
+        invalidateState()
+    }
+
+    override fun getState(): SimpleBasePlayer.State {
+        val state = super.getState()
+        val logicalVolume = logicalVolumeProvider?.invoke() ?: return state
+        return state.buildUpon().setVolume(logicalVolume.coerceIn(0f, 1f)).build()
     }
 
     /**
@@ -169,6 +190,18 @@ class CrossfadeSessionPlayer(initialPlayer: Player) : ForwardingSimpleBasePlayer
         return super.handleSetTrackSelectionParameters(trackSelectionParameters)
     }
 
+    override fun handleSetVolume(
+        volume: Float,
+        volumeOperationType: Int
+    ): ListenableFuture<*> {
+        val interceptor = commandInterceptor ?: return super.handleSetVolume(
+            volume,
+            volumeOperationType
+        )
+        interceptor.onVolumeRequested(volume)
+        return Futures.immediateVoidFuture()
+    }
+
     /**
      * Releases the active delegate when the facade is released.
      *
@@ -178,6 +211,7 @@ class CrossfadeSessionPlayer(initialPlayer: Player) : ForwardingSimpleBasePlayer
     override fun handleRelease(): ListenableFuture<*> {
         releaseRequested = true
         commandInterceptor = null
+        logicalVolumeProvider = null
         return super.handleRelease()
     }
 }
