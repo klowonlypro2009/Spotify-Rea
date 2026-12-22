@@ -545,3 +545,8 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Extracted queue-index remapping into pure `PlaybackQueueRestorePolicy`, shared by Activity restoration and MediaSession resumption.
 - If a non-current URI is unavailable, its index is removed from the saved shuffle order while preserving the current item, position, and remaining cycle. If the saved current URI is unavailable, restoration falls back to the first available item at position zero and discards the old order so a fresh complete cycle is generated.
 - Added JVM tests for complete and partial restores, missing current versus non-current items, legacy/disabled shuffle, malformed orders, and invalid index maps. CI pending.
+
+
+## Restore-policy test expectation correction — 2026-12-22
+
+- CI run #127 (`50991446515`) compiled the new restore-policy code but one test expected the wrong remapped order for a missing non-current item. The implementation correctly filters the missing original queue index and maps the surviving order to the restored queue; the fixture expectation is corrected to `[1, 0, 2]`. Run #128 will validate the correction.

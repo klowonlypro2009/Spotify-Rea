@@ -17,7 +17,7 @@ class PlaybackQueueRestorePolicyTest {
         val plan = PlaybackQueueRestorePolicy.create(4, listOf(0, 1, 3), 1, 45_000L, true, listOf(2, 1, 0, 3))
         assertEquals(1, plan?.currentIndex)
         assertEquals(45_000L, plan?.positionMs)
-        assertArrayEquals(intArrayOf(2, 1, 0), plan?.shuffleOrder)
+        assertArrayEquals(intArrayOf(1, 0, 2), plan?.shuffleOrder)
     }
 
     @Test fun missingCurrentItemResetsPositionAndStartsFreshCycle() {
