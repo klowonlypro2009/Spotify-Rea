@@ -392,6 +392,42 @@ class CrossfadeTransitionMachineTest {
         )
     }
 
+
+    @Test
+    fun rearmingDuringOverlapReleasesTheOutgoingBoundaryHoldFirst() {
+        val machine = CrossfadeTransitionMachine()
+        val old = armReady(machine)
+        machine.onPosition(16_000L, 10L, "current-track")
+
+        assertEquals(
+            listOf(
+                CrossfadeTransitionMachine.Command.SetGains(
+                    transitionId = old,
+                    outgoing = 1f,
+                    incoming = 0f,
+                    progress = 0f
+                ),
+                CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd(
+                    old,
+                    enabled = false
+                ),
+                CrossfadeTransitionMachine.Command.CancelIncoming(old, "next-track"),
+                CrossfadeTransitionMachine.Command.PrepareIncoming(
+                    transitionId = old + 1L,
+                    mediaId = "third-track",
+                    queueIndex = 3
+                )
+            ),
+            machine.arm(
+                request = request(currentIndex = 2, nextIndex = 3),
+                queueRevision = 11L,
+                currentMediaId = "next-track",
+                nextMediaId = "third-track"
+            )
+        )
+        assertEquals(CrossfadeTransitionMachine.Phase.PREPARING, machine.snapshot.phase)
+    }
+
     @Test
     fun staleReadinessAfterCancellationCannotRestartTheTransition() {
         val machine = CrossfadeTransitionMachine()
