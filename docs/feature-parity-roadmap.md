@@ -48,7 +48,7 @@
 
 ### 3. Lyrics and song information
 
-- [x] User-imported local LRC lyrics: bounded .lrc parsing, per-local-track private storage, timestamp offsets, multiple timestamps per line, and current-line highlighting driven by Media3 playback position (CI validation pending; physical-device scroll/timing checks remain outstanding).
+- [x] User-imported local LRC lyrics: bounded .lrc parsing, per-local-track private storage, timestamp offsets, multiple timestamps per line, and current-line highlighting driven by Media3 playback position (Android CI passed in run #271; physical-device scroll/timing checks remain outstanding).
 - [ ] Provider-supplied timed lyrics and automatic metadata matching through an authorized lyrics source; no Spotify private API or lyrics scraping.
 - [ ] Word-by-word/syllable highlighting and per-character timing; the local LRC renderer currently highlights whole lines only.
 - [ ] Manual lyric offset and line/word display preference.
