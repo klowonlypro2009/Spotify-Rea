@@ -158,4 +158,4 @@ Position updates also carry the logical current media ID, not only the queue rev
 
 The facade deliberately releases only its current delegate when `release()` is called. The future service-owned pair manager must release the inactive player separately, exactly once. This keeps player ownership explicit and avoids assuming the wrapper owns both player instances. This is an isolated component; it has not replaced the service's existing single-player session.
 
-Robolectric tests cover current-item state before/after promotion, active-delegate release semantics, rejection of self-promotion, and rejection of promotion after release. They do not validate audio focus, queue mirroring, player synchronization, or audible overlap.
+Robolectric tests use a small local `SimpleBasePlayer` fake to cover current-item state before/after promotion, active-delegate release semantics, rejection of self-promotion, and rejection of promotion after release. The test harness avoids depending on Media3's full test-utils bundle. It does not validate audio focus, queue mirroring, player synchronization, or audible overlap.
