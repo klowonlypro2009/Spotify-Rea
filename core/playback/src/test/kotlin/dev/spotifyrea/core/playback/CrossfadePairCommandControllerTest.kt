@@ -205,6 +205,7 @@ class CrossfadePairCommandControllerTest {
         val pair = fixture.pair
         pair.activePlayer.setMediaItem(MediaItem.fromUri("file:///music/current.mp3"))
         pair.sessionPlayer.play()
+        pair.setOutgoingPauseAtEnd(true)
         val listener = shadowOf(fixture.audioManager).lastAudioFocusRequest.listener
         listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
         assertEquals(
