@@ -24,7 +24,7 @@ Normal pushes and pull requests run tests, assemble a debug APK, and upload a te
 - **Search and browsing:** search filenames and embedded tags, and browse by artist or album.
 - **Now Playing:** artwork, title, artist, album, progress, elapsed/total time, and playback controls.
 - **Session recovery:** save queue and playback position, and restore them when the service is recreated.
-- **External audio-effect handoff:** publish the active Android audio session to compatible effect controllers; diagnostics also displays the session ID. Device/vendor support still requires validation.
+- **External audio-effect handoff:** publish the active Android audio session to compatible effect controllers; diagnostics also displays the session ID and Media3 output-underrun signals. Device/vendor support still requires validation.
 
 ## What is not ready yet
 
