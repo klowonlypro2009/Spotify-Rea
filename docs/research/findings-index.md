@@ -101,6 +101,9 @@ The APK's media-route service, Cast configuration, Connect device/group state sc
 
 
 ## Audio-normalization sink mode selection
+The two float inputs are now traced to the serialized `MeasuredLoudness` model: one is measured true-peak, and the other is measured loudness plus an optional float from a related list entry. The optional added value's semantics remain unknown. The adapter also models max-momentary loudness, but this particular two-float sink request does not pass that field directly. See the detailed analysis subsection.
+
+
 
 The pipeline builder uses a three-state enum—DISABLED, ENABLED_NO_NORMALIZATION, ENABLED_WITH_NORMALIZATION—to select a sink-processing stage. It can construct either a native audio-sink chain or an Esperanto service-wrapper chain, depending on the separate mode inputs and dependency availability. Both paths pass two float configuration values when present; their exact semantics are not inferred. The wrapper has explicit Create/Write/Read/Flush/EOF/Destroy calls and pass-through behavior when no request ID is available. This proves client-side wiring, not live backend acceptance or a specific normalization algorithm. See the detailed subsection in [spotify-apk-9.2.8.2987-analysis.md](spotify-apk-9.2.8.2987-analysis.md).
 
