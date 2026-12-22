@@ -61,7 +61,7 @@ A separate working record covers the modified Spotify Android APK version 9.2.8.
 
 ## Spotify APK UI layout analysis
 
-The compiled XML structure and REA feature-gap comparison are recorded separately in [spotify-ui-layout-analysis.md](spotify-ui-layout-analysis.md). These files were decoded from the supplied UI-resource archive; resource IDs remain unresolved and structural evidence is not runtime screen proof.
+The compiled XML structure and REA feature-gap comparison are recorded separately in [spotify-ui-layout-analysis.md](spotify-ui-layout-analysis.md). These files were decoded from the supplied UI-resource archive. Primary IDs and most referenced layout/dimension/style names were resolved for selected layouts; remaining theme/runtime/Compose details and visual states still require device evidence.
 
 
 ## Music lyrics analysis and REA local implementation
