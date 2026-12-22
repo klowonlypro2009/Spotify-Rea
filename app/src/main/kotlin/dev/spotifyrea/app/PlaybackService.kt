@@ -1,15 +1,20 @@
 package dev.spotifyrea.app
 
 import android.net.Uri
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dev.spotifyrea.core.playback.Media3PlaybackEngine
+import dev.spotifyrea.core.playback.SleepTimerPolicy
 import java.util.concurrent.Executors
 
 class PlaybackService : MediaSessionService() {
@@ -20,6 +25,11 @@ class PlaybackService : MediaSessionService() {
     private var isShuttingDown = false
     private var hasObservedQueue = false
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val sleepTimerPreferences by lazy {
+        getSharedPreferences(SLEEP_TIMER_PREFERENCES, MODE_PRIVATE)
+    }
+    private var sleepTimerDeadlineEpochMs: Long? = null
+    private val sleepTimerRunnable = Runnable { checkSleepTimerDeadline() }
     private val metadataExecutor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "session-track-metadata").apply { isDaemon = true }
     }
@@ -42,6 +52,63 @@ class PlaybackService : MediaSessionService() {
     }
 
     private val sessionCallback = object : MediaSession.Callback {
+        @OptIn(UnstableApi::class)
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo
+        ): MediaSession.ConnectionResult {
+            val baseCommands = if (controller.isTrusted) {
+                MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+            } else {
+                MediaSession.ConnectionResult.DEFAULT_UNTRUSTED_SESSION_COMMANDS
+            }
+            val timerCommands = baseCommands.buildUpon()
+                .add(SessionCommand(ACTION_SET_SLEEP_TIMER, Bundle.EMPTY))
+                .add(SessionCommand(ACTION_CANCEL_SLEEP_TIMER, Bundle.EMPTY))
+                .add(SessionCommand(ACTION_GET_SLEEP_TIMER, Bundle.EMPTY))
+                .build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+                .setAvailableSessionCommands(timerCommands)
+                .build()
+        }
+
+        override fun onCustomCommand(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle
+        ): ListenableFuture<SessionResult> {
+            val result = when (customCommand.customAction) {
+                ACTION_SET_SLEEP_TIMER -> {
+                    val durationMs = args.getLong(EXTRA_SLEEP_TIMER_DURATION_MS, -1L)
+                    if (setSleepTimer(durationMs)) {
+                        SessionResult(
+                            SessionResult.RESULT_SUCCESS,
+                            Bundle().apply {
+                                putLong(EXTRA_SLEEP_TIMER_REMAINING_MS, currentSleepTimerRemainingMs())
+                            }
+                        )
+                    } else {
+                        SessionResult(SessionResult.RESULT_INFO_SKIPPED)
+                    }
+                }
+                ACTION_CANCEL_SLEEP_TIMER -> {
+                    cancelSleepTimer()
+                    SessionResult(SessionResult.RESULT_SUCCESS)
+                }
+                ACTION_GET_SLEEP_TIMER -> {
+                    SessionResult(
+                        SessionResult.RESULT_SUCCESS,
+                        Bundle().apply {
+                            putLong(EXTRA_SLEEP_TIMER_REMAINING_MS, currentSleepTimerRemainingMs())
+                        }
+                    )
+                }
+                else -> SessionResult(SessionResult.RESULT_INFO_SKIPPED)
+            }
+            return Futures.immediateFuture(result)
+        }
+
         override fun onPlaybackResumption(
             mediaSession: MediaSession, controller: MediaSession.ControllerInfo, isForPlayback: Boolean
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
@@ -78,11 +145,74 @@ class PlaybackService : MediaSessionService() {
         player.addListener(metadataListener)
         player.addListener(snapshotListener)
         mediaSession = MediaSession.Builder(this, player).setCallback(sessionCallback).build()
+        restoreSleepTimer()
         enrichActiveMediaItem(player.currentMediaItem)
         mainHandler.postDelayed(snapshotWriter, SNAPSHOT_INTERVAL_MS)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+
+    private fun setSleepTimer(durationMs: Long): Boolean {
+        val deadline = SleepTimerPolicy.deadline(System.currentTimeMillis(), durationMs) ?: return false
+        sleepTimerDeadlineEpochMs = deadline
+        sleepTimerPreferences.edit().putLong(KEY_SLEEP_TIMER_DEADLINE, deadline).apply()
+        scheduleSleepTimerCheck()
+        return true
+    }
+
+    private fun cancelSleepTimer() {
+        sleepTimerHandlerCleanup()
+        sleepTimerDeadlineEpochMs = null
+        sleepTimerPreferences.edit().remove(KEY_SLEEP_TIMER_DEADLINE).apply()
+    }
+
+    private fun restoreSleepTimer() {
+        val savedDeadline = sleepTimerPreferences.getLong(KEY_SLEEP_TIMER_DEADLINE, 0L)
+        if (savedDeadline <= 0L) return
+        sleepTimerDeadlineEpochMs = savedDeadline
+        scheduleSleepTimerCheck()
+    }
+
+    private fun currentSleepTimerRemainingMs(): Long {
+        val deadline = sleepTimerDeadlineEpochMs ?: return 0L
+        return SleepTimerPolicy.remainingMs(System.currentTimeMillis(), deadline)
+    }
+
+    private fun scheduleSleepTimerCheck() {
+        sleepTimerHandlerCleanup()
+        val remaining = currentSleepTimerRemainingMs()
+        if (remaining <= 0L) {
+            finishSleepTimer()
+        } else {
+            // Re-check at least once a minute so clock corrections do not leave a stale deadline.
+            mainHandler.postDelayed(sleepTimerRunnable, minOf(remaining, SLEEP_TIMER_CHECK_INTERVAL_MS))
+        }
+    }
+
+    private fun checkSleepTimerDeadline() {
+        if (sleepTimerDeadlineEpochMs == null || isShuttingDown) return
+        if (currentSleepTimerRemainingMs() <= 0L) {
+            finishSleepTimer()
+        } else {
+            scheduleSleepTimerCheck()
+        }
+    }
+
+    private fun finishSleepTimer() {
+        sleepTimerHandlerCleanup()
+        sleepTimerDeadlineEpochMs = null
+        sleepTimerPreferences.edit().remove(KEY_SLEEP_TIMER_DEADLINE).apply()
+        // Pause without clearing the media items so the user can resume the same queue later.
+        playbackEngine?.sessionPlayer?.pause()
+        mediaSession?.broadcastCustomCommand(
+            SessionCommand(ACTION_SLEEP_TIMER_FINISHED, Bundle.EMPTY),
+            Bundle.EMPTY
+        )
+    }
+
+    private fun sleepTimerHandlerCleanup() {
+        mainHandler.removeCallbacks(sleepTimerRunnable)
+    }
 
     private fun persistPlaybackSnapshot() {
         val player = playbackEngine?.sessionPlayer ?: return
@@ -132,6 +262,7 @@ class PlaybackService : MediaSessionService() {
         isShuttingDown = true
         persistPlaybackSnapshot()
         mainHandler.removeCallbacks(snapshotWriter)
+        sleepTimerHandlerCleanup()
         playbackEngine?.sessionPlayer?.removeListener(metadataListener)
         playbackEngine?.sessionPlayer?.removeListener(snapshotListener)
         metadataExecutor.shutdownNow()
@@ -145,5 +276,17 @@ class PlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 
-    private companion object { const val SNAPSHOT_INTERVAL_MS = 5_000L }
+    internal companion object {
+        const val ACTION_SET_SLEEP_TIMER = "dev.spotifyrea.action.SET_SLEEP_TIMER"
+        const val ACTION_CANCEL_SLEEP_TIMER = "dev.spotifyrea.action.CANCEL_SLEEP_TIMER"
+        const val ACTION_GET_SLEEP_TIMER = "dev.spotifyrea.action.GET_SLEEP_TIMER"
+        const val ACTION_SLEEP_TIMER_FINISHED = "dev.spotifyrea.action.SLEEP_TIMER_FINISHED"
+        const val EXTRA_SLEEP_TIMER_DURATION_MS = "sleep_timer_duration_ms"
+        const val EXTRA_SLEEP_TIMER_REMAINING_MS = "sleep_timer_remaining_ms"
+
+        private const val SNAPSHOT_INTERVAL_MS = 5_000L
+        private const val SLEEP_TIMER_PREFERENCES = "playback_sleep_timer"
+        private const val KEY_SLEEP_TIMER_DEADLINE = "deadline_epoch_ms"
+        private const val SLEEP_TIMER_CHECK_INTERVAL_MS = 60_000L
+    }
 }

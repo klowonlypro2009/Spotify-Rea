@@ -1,0 +1,123 @@
+# Orpheon feature parity roadmap
+
+**Purpose:** track a staged, independent implementation of Orpheon's user-facing capabilities in Spotify REA. This is a behavioral feature map, not a source-code port.
+
+**Reference:** [Orpheon README and feature list](https://github.com/kota-zo/Orpheon). Orpheon is GPL-3.0; Spotify REA continues to use its own implementation and assets unless the project owner explicitly approves a compatible relicensing plan. No decompiled code, DRM circumvention, private tokens, or unauthorized content sources are part of this work.
+
+## Existing Spotify REA capabilities
+
+- [x] Service-owned Media3 playback engine and MediaSession.
+- [x] Local document picker and multi-file queue.
+- [x] Play/pause/stop, previous/next, seek, shuffle and repeat off/all/one.
+- [x] Append queue without interrupting the current item.
+- [x] Queue selection, removal, reordering controls.
+- [x] Persistent local library, saved playlists and playlist editing.
+- [x] Search by filename and embedded title/artist/album tags.
+- [x] Artist and album grouping from local metadata.
+- [x] Embedded artwork in Now Playing and library.
+- [x] Queue/session restoration and media-button resumption.
+- [x] Home, Search, Library, mini-player and full player screens.
+- [x] Persistent Liked Songs collection.
+
+## Feature groups still to implement
+
+### 1. Local playback enhancements
+
+- [x] Sleep timer with service-owned countdown, presets, cancellation, and queue-preserving pause.
+- [ ] End-of-current-track timer mode.
+- [ ] Playback speed control with persistent preference.
+- [ ] Skip silence where the active decoder/player supports it.
+- [ ] 10-band equalizer with safe hardware capability checks and presets.
+- [ ] Track/stream statistics ("Stats for nerds"): codec, sample rate, channel count, bitrate where the source exposes it.
+- [ ] Crossfade for local queues with overlap handling and audio-focus safety.
+- [ ] Smart shuffle that traverses the remaining queue before starting a new cycle.
+- [ ] Queue drag-and-drop and saved queue order.
+
+### 2. Discovery and catalog metadata
+
+- [ ] Catalog search independent of playable audio sources.
+- [ ] Provider adapters for public metadata catalogs (e.g. MusicBrainz, iTunes; Deezer subject to its current API terms).
+- [ ] Dedicated artist pages and discography.
+- [ ] Dedicated album pages and track listings.
+- [ ] Catalog-to-local-file matching with explicit confidence and user override.
+- [ ] Search filters and result pagination.
+
+### 3. Lyrics and song information
+
+- [ ] Timed line-synced lyrics for local tracks where metadata matching succeeds.
+- [ ] Word-by-word timing where a source explicitly supplies word timestamps.
+- [ ] Manual lyric offset and line/word display preference.
+- [ ] Translation and romanization through selected providers.
+- [ ] Song meaning/annotation links through a supported provider; no scraping that violates provider terms.
+
+### 4. Live Radio
+
+- [ ] Optional Live Radio feature switch.
+- [ ] Radio Browser station search with HTTPS stream filtering.
+- [ ] Station details and logo attribution.
+- [ ] Favorites and recent stations stored locally.
+- [ ] Radio playback queue model distinct from finite local-file queues.
+
+### 5. Authorized offline sources
+
+- [ ] Download provider contract and user-visible source identity.
+- [ ] Offline download manager for content the user is authorized to download.
+- [ ] Pause/resume/cancel/retry with bounded storage and integrity checks.
+- [ ] Encrypted private download storage and key lifecycle.
+- [ ] Playlist-following downloads with clear deletion and quota behavior.
+- [ ] Optional on-device AAC conversion only where format/codec licensing and user intent permit.
+- [ ] No DRM circumvention and no downloads from sources that do not grant download rights.
+
+### 6. Extension ecosystem (security-sensitive)
+
+- [ ] Extension manifest and typed capability model.
+- [ ] Sandboxed runtime with strict CPU, memory, network and execution budgets.
+- [ ] Permission preview before install; deny-by-default capability grants.
+- [ ] Audio-source, lyric-source, catalog, download-source and Home-section interfaces.
+- [ ] Per-extension settings, enable/disable, source order and conflict handling.
+- [ ] Signed/versioned updates with explicit consent when permissions increase.
+- [ ] Extension logs, revocation and safe uninstall cleanup.
+- [ ] Desktop test runner and conformance tests before third-party publishing.
+
+### 7. Android and connected-device integration
+
+- [ ] Validate lock-screen and notification metadata/actions on real devices.
+- [ ] Android Auto media browsing and controls.
+- [ ] Home-screen Now Playing widget.
+- [ ] Bluetooth output route and connected headphone name where Android exposes it.
+- [ ] Wear OS controls as a later companion milestone.
+- [ ] Optional Cast/LAN output only after a supported protocol and security model are selected.
+
+### 8. Personalization and insight
+
+- [ ] Settings screen and persistent preferences.
+- [ ] AMOLED theme, accent color and contrast-safe color palettes.
+- [ ] Language selection and localized strings.
+- [ ] Data saver and battery saver behavior.
+- [ ] On-device listening history and top-track/artist/album recap.
+- [ ] Profile and account surfaces only where an actual account/provider integration exists.
+- [ ] Podcast/show browsing only where a legal metadata and playable-source integration exists.
+
+## Recommended implementation order
+
+The sequence is dependency-driven: finish local player controls before building metadata catalog and lyrics providers; define provider contracts before offline downloads and extensions; validate MediaSession and Android Auto behavior before adding companion-device surfaces.
+
+1. **Local playback enhancements** — Sleep Timer is the first implemented item. Next: end-of-track timer mode, speed, silence skipping, EQ, stats, crossfade, smart shuffle.
+2. **Catalog/discovery** — metadata providers and artist/album detail pages.
+3. **Lyrics** — track matching, synced display, offset, translation.
+4. **Live Radio** — independent station data model and streaming session.
+5. **Offline** — authorized download sources and encrypted local storage.
+6. **Extensions** — sandbox, permission/consent model, provider APIs.
+7. **Connected devices** — Auto, widget, Wear OS, cast/LAN, route details.
+8. **Personalization/recap** — settings, theme, localization, data saver, history.
+
+## Acceptance rule
+
+A feature moves to completed only after:
+- its behavior and limits are documented;
+- pure logic has automated tests where applicable;
+- build/test CI passes;
+- user-facing controls are wired to the real implementation; and
+- device-only behavior is explicitly marked pending until tested on hardware.
+
+Do not mark a feature done just because a button or screen exists.

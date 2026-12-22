@@ -41,6 +41,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import dev.spotifyrea.core.playback.QueueEditPolicy
@@ -315,13 +316,15 @@ class MainActivity : Activity() {
                         "Add to queue",
                         "Import to library",
                         "Create playlist",
-                        "Save current queue"
+                        "Save current queue",
+                        "Sleep timer"
                     )) { _, which ->
                         when (which) {
                             0 -> openAudioPicker(REQUEST_OPEN_AUDIO)
                             1 -> openAudioPicker(REQUEST_IMPORT_LIBRARY)
                             2 -> showCreatePlaylistDialog()
                             3 -> saveCurrentQueueToPlaylist()
+                            4 -> showSleepTimerDialog()
                         }
                     }.show()
             }
@@ -594,11 +597,12 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             setOnClickListener {
                 AlertDialog.Builder(this@MainActivity)
-                    .setItems(arrayOf("View queue", "Save queue to playlist", "Stop playback")) { _, which ->
+                    .setItems(arrayOf("View queue", "Save queue to playlist", "Sleep timer", "Stop playback")) { _, which ->
                         when (which) {
                             0 -> { queuePanel.visibility = View.VISIBLE; showPage("player") }
                             1 -> saveCurrentQueueToPlaylist()
-                            2 -> stopPlayback()
+                            2 -> showSleepTimerDialog()
+                            3 -> stopPlayback()
                         }
                     }.show()
             }
@@ -2153,6 +2157,65 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.WRAP_CONTENT)
         )
         libraryRows.addView(row)
+    }
+
+    private fun showSleepTimerDialog() {
+        val controller = mediaController
+        if (controller == null) {
+            Toast.makeText(this, "Playback service is not connected yet", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val choices = arrayOf(
+            "15 minutes",
+            "30 minutes",
+            "45 minutes",
+            "1 hour",
+            "90 minutes",
+            "2 hours",
+            "Cancel active timer"
+        )
+        val durationsMs = longArrayOf(
+            15L * 60_000L,
+            30L * 60_000L,
+            45L * 60_000L,
+            60L * 60_000L,
+            90L * 60_000L,
+            120L * 60_000L
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Sleep timer")
+            .setItems(choices) { _, which ->
+                val isCancel = which == choices.lastIndex
+                val action = if (isCancel) {
+                    PlaybackService.ACTION_CANCEL_SLEEP_TIMER
+                } else {
+                    PlaybackService.ACTION_SET_SLEEP_TIMER
+                }
+                val args = Bundle().apply {
+                    if (!isCancel) putLong(
+                        PlaybackService.EXTRA_SLEEP_TIMER_DURATION_MS,
+                        durationsMs[which]
+                    )
+                }
+                val command = SessionCommand(action, Bundle.EMPTY)
+                val future = controller.sendCustomCommand(command, args)
+                future.addListener({
+                    val success = runCatching {
+                        future.get().resultCode == androidx.media3.session.SessionResult.RESULT_SUCCESS
+                    }.getOrDefault(false)
+                    runOnUiThread {
+                        val message = when {
+                            !success -> "Could not update the sleep timer"
+                            isCancel -> "Sleep timer cancelled"
+                            else -> "Playback will pause in " + choices[which]
+                        }
+                        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+                    }
+                }, Executor { runnable -> runnable.run() })
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun showCreatePlaylistDialog(onCreated: ((SavedPlaylist) -> Unit)? = null) {

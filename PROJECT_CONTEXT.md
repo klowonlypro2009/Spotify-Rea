@@ -247,3 +247,19 @@ The latest capture showed the Home brand mark behind the status bar. The app tar
 
 
 The latest screenshot correction also consolidates the Home brand mark and All/Music/Playlists categories into one horizontal top strip. Add/import/playlist/queue actions are in the strip's overflow menu. This follows the visual hierarchy documented in `docs/research/orpheon-ui-analysis.md` and saves one full row of vertical space.
+
+
+## Orpheon feature implementation program — 2026-12-22
+
+The full staged feature inventory and dependency order are in `docs/feature-parity-roadmap.md`. Treat the Orpheon README as a capability reference only; Spotify REA remains an independent implementation. Preserve legal provider boundaries and no DRM circumvention.
+
+### First new feature: Sleep Timer
+
+- Service-owned, not Activity-owned, so it continues when Home/Search/Library is not visible.
+- Uses MediaSession custom commands available to the app's trusted controller.
+- Persists an epoch deadline in private app storage and restores it when PlaybackService is recreated.
+- Presets: 15, 30, 45, 60, 90 and 120 minutes.
+- Cancellation supported.
+- At expiry, pause current playback without deleting the queue or clearing the current item.
+- Pure timing policy lives in playback-core and has unit tests.
+- Physical device expiry/recreation tests remain required.

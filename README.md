@@ -57,6 +57,8 @@ The [Android CI workflow](.github/workflows/android-ci.yml) runs the same tests 
 
 ## Project documentation
 
+- [Orpheon feature-parity roadmap](docs/feature-parity-roadmap.md)
+
 - [Project continuity context](PROJECT_CONTEXT.md)
 - [Architecture and playback research](docs/architecture/)
 - [Research findings index](docs/research/findings-index.md)

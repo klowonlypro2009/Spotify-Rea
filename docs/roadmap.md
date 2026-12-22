@@ -112,3 +112,11 @@ Do not move an item to “confirmed” merely because it is plausible or typical
 - [x] Add persistent local Liked Songs using a system playlist entry in the existing versioned library snapshot.
 - [x] Tighten Home/Search/Library spacing and retain each page's independent scrolling viewport with fixed bottom navigation.
 - [ ] Validate the new screen proportions and content fit on the user's Android device.
+
+
+## Orpheon feature-parity implementation
+
+See [feature-parity-roadmap.md](feature-parity-roadmap.md) for the complete capability inventory, existing REA coverage, dependencies, safety boundaries and implementation order.
+
+- [x] First new feature: service-owned Sleep Timer with duration presets, cancel command, persistence across PlaybackService recreation, and pause without queue deletion.
+- [ ] Verify timer expiry and service recreation on a physical device.
