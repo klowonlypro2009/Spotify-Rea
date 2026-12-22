@@ -662,3 +662,13 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Public methods enforce access on the player handler looper. Service integration must call request from MediaSession play path immediately before starting playback. Both ExoPlayers must set `handleAudioFocus=false` and execute pair commands on that same looper.
 - Added Robolectric tests for granted/delayed/failed focus, reuse of request on abandon, transient interruption/regain, auto-duck behavior, stale gain after pause, and idempotent close.
 - No `PlaybackService` wiring or second player creation has been added. Android phone-call, navigation prompt, Bluetooth and API 35 foreground-service behavior still need device validation. Official guidance: https://developer.android.com/media/optimize/audio-focus.
+
+
+## Crossfade two-player ownership primitive — 2026-12-22
+
+- Created isolated branch `work/crossfade-player-pair-owner` from main commit `5b520275075ea00eacd8c5feb4058748d3500cc7`.
+- Added `CrossfadeExoPlayerPair`, which creates and owns two ExoPlayers on one explicit application looper, applies the same media/music attributes and ten-band EQ renderer factory to each, and sets `handleAudioFocus=false` on both. It exposes one `CrossfadeSessionPlayer`; active starts at volume 1 and standby at volume 0.
+- Added operations for equal-power gain application, outgoing pause-at-item-end, READY/expected-media-ID-gated incoming start, pair pause/resume, incoming cancellation, logical promotion, and clearing/resetting the outgoing player before standby reuse.
+- Pair close releases the active delegate through the logical player and releases the inactive player itself. Operations enforce the shared looper and reject use after close.
+- Added Robolectric tests for player distinction/shared looper, initial mute state, gain bounds, active-only boundary hold, standby cleanup, outgoing queue clear before boundary reset, and idempotent release.
+- Important unfinished work: no queue/shuffle synchronization, MediaSession play-command gating, metadata/snapshot handoff, transition-machine executor, or AudioManager controller wiring has been added. This is an ownership primitive only; do not connect it to `PlaybackService` or expose a setting until those behaviors are implemented and validated.
