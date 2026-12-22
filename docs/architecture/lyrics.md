@@ -27,8 +27,8 @@ The Now Playing panel also exposes per-track manual timing calibration in 250 ms
 - No automatic title/artist matching is performed.
 - Translation and romanization are not implemented.
 - Lyrics are available only for the current media URI after the user imports a matching LRC file.
-- The current renderer is inline within Now Playing, not a separate fullscreen lyrics page.
-- Physical-device tests are still needed for timing/scroll behavior, large-file responsiveness, font scaling, and activity/track transitions.
+- Lyrics are available both inline in Now Playing and in a dedicated fullscreen reader. The fullscreen reader uses a recycled ListView for large LRC files, highlights the current line, scrolls when the active line changes, and supports tapping any line to seek.
+- Physical-device tests are still needed for timing/scroll behavior in both surfaces, fullscreen large-list responsiveness, font scaling, rotation, and activity/track transitions.
 
 ## Relationship to APK research
 
