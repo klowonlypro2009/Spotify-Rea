@@ -625,3 +625,13 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - The facade's release path releases only its currently delegated player. The service-owned pair manager must release the other (standby) player separately and exactly once.
 - Added Robolectric tests using a small local `SimpleBasePlayer` fake for logical current-item handoff, active delegate release, self-promotion rejection, and promotion-after-release rejection. Only Robolectric 4.18.1 was added as a test dependency; no production runtime code or MediaSession wiring has changed yet.
 - This facade is an isolated prototype component, not an audible crossfade implementation. Audio focus, queue synchronization, command routing to both players, EQ/speed parity, clock drift and physical-device listening remain outstanding.
+
+
+## Crossfade audio-focus policy groundwork — 2026-12-22
+
+- Created isolated branch `work/crossfade-audio-focus-policy` from main commit `adc3194757d8e6d2d8117224ad2b86af71f5fe7c`.
+- Added instance-owned pure `CrossfadeAudioFocusPolicy` with phases for idle, waiting, focused and transient loss; handles granted/delayed/failed request results and gain/permanent-loss/transient-loss/duck callbacks.
+- Policy emits explicit commands to request/abandon one focus request and fan play, pause and duck state to the player pair. It does not start audio before focus is granted, preserves user intent for transient loss, and ignores stale gain after pause/permanent loss.
+- Added JVM tests for request de-duplication, delayed gain, request failure, transient resume, duck/restore, permanent loss, pause/stop, stale callbacks and re-request.
+- Platform references: https://developer.android.com/media/optimize/audio-focus and https://developer.android.com/reference/android/media/AudioFocusRequest. Media3 multi-ExoPlayer focus issue: https://github.com/androidx/media/issues/1798.
+- This remains pure policy only. No AudioManager adapter, service wiring, second ExoPlayer, or user-facing Crossfade setting has been added. The Android adapter must own one reusable AudioFocusRequest for both players and execute all group commands on their shared application looper.
