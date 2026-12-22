@@ -648,3 +648,7 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Tests cover enable-before-start sequencing and disable-before-cancelling incoming audio.
 - Integration rule: on successful promotion, the service manager must pause/clear the outgoing player's old queue before resetting its pause-at-end property and reusing it. On cancellation, preserve user intent; if outgoing already reached the end and auto-paused, resume only if logical play intent remains active. Never blindly resume after user pause or sleep-timer stop.
 - No ExoPlayer/service runtime integration is added yet.
+
+
+- Additional runtime requirement: because pause-at-end can stop normal position polling at the outgoing boundary, the service manager must listen for `PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM` and feed the final position to the transition machine to promote immediately. On successful completion, pause/clear outgoing queue before resetting its hold flag and reusing it. On cancellation, clear the hold and resume the outgoing player only if logical play intent remains true. Transient focus loss preserves the hold; permanent focus loss cancels the transition.
+- Added a regression test proving re-arming during a fade resets the outgoing boundary hold before cancelling the old standby and preparing a different next item.
