@@ -114,6 +114,46 @@ class CrossfadeExoPlayerPairTest {
         }
     }
 
+
+    @Test
+    fun outgoingPlayerIsClearedBeforeItsBoundaryHoldIsResetForReuse() {
+        val pair = CrossfadeExoPlayerPair(RuntimeEnvironment.getApplication())
+
+        try {
+            pair.standbyPlayer.setMediaItem(
+                androidx.media3.common.MediaItem.fromUri("https://example.invalid/old-outgoing.mp3")
+            )
+            pair.standbyPlayer.setPauseAtEndOfMediaItems(true)
+
+            pair.prepareOutgoingForReuse()
+
+            assertEquals(0, pair.standbyPlayer.mediaItemCount)
+            assertFalse(pair.standbyPlayer.pauseAtEndOfMediaItems)
+            assertEquals(0f, pair.standbyPlayer.volume, 0.00001f)
+        } finally {
+            pair.close()
+        }
+    }
+
+    @Test
+    fun cancelIncomingAlsoResetsStandbyBoundaryHold() {
+        val pair = CrossfadeExoPlayerPair(RuntimeEnvironment.getApplication())
+
+        try {
+            pair.standbyPlayer.setMediaItem(
+                androidx.media3.common.MediaItem.fromUri("https://example.invalid/incoming.mp3")
+            )
+            pair.standbyPlayer.setPauseAtEndOfMediaItems(true)
+
+            pair.cancelIncoming()
+
+            assertEquals(0, pair.standbyPlayer.mediaItemCount)
+            assertFalse(pair.standbyPlayer.pauseAtEndOfMediaItems)
+        } finally {
+            pair.close()
+        }
+    }
+
     @Test
     fun closeIsIdempotentAndRejectsFurtherPairOperations() {
         val pair = CrossfadeExoPlayerPair(RuntimeEnvironment.getApplication())
