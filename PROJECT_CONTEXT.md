@@ -783,3 +783,12 @@ Added clean-room output-health diagnostics based on Media3's public `AnalyticsLi
 - Five unit tests cover empty state, multiple events, unavailable timing, invalid buffer size, and reset.
 
 Interpretation: this is a callback count since the current engine instance was created, not an audible-glitch count, underrun rate, or guarantee of clean playback. It does not tune buffers, alter routing, retry playback, or persist history.
+
+
+## Playback telemetry analysis — 2026-12-22
+
+A fresh pass through the Smali event adapter `p/mxy0` identified structured event conversion for initialization start/end, stall start/end, play/pause, seek start/end, playback beacon, profile change, and playback error. The associated protobuf schemas expose contextual media, session, playback, network, format, buffering, device-state, and error fields. The inspected adapter sends completed messages to a publisher abstraction (`p/gs20`); the final network destination and retention were not verified.
+
+The native Oboe stream logger's `onOboeStreamOpened` path creates a structured event with Android API level, selected Oboe API label, hardware sample rate/format, output device type/name, and optional USB vendor/product identifiers. These fields are privacy-relevant; schema construction does not prove that a particular event was uploaded.
+
+REA deliberately does not reproduce this telemetry publisher. Its new Media3 underrun snapshot remains in memory and is delivered only to the app's diagnostics panel; no media URL, playback ID, device name, or USB identifier is added to that path.

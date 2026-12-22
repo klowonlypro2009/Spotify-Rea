@@ -43,6 +43,13 @@ The diagnostics panel displays these values under **Audio output health**. A mis
 
 The tracker is reset when the playback engine is recreated. It does not persist history to disk and does not change playback, retry policy, buffer sizes, or audio routing.
 
+
+## Privacy boundary
+
+The APK specimen's event schemas include media/session identifiers and device metadata such as output names and optional USB identifiers. The precise downstream destination and retention were not established by the inspected code paths, so those events should not be treated as harmless diagnostics.
+
+REA's new underrun path is intentionally local: the Media3 callback updates an in-memory tracker, the service returns a small snapshot through its playback-statistics command, and the app displays that snapshot. It does not serialize media URLs, playback/session identifiers, output device names, or USB identifiers into a telemetry message. The tracker is recreated with the player and is not persisted.
+
 ## Research relationship
 
 The analyzed APK contains a native AudioEffectsListener that tracks output session IDs and sends the same Android open/close control-session broadcasts when playback becomes active or paused. Its AudioTrackAdapterImpl exposes the platform session ID and routed device, and its alternate Oboe renderer maintains its own session/route state. REA independently uses Media3 and only adopts the public Android effect-session contract, not the APK's proprietary playback implementation. Static call-site tracing also found the listener being registered through the playback coordinator with AudioRenderer; both the Java AudioTrack adapter and OboeRenderer implement the shared AudioTrackAdapter interface.

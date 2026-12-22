@@ -121,6 +121,25 @@ Additional native-driver observations:
 
 The clean-room implementation mapping now uses Media3's public `AnalyticsListener.onAudioUnderrun` callback to expose output-health signals in Spotify REA. The callback provides output-buffer size, buffer duration where known for PCM, and time since the buffer was last fed. These are standard Media3 diagnostic values, not a reproduction of Spotify's native driver. They do not report the exact number of audible glitches or the overall fraction of playback affected.
 
+
+### 5.6 Playback lifecycle telemetry and Oboe stream diagnostics
+
+The inspected Smali contains an event-to-message adapter at `p/mxy0`. Its `a(Lp/ylt0;)` method branches on internal event wrapper types, creates a corresponding structured message, and hands the completed message to `p/gs20.a(...)`. The observed event families are:
+
+- `MediaPlaybackInitializationStart` and `MediaPlaybackInitializationEnd`
+- `MediaPlaybackStallStart` and `MediaPlaybackStallEnd`
+- `MediaPlaybackPlay` and `MediaPlaybackPause`
+- `MediaPlaybackSeekStart` and `MediaPlaybackSeekEnd`
+- `MediaPlaybackBeacon`
+- `MediaPlaybackProfileChange`
+- `MediaPlaybackError`
+
+The protobuf message definitions expose contextual fields such as media URL, feature identifier, playback/session identifiers, player type, media duration and position, play state, speed, volume, network state, bitrate, playback destination, streaming type, surface, sequence number, battery/power-saver state, and media/buffer type. The error schema additionally has error code, message, type, and severity fields. The stall-end schema has segment-source fields. These are schema observations; they do not establish the values populated in every event or prove a successful remote upload.
+
+A separate `OboeStreamStatsLogger` receives an Android Context and the same event-publisher abstraction. Its `onOboeStreamOpened` path constructs an `OboeStreamStats` message containing Android API level, output device type/name, hardware sample rate, hardware format, selected Oboe API label (`aaudio` or `opensles`), and USB vendor/product identifiers when available, then passes that message to `p/gs20.a(...)`.
+
+This is evidence of structured playback and output-device telemetry construction. The inspected call sites do not establish the final network destination, transport, retention, or whether every event is emitted in ordinary playback. Treat actual payload contents and device identifiers as privacy-relevant. Spotify REA adopts local playback diagnostics only; it does not reproduce this message publisher or upload media URLs, playback identifiers, device names, or USB identifiers.
+
 ## 6. Security and provenance cautions
 
 - The APK is a modified third-party package, not a clean official Spotify build.
