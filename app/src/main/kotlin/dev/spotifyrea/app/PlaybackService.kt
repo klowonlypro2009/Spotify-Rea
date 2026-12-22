@@ -328,6 +328,19 @@ class PlaybackService : MediaSessionService() {
             else -> "Media URI (${uri.scheme})"
         })
 
+        playbackEngine?.audioUnderrunSnapshot()?.let { underruns ->
+            result.putLong(STATS_AUDIO_UNDERRUN_COUNT, underruns.totalCount)
+            underruns.lastBufferSizeBytes?.let {
+                result.putInt(STATS_AUDIO_UNDERRUN_BUFFER_BYTES, it)
+            }
+            underruns.lastBufferDurationMs?.let {
+                result.putLong(STATS_AUDIO_UNDERRUN_BUFFER_MS, it)
+            }
+            underruns.lastElapsedSinceLastFeedMs?.let {
+                result.putLong(STATS_AUDIO_UNDERRUN_SINCE_FEED_MS, it)
+            }
+        }
+
         val format = runCatching { playbackEngine?.audioFormat() }.getOrNull()
         format?.let { audio ->
             audio.sampleMimeType?.let { result.putString(STATS_MIME, it) }
@@ -662,6 +675,10 @@ class PlaybackService : MediaSessionService() {
 
         private const val STATS_AVAILABLE = "stats_available"
         private const val STATS_AUDIO_SESSION_ID = "stats_audio_session_id"
+        private const val STATS_AUDIO_UNDERRUN_COUNT = "stats_audio_underrun_count"
+        private const val STATS_AUDIO_UNDERRUN_BUFFER_BYTES = "stats_audio_underrun_buffer_bytes"
+        private const val STATS_AUDIO_UNDERRUN_BUFFER_MS = "stats_audio_underrun_buffer_ms"
+        private const val STATS_AUDIO_UNDERRUN_SINCE_FEED_MS = "stats_audio_underrun_since_feed_ms"
         private const val STATS_SOURCE = "stats_source"
         private const val STATS_MIME = "stats_mime"
         private const val STATS_CONTAINER = "stats_container"
