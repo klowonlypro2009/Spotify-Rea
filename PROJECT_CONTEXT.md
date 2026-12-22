@@ -684,3 +684,12 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - No PlaybackService wiring, transition-machine execution, or audible Crossfade setting yet. Queue-revision ownership, logical metadata/snapshot handoff and device validation remain outstanding.
 
 - Queue revision contract: the service must increment the supplied generation whenever queue membership/order, shuffle mode/order, repeat mode, or the selected next traversal item changes. The next item can change without the MediaItem list changing, so treating queueRevision as list-edit-only would permit stale preloads.
+
+
+## Crossfade arm-after-prepare path — 2026-12-22
+
+- Created isolated branch `work/crossfade-arm-after-prepare` from main commit `46c215d305ebefde8e271c174b7b1366e64713ca`.
+- Current `LocalLibraryTrack` stores tags/artwork but not duration. The next item's duration may be unknown until the standby ExoPlayer is prepared.
+- Added `CrossfadeTransitionMachine.armPrepared(...)`: called after exact queue mirroring and standby reaches READY, with a request built from measured active/standby durations. It enters READY without emitting another `PrepareIncoming` command. It returns null when eligibility/window cannot be computed and rejects identical IDs, negative queue revision and replacing a still-pending transition.
+- Coordinator contract: explicitly cancel/execute old transition cleanup before replacing standby; verify the captured queue revision/current item still match when READY arrives; read measured durations; call `armPrepared`; if null, clear standby and continue normal playback. Never guess duration from file size/title/catalog.
+- Existing `arm()` remains for cases where both durations are already known. No PlaybackService wiring or audible crossfade has been introduced.
