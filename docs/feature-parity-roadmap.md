@@ -42,7 +42,7 @@
 - [x] Dedicated album detail pages with release-backed tracklists (CI run #87 passed).
 - [x] Recording detail pages with duration, ISRCs and associated release links (CI run #90 passed; manual device validation pending).
 - [ ] Catalog-to-local-file matching: read-only heuristic suggestions and explicit Play confirmation implemented (CI run #92 passed); persistent verified links, manual override and tag-write policy remain planned.
-- [ ] Search filters (local results now support All/Songs/Playlists scopes; PR #2 CI run #130 passed on main commit `56e9f8c`; advanced catalog filters and physical-device UI/accessibility validation remain planned).
+- [ ] Search filters (local results now support All/Songs/Playlists scopes; rebased PR #2 CI run #132 passed on main commit `5a35124`; advanced catalog filters and physical-device UI/accessibility validation remain planned).
 - [x] Public catalog search pagination (MusicBrainz offset pages, guarded Load more and retry, automated page-boundary tests; CI run #88 passed; manual device validation pending).
 
 ### 3. Lyrics and song information
