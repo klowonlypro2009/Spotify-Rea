@@ -307,3 +307,14 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - MainActivity refreshes its diagnostics dialog once per second only while visible and cancels polling when dismissed.
 - Decoder-reported input format, Android mixer rate and merely connected outputs are labeled separately. No Bluetooth codec or absent bitrate is invented.
 - CI verification and device-specific output-route validation remain required.
+
+
+## Feature 6 — Sleep at end of current track
+
+- Added an end-of-current-track mode to the service-owned timer.
+- Stores the target MediaItem ID in private preferences and restores it after service recreation/playback resumption.
+- Watches the current item and pauses in the media-item transition callback before the next item continues; Repeat One and state-ended cases are handled.
+- Uses a short position watcher near the end as a fallback when duration is known; if paused, it waits for playback to resume.
+- If the original item cannot be restored after service recreation, cancels the mode rather than unexpectedly pausing a different track.
+- Uses the same service-owned pause path as the duration timer and does not clear the queue.
+- CI verification and physical-device timing tests remain required.

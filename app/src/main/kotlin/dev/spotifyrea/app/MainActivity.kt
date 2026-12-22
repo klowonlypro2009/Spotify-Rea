@@ -2604,6 +2604,7 @@ class MainActivity : Activity() {
             "1 hour",
             "90 minutes",
             "2 hours",
+            "At end of current track",
             "Cancel active timer"
         )
         val durationsMs = longArrayOf(
@@ -2617,28 +2618,27 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Sleep timer")
             .setItems(choices) { _, which ->
-                val isCancel = which == choices.lastIndex
-                val action = if (isCancel) {
-                    PlaybackService.ACTION_CANCEL_SLEEP_TIMER
-                } else {
-                    PlaybackService.ACTION_SET_SLEEP_TIMER
+                val action = when (which) {
+                    7 -> PlaybackService.ACTION_CANCEL_SLEEP_TIMER
+                    6 -> PlaybackService.ACTION_SET_SLEEP_TIMER_END_OF_TRACK
+                    else -> PlaybackService.ACTION_SET_SLEEP_TIMER
                 }
                 val args = Bundle().apply {
-                    if (!isCancel) putLong(
-                        PlaybackService.EXTRA_SLEEP_TIMER_DURATION_MS,
-                        durationsMs[which]
-                    )
+                    if (which in durationsMs.indices) {
+                        putLong(PlaybackService.EXTRA_SLEEP_TIMER_DURATION_MS, durationsMs[which])
+                    }
                 }
-                val command = SessionCommand(action, Bundle.EMPTY)
-                val future = controller.sendCustomCommand(command, args)
+                val future = controller.sendCustomCommand(SessionCommand(action, Bundle.EMPTY), args)
                 future.addListener({
                     val success = runCatching {
                         future.get().resultCode == androidx.media3.session.SessionResult.RESULT_SUCCESS
                     }.getOrDefault(false)
                     runOnUiThread {
                         val message = when {
+                            !success && which == 6 -> "Choose a track before setting this timer"
                             !success -> "Could not update the sleep timer"
-                            isCancel -> "Sleep timer cancelled"
+                            which == 7 -> "Sleep timer cancelled"
+                            which == 6 -> "Playback will pause at the end of this track"
                             else -> "Playback will pause in " + choices[which]
                         }
                         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()

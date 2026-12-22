@@ -24,7 +24,7 @@
 ### 1. Local playback enhancements
 
 - [x] Sleep timer with service-owned countdown, presets, cancellation, queue-preserving pause, persisted deadline, and trusted-controller-only custom commands.
-- [ ] End-of-current-track timer mode.
+- [x] End-of-current-track timer mode with current-item identity tracking, transition/Repeat One handling and queue-preserving pause (CI verification in progress; device timing pending).
 - [x] Playback speed presets (0.5× to 2×), MediaController control, and service-persisted preference (CI run #78 passed).
 - [x] Skip silence toggle through a trusted MediaSession command, using ExoPlayer's supported local playback capability and a persisted preference (CI run #79 passed; physical-device behavior pending).
 - [x] 10-band equalizer with a PCM AudioProcessor, independent RBJ peaking filters, presets, editable bands/preamp, persisted state, and flat/off bit-preserving bypass (CI run #82 passed; physical-device audio validation pending).

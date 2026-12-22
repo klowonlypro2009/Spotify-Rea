@@ -33,7 +33,10 @@ class PlaybackService : MediaSessionService() {
         getSharedPreferences(SLEEP_TIMER_PREFERENCES, MODE_PRIVATE)
     }
     private var sleepTimerDeadlineEpochMs: Long? = null
+    private var sleepTimerEndTrackMediaId: String? = null
+    private var sleepTimerEndTrackArmedInCurrentSession = false
     private val sleepTimerRunnable = Runnable { checkSleepTimerDeadline() }
+    private val sleepTimerEndTrackRunnable = Runnable { checkSleepTimerEndTrack() }
     private val playbackPreferences by lazy {
         getSharedPreferences(PLAYBACK_PREFERENCES, MODE_PRIVATE)
     }
@@ -44,7 +47,16 @@ class PlaybackService : MediaSessionService() {
     private val resolvedMediaIds = mutableSetOf<String>()
 
     private val metadataListener = object : Player.Listener {
-        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { enrichActiveMediaItem(mediaItem) }
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            handleSleepTimerMediaTransition(mediaItem, reason)
+            enrichActiveMediaItem(mediaItem)
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_ENDED && sleepTimerEndTrackMediaId != null) {
+                if (sleepTimerEndTrackArmedInCurrentSession) finishSleepTimer() else cancelSleepTimer()
+            }
+        }
     }
     private val snapshotListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -78,6 +90,7 @@ class PlaybackService : MediaSessionService() {
                 .add(SessionCommand(ACTION_SET_SLEEP_TIMER, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_CANCEL_SLEEP_TIMER, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_GET_SLEEP_TIMER, Bundle.EMPTY))
+                .add(SessionCommand(ACTION_SET_SLEEP_TIMER_END_OF_TRACK, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_SET_SKIP_SILENCE, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_GET_PLAYBACK_STATS, Bundle.EMPTY))
                 .build()
@@ -109,6 +122,13 @@ class PlaybackService : MediaSessionService() {
                 ACTION_CANCEL_SLEEP_TIMER -> {
                     cancelSleepTimer()
                     SessionResult(SessionResult.RESULT_SUCCESS)
+                }
+                ACTION_SET_SLEEP_TIMER_END_OF_TRACK -> {
+                    if (setSleepTimerAtEndOfTrack()) {
+                        SessionResult(SessionResult.RESULT_SUCCESS)
+                    } else {
+                        SessionResult(SessionResult.RESULT_INFO_SKIPPED)
+                    }
                 }
                 ACTION_GET_SLEEP_TIMER -> {
                     SessionResult(
@@ -284,19 +304,52 @@ class PlaybackService : MediaSessionService() {
 
     private fun setSleepTimer(durationMs: Long): Boolean {
         val deadline = SleepTimerPolicy.deadline(System.currentTimeMillis(), durationMs) ?: return false
+        sleepTimerHandlerCleanup()
+        sleepTimerEndTrackMediaId = null
+        sleepTimerEndTrackArmedInCurrentSession = false
         sleepTimerDeadlineEpochMs = deadline
-        sleepTimerPreferences.edit().putLong(KEY_SLEEP_TIMER_DEADLINE, deadline).apply()
+        sleepTimerPreferences.edit()
+            .remove(KEY_SLEEP_TIMER_END_TRACK_ID)
+            .putLong(KEY_SLEEP_TIMER_DEADLINE, deadline)
+            .apply()
         scheduleSleepTimerCheck()
+        return true
+    }
+
+    private fun setSleepTimerAtEndOfTrack(): Boolean {
+        val player = playbackEngine?.sessionPlayer ?: return false
+        val mediaId = player.currentMediaItem?.mediaId?.takeIf(String::isNotBlank) ?: return false
+        sleepTimerHandlerCleanup()
+        sleepTimerDeadlineEpochMs = null
+        sleepTimerEndTrackMediaId = mediaId
+        sleepTimerEndTrackArmedInCurrentSession = true
+        sleepTimerPreferences.edit()
+            .remove(KEY_SLEEP_TIMER_DEADLINE)
+            .putString(KEY_SLEEP_TIMER_END_TRACK_ID, mediaId)
+            .apply()
+        scheduleSleepTimerEndTrackCheck()
         return true
     }
 
     private fun cancelSleepTimer() {
         sleepTimerHandlerCleanup()
         sleepTimerDeadlineEpochMs = null
-        sleepTimerPreferences.edit().remove(KEY_SLEEP_TIMER_DEADLINE).apply()
+        sleepTimerEndTrackMediaId = null
+        sleepTimerEndTrackArmedInCurrentSession = false
+        sleepTimerPreferences.edit()
+            .remove(KEY_SLEEP_TIMER_DEADLINE)
+            .remove(KEY_SLEEP_TIMER_END_TRACK_ID)
+            .apply()
     }
 
     private fun restoreSleepTimer() {
+        val endTrackId = sleepTimerPreferences.getString(KEY_SLEEP_TIMER_END_TRACK_ID, null)
+        if (!endTrackId.isNullOrBlank()) {
+            sleepTimerEndTrackMediaId = endTrackId
+            sleepTimerEndTrackArmedInCurrentSession = false
+            // Wait for MediaSession playback resumption to restore the original item.
+            return
+        }
         val savedDeadline = sleepTimerPreferences.getLong(KEY_SLEEP_TIMER_DEADLINE, 0L)
         if (savedDeadline <= 0L) return
         sleepTimerDeadlineEpochMs = savedDeadline
@@ -319,6 +372,52 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    private fun scheduleSleepTimerEndTrackCheck() {
+        mainHandler.removeCallbacks(sleepTimerEndTrackRunnable)
+        if (sleepTimerEndTrackMediaId != null) {
+            mainHandler.postDelayed(sleepTimerEndTrackRunnable, END_TRACK_CHECK_INTERVAL_MS)
+        }
+    }
+
+    private fun checkSleepTimerEndTrack() {
+        val targetId = sleepTimerEndTrackMediaId ?: return
+        if (isShuttingDown) return
+        val player = playbackEngine?.sessionPlayer ?: return
+        val current = player.currentMediaItem
+        if (current == null || current.mediaId != targetId) {
+            if (sleepTimerEndTrackArmedInCurrentSession) finishSleepTimer() else cancelSleepTimer()
+            return
+        }
+        if (player.playbackState == Player.STATE_ENDED) {
+            finishSleepTimer()
+            return
+        }
+        val durationMs = player.duration
+        if (player.isPlaying && durationMs > 0L &&
+            durationMs - player.currentPosition <= END_TRACK_FINAL_WINDOW_MS
+        ) {
+            finishSleepTimer()
+            return
+        }
+        scheduleSleepTimerEndTrackCheck()
+    }
+
+    private fun handleSleepTimerMediaTransition(mediaItem: MediaItem?, reason: Int) {
+        val targetId = sleepTimerEndTrackMediaId ?: return
+        if (mediaItem == null) return
+        if (mediaItem.mediaId == targetId) {
+            sleepTimerEndTrackArmedInCurrentSession = true
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) finishSleepTimer()
+            else scheduleSleepTimerEndTrackCheck()
+        } else if (sleepTimerEndTrackArmedInCurrentSession) {
+            // Pause in the transition callback so the following item does not continue.
+            finishSleepTimer()
+        } else {
+            // The saved track was not restored after a service recreation; don't pause a new song.
+            cancelSleepTimer()
+        }
+    }
+
     private fun checkSleepTimerDeadline() {
         if (sleepTimerDeadlineEpochMs == null || isShuttingDown) return
         if (currentSleepTimerRemainingMs() <= 0L) {
@@ -331,13 +430,19 @@ class PlaybackService : MediaSessionService() {
     private fun finishSleepTimer() {
         sleepTimerHandlerCleanup()
         sleepTimerDeadlineEpochMs = null
-        sleepTimerPreferences.edit().remove(KEY_SLEEP_TIMER_DEADLINE).apply()
+        sleepTimerEndTrackMediaId = null
+        sleepTimerEndTrackArmedInCurrentSession = false
+        sleepTimerPreferences.edit()
+            .remove(KEY_SLEEP_TIMER_DEADLINE)
+            .remove(KEY_SLEEP_TIMER_END_TRACK_ID)
+            .apply()
         // Pause without clearing the media items so the user can resume the same queue later.
         playbackEngine?.sessionPlayer?.pause()
     }
 
     private fun sleepTimerHandlerCleanup() {
         mainHandler.removeCallbacks(sleepTimerRunnable)
+        mainHandler.removeCallbacks(sleepTimerEndTrackRunnable)
     }
 
     private fun persistPlaybackSnapshot() {
@@ -406,6 +511,7 @@ class PlaybackService : MediaSessionService() {
         const val ACTION_SET_SLEEP_TIMER = "dev.spotifyrea.action.SET_SLEEP_TIMER"
         const val ACTION_CANCEL_SLEEP_TIMER = "dev.spotifyrea.action.CANCEL_SLEEP_TIMER"
         const val ACTION_GET_SLEEP_TIMER = "dev.spotifyrea.action.GET_SLEEP_TIMER"
+        const val ACTION_SET_SLEEP_TIMER_END_OF_TRACK = "dev.spotifyrea.action.SET_SLEEP_TIMER_END_OF_TRACK"
         const val EXTRA_SLEEP_TIMER_DURATION_MS = "sleep_timer_duration_ms"
         const val EXTRA_SLEEP_TIMER_REMAINING_MS = "sleep_timer_remaining_ms"
         const val ACTION_SET_SKIP_SILENCE = "dev.spotifyrea.action.SET_SKIP_SILENCE"
@@ -436,7 +542,10 @@ class PlaybackService : MediaSessionService() {
         private const val SNAPSHOT_INTERVAL_MS = 5_000L
         private const val SLEEP_TIMER_PREFERENCES = "playback_sleep_timer"
         private const val KEY_SLEEP_TIMER_DEADLINE = "deadline_epoch_ms"
+        private const val KEY_SLEEP_TIMER_END_TRACK_ID = "end_track_media_id"
         private const val SLEEP_TIMER_CHECK_INTERVAL_MS = 60_000L
+        private const val END_TRACK_CHECK_INTERVAL_MS = 250L
+        private const val END_TRACK_FINAL_WINDOW_MS = 250L
         private const val PLAYBACK_PREFERENCES = "playback_preferences"
         private const val KEY_PLAYBACK_SPEED = "playback_speed"
         private const val KEY_SKIP_SILENCE_ENABLED = "skip_silence_enabled"
