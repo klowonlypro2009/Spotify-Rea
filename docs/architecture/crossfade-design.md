@@ -261,3 +261,6 @@ Robolectric tests cover focus-gated Play/Pause routing without directly toggling
 
 
 A Robolectric regression test also verifies that promoting the logical delegate from one current media ID to another publishes exactly one `Player.Listener.onMediaItemTransition` for the incoming item. The service can therefore keep its existing session-player metadata and Sleep Timer listeners attached to the logical wrapper, provided it does not separately synthesize the same transition callback in the coordinator. This test covers the Media3 wrapper event; end-to-end Sleep Timer behavior still needs a service integration test.
+
+
+The command interceptor wraps nested Media3 queue operations with a re-entrancy guard. In particular, `handleReplaceMediaItems` may internally call add/remove handlers; the guard ensures one logical replace command emits only one `onQueueMutationRequested` callback and one queue-generation invalidation. A Robolectric regression test checks replacement of a queue item results in exactly one callback.
