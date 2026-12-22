@@ -194,3 +194,12 @@ The transition machine now emits `SetOutgoingPauseAtEnd(true)` when the fade sta
 At successful completion, `ReleaseOutgoing` is a service-manager responsibility: pause/clear the old player's queue first, then reset its pause-at-end flag before reusing it as standby. On cancellation, the executor must preserve the user's actual play/pause intent: if the outgoing player already paused at the media-item boundary, disabling the hold alone may not be sufficient; resume it only when the logical playback intent is still active. Do not blindly call play after a user pause or sleep-timer stop.
 
 JVM tests now assert that the hold is enabled before incoming playback starts (after incoming seek and before gain/start), and that it is removed before an in-flight incoming source is cancelled. The actual ExoPlayer behavior and queue transition still require Android integration/device testing.
+
+
+#### Boundary callback and outgoing-player reuse
+
+Because `pauseAtEndOfMediaItems` makes the outgoing player stop at the item boundary, the runtime must not rely only on periodic `isPlaying == true` polling to finish the fade. It should also listen for `PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM` and immediately feed the held player's final position into the transition machine, then execute promotion on the shared player looper. That logical promotion is the point where MediaSession metadata and the existing end-of-track Sleep Timer listener should observe the new item.
+
+On successful handoff, do not simply set the old player's pause-at-end property to false while its old queue is still installed. The pair manager should pause/stop and clear the old queue first, reset its pause-at-end flag, then populate it as the next standby player. On cancellation before successful handoff, restore outgoing gain and clear the boundary hold; if the player has already paused at the boundary, resume it only when the service's logical play intent is still true. Focus transient loss should pause/resume both players while keeping the hold; permanent focus loss should cancel the transition and clear the hold.
+
+Repeat One remains ineligible, so this boundary hold is never used to overlap the same item with itself.
