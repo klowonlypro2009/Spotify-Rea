@@ -87,6 +87,24 @@ class CrossfadeQueueSynchronizerTest {
         assertEquals(Player.STATE_IDLE, pair.standbyPlayer.playbackState)
     }
 
+
+    @Test
+    fun applyRejectsSnapshotWhoseNextIndexDoesNotMatchTraversal() = withPair { pair ->
+        val source = pair.activePlayer
+        source.setMediaItems(items("track-a", "track-b", "track-c"))
+        val snapshot = CrossfadeQueueSynchronizer.capture(source, queueRevision = 41L)
+        assertNotNull(snapshot)
+
+        val invalidSnapshot = snapshot!!.copy(nextIndex = 2)
+        try {
+            CrossfadeQueueSynchronizer.applyToStandby(invalidSnapshot, pair.standbyPlayer)
+        } catch (expected: IllegalArgumentException) {
+            assertEquals(0, pair.standbyPlayer.mediaItemCount)
+            return@withPair
+        }
+        throw AssertionError("The synchronizer must reject a mismatched next index")
+    }
+
     @Test
     fun repeatAllWraparoundSelectsTheSameTraversalNextItem() = withPair { pair ->
         val source = pair.activePlayer
