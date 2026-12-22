@@ -346,7 +346,8 @@ class CrossfadeTransitionCoordinator(
         checkPlayerLooper()
         if (closed) return
         when (event) {
-            CrossfadePairCommandController.Event.FOCUS_PAUSED -> {
+            CrossfadePairCommandController.Event.USER_PAUSED,
+            CrossfadePairCommandController.Event.FOCUS_TRANSIENT_LOSS -> {
                 val phase = machine.snapshot.phase
                 if (phase == CrossfadeTransitionMachine.Phase.FADING ||
                     phase == CrossfadeTransitionMachine.Phase.SEEKING
@@ -356,6 +357,8 @@ class CrossfadeTransitionCoordinator(
                     removeTick()
                 }
             }
+            CrossfadePairCommandController.Event.FOCUS_PERMANENT_LOSS ->
+                cancelTransition(resumeActiveIfEligible = false)
             CrossfadePairCommandController.Event.FOCUS_PLAYED -> {
                 if (machine.snapshot.phase == CrossfadeTransitionMachine.Phase.PAUSED) {
                     execute(machine.resume())
@@ -365,7 +368,8 @@ class CrossfadeTransitionCoordinator(
                     scheduleTickIfNeeded()
                 }
             }
-            CrossfadePairCommandController.Event.STOPPED,
+            CrossfadePairCommandController.Event.STOPPED ->
+                cancelTransition(resumeActiveIfEligible = false)
             CrossfadePairCommandController.Event.SEEKED,
             CrossfadePairCommandController.Event.QUEUE_CHANGED,
             CrossfadePairCommandController.Event.TRAVERSAL_CHANGED -> cancelTransition()
