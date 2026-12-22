@@ -276,3 +276,13 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Speed options are accessible from Home overflow and the Now Playing overflow.
 - Pure preset validation and label formatting are unit tested.
 - Do not publish a public APK automatically during feature development. GitHub Actions must continue testing/assembling and uploading temporary CI artifacts, but publish-preview now requires manual workflow_dispatch with publish_preview=true. Keep release disabled until the user explicitly requests release.
+
+
+## Feature 3 — Skip Silence
+
+- Added an ExoPlayer-only control method to `Media3PlaybackEngine`, keeping the ExoPlayer unstable API out of the Activity and generic Player abstraction.
+- PlaybackService exposes the setting as a trusted-controller-only MediaSession custom command.
+- The preference is persisted in private playback preferences and restored when the service is recreated.
+- On/Off controls are available from Home and Now Playing overflow menus.
+- This applies to REA's local ExoPlayer playback path. Do not imply all future provider/extension audio sources support silence skipping.
+- CI verification and physical-device listen testing remain required.

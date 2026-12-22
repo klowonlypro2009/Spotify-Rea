@@ -319,7 +319,8 @@ class MainActivity : Activity() {
                         "Create playlist",
                         "Save current queue",
                         "Sleep timer",
-                        "Playback speed"
+                        "Playback speed",
+                        "Skip silence"
                     )) { _, which ->
                         when (which) {
                             0 -> openAudioPicker(REQUEST_OPEN_AUDIO)
@@ -328,6 +329,7 @@ class MainActivity : Activity() {
                             3 -> saveCurrentQueueToPlaylist()
                             4 -> showSleepTimerDialog()
                             5 -> showPlaybackSpeedDialog()
+                            6 -> showSkipSilenceDialog()
                         }
                     }.show()
             }
@@ -600,13 +602,14 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             setOnClickListener {
                 AlertDialog.Builder(this@MainActivity)
-                    .setItems(arrayOf("View queue", "Save queue to playlist", "Sleep timer", "Playback speed", "Stop playback")) { _, which ->
+                    .setItems(arrayOf("View queue", "Save queue to playlist", "Sleep timer", "Playback speed", "Skip silence", "Stop playback")) { _, which ->
                         when (which) {
                             0 -> { queuePanel.visibility = View.VISIBLE; showPage("player") }
                             1 -> saveCurrentQueueToPlaylist()
                             2 -> showSleepTimerDialog()
                             3 -> showPlaybackSpeedDialog()
-                            4 -> stopPlayback()
+                            4 -> showSkipSilenceDialog()
+                            5 -> stopPlayback()
                         }
                     }.show()
             }
@@ -2161,6 +2164,44 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.WRAP_CONTENT)
         )
         libraryRows.addView(row)
+    }
+
+    private fun showSkipSilenceDialog() {
+        val controller = mediaController
+        if (controller == null) {
+            Toast.makeText(this, "Playback service is not connected yet", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val preferences = getSharedPreferences("playback_preferences", MODE_PRIVATE)
+        val isEnabled = preferences.getBoolean("skip_silence_enabled", false)
+        val options = arrayOf("Off", "On")
+        AlertDialog.Builder(this)
+            .setTitle("Skip silence")
+            .setSingleChoiceItems(options, if (isEnabled) 1 else 0) { dialog, which ->
+                val enabled = which == 1
+                val command = SessionCommand(PlaybackService.ACTION_SET_SKIP_SILENCE, Bundle.EMPTY)
+                val args = Bundle().apply {
+                    putBoolean(PlaybackService.EXTRA_SKIP_SILENCE_ENABLED, enabled)
+                }
+                val future = controller.sendCustomCommand(command, args)
+                future.addListener({
+                    val success = runCatching {
+                        future.get().resultCode == androidx.media3.session.SessionResult.RESULT_SUCCESS
+                    }.getOrDefault(false)
+                    runOnUiThread {
+                        val message = when {
+                            !success -> "Could not change skip silence"
+                            enabled -> "Skip silence enabled"
+                            else -> "Skip silence disabled"
+                        }
+                        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+                    }
+                }, Executor { runnable -> runnable.run() })
+                dialog.dismiss()
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun showPlaybackSpeedDialog() {

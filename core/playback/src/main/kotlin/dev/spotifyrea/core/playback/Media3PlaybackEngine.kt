@@ -7,6 +7,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 
 /**
@@ -112,6 +113,23 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
         checkActive()
         require(positionMs >= 0L) { "positionMs must not be negative" }
         player.seekTo(positionMs)
+    }
+
+    /**
+     * ExoPlayer's silence skipper is deliberately exposed through the engine,
+     * not through the generic Player interface, because it is an ExoPlayer-only
+     * unstable capability in the pinned Media3 version.
+     */
+    @OptIn(UnstableApi::class)
+    fun setSkipSilenceEnabled(enabled: Boolean) {
+        checkActive()
+        player.setSkipSilenceEnabled(enabled)
+    }
+
+    @OptIn(UnstableApi::class)
+    fun isSkipSilenceEnabled(): Boolean {
+        checkActive()
+        return player.skipSilenceEnabled
     }
 
     fun stop() {
