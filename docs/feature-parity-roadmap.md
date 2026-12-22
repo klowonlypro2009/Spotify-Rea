@@ -32,8 +32,8 @@
 - [x] Optional next-track playlist preloading using Media3 1.11.1 (off by default, persisted in Playback settings, three-second target, disabled for empty/single-item queues and Repeat One; uses the active queue/shuffle/repeat traversal; CI PR run #135 passed; device latency and resource validation remain pending). This reduces start gaps but is not crossfade.
 - [ ] Crossfade for local queues with overlap handling and audio-focus safety (design spike, pure `CrossfadePolicy` logic, and boundary tests are implemented; CI runs #123, #124 and #126 passed; PR #1 merged; dual-player audio integration and device validation remain pending).
 - [x] Smart shuffle: service-owned randomized cycle anchored at the current item, with every other queue entry visited once before wrap; Media3 forward/backward traversal and snapshot v2 restoration tests pass CI runs #116 and #120 (physical-device traversal/queue-edit validation pending).
-- [x] Queue drag-and-drop with guarded drop indexes and existing arrow controls retained (CI run #96 passed). Queue order and current index are written by the service playback snapshot on player events and restored through MediaSession resumption; snapshot round-trip and malformed-state tests cover ordering and validation. Manual device validation remains pending.
-- [x] Queue row **Play next** action, resolving the captured row against the live queue and placing it immediately after the current item; disabled with shuffle to avoid an ambiguous order (Android CI run #275 passed; device validation remains pending).
+- [x] Queue drag-and-drop, title selection, move-up/down, Play Next, and removal resolve captured rows against the live queue by media ID; guarded drop targets and shuffle restrictions prevent stale-index edits. Android CI run #280 passed; external-controller race/device validation remains pending. Queue order and current index are still persisted/restored through the service playback snapshot and MediaSession resumption.
+- [x] Queue row **Play Next** action places a selected track immediately after the current item, preserves the current playback item, and is disabled when shuffle is active. Android CI run #280 passed; physical-device validation remains pending.
 
 ### 2. Discovery and catalog metadata
 
@@ -49,7 +49,7 @@
 
 ### 3. Lyrics and song information
 
-- [x] User-imported local LRC lyrics: bounded .lrc parsing, per-local-track private storage, timestamp offsets, multiple timestamps per line, and current-line highlighting driven by Media3 playback position (Android CI run #275 passed with the module integration; physical-device scroll/timing checks remain outstanding).
+- [x] User-imported local LRC lyrics: bounded parsing, private per-track storage, timestamp offsets, current-line highlighting, and tap-to-seek. Filename lookup and import run off the UI thread; only a temporary source-document read grant is used. Android CI run #285 passed; physical-device scroll/timing and provider checks remain outstanding.
 - [ ] Provider-supplied timed lyrics and automatic metadata matching through an authorized lyrics source; no Spotify private API or lyrics scraping.
 - [ ] Word-by-word/syllable highlighting and per-character timing; the local LRC renderer currently highlights whole lines only.
 - [ ] Manual lyric offset and line/word display preference.
