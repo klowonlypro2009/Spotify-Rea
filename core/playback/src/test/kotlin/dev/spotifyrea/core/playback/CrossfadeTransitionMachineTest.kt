@@ -439,6 +439,40 @@ class CrossfadeTransitionMachineTest {
     }
 
     @Test
+    fun repeatedSeekMisalignmentCancelsAfterTheBoundedRetryCount() {
+        val machine = CrossfadeTransitionMachine()
+        val id = machine.armPrepared(
+            request(), 10L, "current-track", "next-track"
+        )!!
+        var seek = machine.onPosition(16_000L, 10L, "current-track")
+            .single { it is CrossfadeTransitionMachine.Command.SeekIncoming }
+            as CrossfadeTransitionMachine.Command.SeekIncoming
+
+        repeat(2) {
+            val nextSeek = machine.onIncomingSeekCompleted(
+                id, seek.seekRequestId, "next-track", 10L,
+                "current-track", incomingPositionMs = 1_000L, activePositionMs = 16_000L
+            ).single() as CrossfadeTransitionMachine.Command.SeekIncoming
+            seek = nextSeek
+        }
+
+        assertEquals(
+            listOf(
+                CrossfadeTransitionMachine.Command.SetGains(
+                    id, outgoing = 1f, incoming = 0f, progress = 0f
+                ),
+                CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd(id, enabled = false),
+                CrossfadeTransitionMachine.Command.CancelIncoming(id, "next-track")
+            ),
+            machine.onIncomingSeekCompleted(
+                id, seek.seekRequestId, "next-track", 10L,
+                "current-track", incomingPositionMs = 1_000L, activePositionMs = 16_000L
+            )
+        )
+        assertEquals(CrossfadeTransitionMachine.Phase.IDLE, machine.snapshot.phase)
+    }
+
+    @Test
     fun seekAlignmentWithinToleranceStartsAtTheCurrentOutgoingProgress() {
         val machine = CrossfadeTransitionMachine()
         val id = machine.armPrepared(
