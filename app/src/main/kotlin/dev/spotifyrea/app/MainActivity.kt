@@ -2950,7 +2950,7 @@ class MainActivity : Activity() {
                     currentLyricsTrackUri = trackUri
                     currentLyrics = parsed
                     renderedLyricsIndex = Int.MIN_VALUE
-                    lyricsStatusText.text = "Synced lyrics • ${parsed.lines.size} lines"
+                    lyricsStatusText.text = "Synced lyrics • ${parsed.lines.size} lines • tap a line to seek"
                     mediaController?.let(::updateLyricsPosition)
                     Toast.makeText(this, "Lyrics saved for this track", Toast.LENGTH_SHORT).show()
                 }.onFailure { error ->
@@ -4456,7 +4456,7 @@ class MainActivity : Activity() {
                     return@runOnUiThread
                 }
                 currentLyrics = parsed
-                lyricsStatusText.text = "Synced lyrics • ${parsed.lines.size} lines"
+                lyricsStatusText.text = "Synced lyrics • ${parsed.lines.size} lines • tap a line to seek"
                 mediaController?.let(::updateLyricsPosition)
             }
         }
@@ -4492,10 +4492,14 @@ class MainActivity : Activity() {
                     else Color.rgb(170, 170, 170)
                 )
                 setPadding(dp(8), dp(7), dp(8), dp(7))
-                contentDescription = if (index == currentIndex) {
-                    "Current lyric: ${line.text}"
-                } else {
-                    line.text
+                isClickable = true
+                isFocusable = true
+                contentDescription = "Seek to ${formatTime(line.timestampMs)}: ${line.text}"
+                setOnClickListener {
+                    val active = mediaController ?: return@setOnClickListener
+                    if (active.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) {
+                        active.seekTo(line.timestampMs)
+                    }
                 }
             }, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
