@@ -242,6 +242,14 @@ The inspected evidence does not establish the consumer of the native PCM callbac
 - Separate dependency loaders reference names such as `crashlytics`, `image_processing_util_jni`, `surface_util_jni`, `androidx.graphics.path`, `rootChecker`, and Rive's native loader. These are dependency/JNI load call sites, not proof that each library is a core playback component or that every path executes in ordinary playback.
 - The modified specimen also contains an LSPatch `AppComponentFactory` path that resolves files below `assets/lspatch/so/` and calls `System.load` on the resolved path. This is the injected framework's asset-loader path and is not a Spotify REA implementation target.
 
+The loader's owner/state contract is visible in adjacent Smali:
+- Dependency-injection factory `p/g2s` constructs `p/nzu0` with a `Random` instance and an event/logger dependency. The holder maintains a four-value ABI allowlist (`arm64-v8a`, `x86_64`, `armeabi-v7a`, `x86`) and a ReactiveX `BehaviorSubject` initialized to `NOT_LOADED`.
+- The status enum has four explicit values: `NOT_LOADED`, `LOADING`, `LOADED`, and `FAILED_TO_LOAD`. The load coroutine publishes LOADING before trying the standard loader, publishes LOADED after standard loading or a successful fallback, and publishes FAILED_TO_LOAD before propagating a final ReLinker exception.
+- On the standard `System.loadLibrary` failure path, the code checks the device's `Build.SUPPORTED_ABIS` against the configured list and attempts APK-resource extraction for the matching ABI path. If all matching resource extractions fail, it invokes the ReLinker helper. The supplied APK's packaged base-library inventory is nevertheless arm64-v8a only, so the wider loader allowlist does not prove this specimen contains x86 or 32-bit payloads.
+- After a successful manual extraction, the success diagnostic is sampled using `Random.nextFloat()` and a 0.99 threshold. This gates the diagnostic message only; it does not gate whether fallback loading is attempted.
+
+This adds a concrete lifecycle/status model for the loader without proving that every downstream native module is initialized by the same library or that the load succeeded on a real device.
+
 The original archived APK ZIP directory was subsequently inspected directly (metadata only; no native library was executed or extracted). It contains 4,643 entries with 4,643 unique entry names and no duplicate paths. The outer APK contains 13 `.so` entries in total, separated as follows:
 - **12 base APK libraries**, all under `lib/arm64-v8a/`: `libandroidx.graphics.path.so`, `libc++_shared.so`, `libcomScore.so`, `libcrashlytics-common.so`, `libcrashlytics-handler.so`, `libcrashlytics-trampoline.so`, `libcrashlytics.so`, `libimage_processing_util_jni.so`, `liborbit-jni-spotify.so`, `librive-android.so`, `librootChecker.so`, and `libsurface_util_jni.so`.
 - **1 injected framework library** under `assets/lspatch/so/arm64-v8a/`: `liblspatch.so`.
