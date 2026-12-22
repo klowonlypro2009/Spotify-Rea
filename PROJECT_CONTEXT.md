@@ -598,3 +598,12 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - It provides a protected `setPlayer` delegate-swap API, migrates its listener from the old player to the new one, checks for identical application loopers, and invalidates wrapper state. This is the preferred candidate for a MediaSession-facing logical Player in a dual-player prototype.
 - Important constraints: both ExoPlayers must share the same looper; a subclass should expose only service-controlled promotion; the service must release both players because the base release handler only releases the current delegate; and the standby queue/repeat/shuffle/playback parameters must be synchronized before promotion.
 - The wrapper alone does not coordinate commands to both players during overlap, audio focus, clock drift, EQ/speed, metadata/snapshot timing, or sleep-timer semantics. No dual-player runtime code has been added.
+
+
+## Crossfade transition state machine groundwork — 2026-12-22
+
+- Created isolated branch `work/crossfade-transition-machine` from main commit `86effd159fb508b59322afd31a4ba7df7b644c56`.
+- Added `CrossfadeTransitionMachine`, a pure Kotlin coordinator contract that emits prepare/start/gain/pause/resume/promote/release/cancel commands. It uses the existing `CrossfadePolicy` eligibility/window calculation and `CrossfadeGainPolicy` equal-power gain curve.
+- The state machine gates overlap on readiness and window-start position, validates transition IDs and queue revision on async readiness/position callbacks, preserves gains through pause/resume, and cancels stale incoming audio on queue changes, backwards seek, explicit cancellation, or re-arm.
+- Added JVM tests for the lifecycle, traversal index, readiness, start/midpoint/end, duplicate completion, pause/resume, stale callbacks, queue mutation, seek cancellation, explicit cancellation, and re-arming.
+- This is a command-producing pure policy. It does not create or control ExoPlayers, synchronize clocks/positions, own audio focus, or change the service's single-player MediaSession path. The real dual-player coordinator remains unimplemented.
