@@ -165,6 +165,7 @@ class MainActivity : Activity() {
     private var currentLyrics: ParsedLyrics? = null
     private var currentLyricsTrackUri: String? = null
     private var renderedLyricsIndex: Int = Int.MIN_VALUE
+    private var lyricsRequestId: Long = 0L
     private val lyricsExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "local-lyrics").apply { isDaemon = true }
     }
@@ -2914,6 +2915,7 @@ class MainActivity : Activity() {
             // The imported text is copied into private storage, so a temporary grant is enough.
         }
 
+        val requestId = ++lyricsRequestId
         lyricsStatusText.text = "Importing synced lyrics…"
         lyricsExecutor.execute {
             val result = runCatching {
@@ -2937,7 +2939,7 @@ class MainActivity : Activity() {
                 parsed
             }
             runOnUiThread {
-                if (isFinishing || isDestroyed ||
+                if (isFinishing || isDestroyed || lyricsRequestId != requestId ||
                     mediaController?.currentMediaItem?.localConfiguration?.uri?.toString() != trackUri
                 ) return@runOnUiThread
 
@@ -4417,6 +4419,7 @@ class MainActivity : Activity() {
         if (currentLyricsTrackUri == trackUri) return
 
         currentLyricsTrackUri = trackUri
+        val requestId = ++lyricsRequestId
         currentLyrics = null
         renderedLyricsIndex = Int.MIN_VALUE
         lyricsLinesContainer.removeAllViews()
@@ -4434,7 +4437,10 @@ class MainActivity : Activity() {
                 runCatching { LrcParser.parse(text) }.getOrNull()
             }
             runOnUiThread {
-                if (isFinishing || isDestroyed || currentLyricsTrackUri != trackUri) return@runOnUiThread
+                if (isFinishing || isDestroyed ||
+                    lyricsRequestId != requestId ||
+                    currentLyricsTrackUri != trackUri
+                ) return@runOnUiThread
                 if (parsed == null) {
                     lyricsStatusText.text = if (source == null) {
                         "No synced lyrics saved for this track."
