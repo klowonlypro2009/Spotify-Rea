@@ -73,7 +73,7 @@ class CrossfadeSessionPlayerTest {
 
 
     @Test
-    fun delegatePromotionPublishesOneLogicalMediaItemTransition() {
+    fun delegatePromotionUpdatesCurrentItemWithoutSynthesizingMediaItemTransition() {
         val outgoing = testPlayer("outgoing")
         val incoming = testPlayer("incoming")
         val sessionPlayer = CrossfadeSessionPlayer(outgoing)
@@ -87,7 +87,10 @@ class CrossfadeSessionPlayerTest {
 
         sessionPlayer.promoteTo(incoming)
 
-        assertEquals(listOf("incoming"), transitions)
+        assertEquals("incoming", sessionPlayer.currentMediaItem?.mediaId)
+        // Media3's delegate swap changes the logical item state but doesn't emit this event.
+        // The service coordinator must explicitly publish its one logical handoff callback.
+        assertTrue(transitions.isEmpty())
         sessionPlayer.release()
         outgoing.release()
     }
