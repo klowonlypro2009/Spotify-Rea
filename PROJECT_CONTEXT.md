@@ -449,3 +449,11 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Responsive Now Playing artwork sizing: CI run #106 passed.
 - These successes cover automated tests/build only. Device screenshot, narrow-display, accessibility, large-library and install validation are still outstanding.
 - Queue-order persistence is already implemented by `PlaybackSnapshot` / `PlaybackSnapshotCodec` and MediaSession resumption; it is not an unfinished feature. Validate it on a physical device after dragging items and restarting the service.
+
+
+## Now Playing vertical balance refinement — 2026-12-22
+
+- Replaced the fixed 8dp artwork top margin with a height-aware 16/24/28dp spacing policy, moving the cover lower on normal and tall displays while keeping compact windows tighter.
+- Replaced the 40%-height cap and forced 160dp minimum with a 36%-height cap and no artificial minimum, so short or split-screen windows can shrink the artwork instead of forcing it beyond the available layout.
+- Added pure Kotlin policy tests for display-height caps, content-width caps, compact layouts, and spacing thresholds.
+- Automated CI and physical-device screenshot checks are pending for this refinement; do not claim visual parity until screenshots are compared on hardware.

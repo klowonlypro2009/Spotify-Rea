@@ -51,6 +51,7 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import dev.spotifyrea.core.playback.QueueEditPolicy
+import dev.spotifyrea.core.playback.NowPlayingLayoutPolicy
 import dev.spotifyrea.core.playback.QueueSummary
 import dev.spotifyrea.core.playback.PlaybackSpeedPolicy
 import dev.spotifyrea.core.playback.EqualizerBands
@@ -883,16 +884,18 @@ class MainActivity : Activity() {
                 intArrayOf(Color.rgb(30, 74, 54), Color.rgb(18, 35, 29), Color.rgb(12, 12, 12))
             )
             setPadding(dp(16), dp(8), dp(16), dp(12))
-            val widthBasedArtwork = (
-                resources.displayMetrics.widthPixels - pagePadding * 2 - dp(32)
-            ).coerceAtLeast(dp(180))
-            val heightBasedArtwork = (
-                resources.displayMetrics.heightPixels * 0.40f
-            ).toInt().coerceAtLeast(dp(160))
-            val artworkSize = minOf(dp(310), widthBasedArtwork, heightBasedArtwork)
+            val displayMetrics = resources.displayMetrics
+            val density = displayMetrics.density.coerceAtLeast(0.1f)
+            val availableWidthDp = (
+                (displayMetrics.widthPixels - pagePadding * 2 - dp(32)) / density
+            ).toInt().coerceAtLeast(1)
+            val displayHeightDp = (displayMetrics.heightPixels / density).toInt().coerceAtLeast(1)
+            val artworkSize = dp(
+                NowPlayingLayoutPolicy.artworkSizeDp(availableWidthDp, displayHeightDp)
+            )
             addView(artworkView, LinearLayout.LayoutParams(artworkSize, artworkSize).apply {
                 gravity = Gravity.CENTER
-                topMargin = dp(8)
+                topMargin = dp(NowPlayingLayoutPolicy.artworkTopMarginDp(displayHeightDp))
                 bottomMargin = dp(10)
             })
             addView(selectedAudioText, LinearLayout.LayoutParams(
