@@ -46,6 +46,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import dev.spotifyrea.core.playback.QueueEditPolicy
 import dev.spotifyrea.core.playback.QueueSummary
+import dev.spotifyrea.core.playback.PlaybackSpeedPolicy
 import java.util.Locale
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors

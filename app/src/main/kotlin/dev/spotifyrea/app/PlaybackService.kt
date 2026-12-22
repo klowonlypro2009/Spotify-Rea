@@ -16,6 +16,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dev.spotifyrea.core.playback.Media3PlaybackEngine
 import dev.spotifyrea.core.playback.SleepTimerPolicy
+import dev.spotifyrea.core.playback.PlaybackSpeedPolicy
 import java.util.concurrent.Executors
 
 class PlaybackService : MediaSessionService() {
