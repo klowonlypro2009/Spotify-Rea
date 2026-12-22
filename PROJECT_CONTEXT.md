@@ -757,7 +757,7 @@ A clean-room equivalent Android integration was added to the existing feature br
 
 - Added `AudioEffectSessionPolicy` in `:core:playback`. It emits OPEN/CLOSE actions only for a positive session ID while playback is active, closes the old session before replacing it, ignores duplicate events, and closes idempotently during teardown.
 - Added seven JUnit tests covering delayed ID arrival, pause/resume, session replacement, invalid IDs, idempotent teardown, and duplicate callbacks.
-- Wired `PlaybackService` to Media3 `Player.Listener.onAudioSessionIdChanged` and `onIsPlayingChanged`. The service sends Android AudioEffect open/close broadcasts with the app package and session ID; OPEN also specifies music content type. Broadcast exceptions are isolated from playback.
+- Wired `PlaybackService` to Media3 `Player.Listener.onAudioSessionIdChanged`, `onPlaybackStateChanged`, and `onPlayWhenReadyChanged`. The service opens the Android AudioEffect control session once a positive session ID is available and playback has been requested outside IDLE/ENDED states, so it stays open during buffering and can prepare before audio starts. Pause, stop, end, session replacement, and teardown close the appropriate session. OPEN includes music content type; broadcast exceptions are isolated from playback.
 - Added `docs/architecture/audio-output.md` to explain the boundary between external effect controllers and REA's own ten-band PCM equalizer.
 - Added the current positive audio-session ID to the playback-statistics bundle and exposed it as a row in the diagnostics panel so device validation can verify whether Media3 has supplied a session identifier.
 
