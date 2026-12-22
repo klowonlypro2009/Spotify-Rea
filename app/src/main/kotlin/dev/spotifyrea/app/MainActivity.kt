@@ -3485,6 +3485,21 @@ class MainActivity : Activity() {
                 "Equalizer" to if (bundle.getBoolean("stats_equalizer_enabled")) "On" else "Off"
             ))
 
+            val outputHealthRows = mutableListOf<Pair<String, String>>()
+            if (bundle.containsKey("stats_audio_underrun_count")) {
+                outputHealthRows += "Underrun events" to bundle.getLong("stats_audio_underrun_count").toString()
+            }
+            if (bundle.containsKey("stats_audio_underrun_buffer_bytes")) {
+                outputHealthRows += "Last output buffer" to bundle.getInt("stats_audio_underrun_buffer_bytes").toString() + " bytes"
+            }
+            if (bundle.containsKey("stats_audio_underrun_buffer_ms")) {
+                outputHealthRows += "Last buffer duration" to bundle.getLong("stats_audio_underrun_buffer_ms").toString() + " ms"
+            }
+            if (bundle.containsKey("stats_audio_underrun_since_feed_ms")) {
+                outputHealthRows += "Last time since feed" to bundle.getLong("stats_audio_underrun_since_feed_ms").toString() + " ms"
+            }
+            addSection("Audio output health", outputHealthRows)
+
             val outputRows = mutableListOf<Pair<String, String>>()
             if (bundle.containsKey("stats_audio_session_id")) {
                 outputRows += "Audio session ID" to bundle.getInt("stats_audio_session_id").toString()
