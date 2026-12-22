@@ -127,9 +127,13 @@ class CrossfadePairCommandController(
      * This prevents cancellation from stranding playback at the outgoing boundary without
      * restarting after a user pause, Stop, or transient/permanent focus loss.
      */
-    fun cancelStandbyAndBoundary(resumeActiveIfEligible: Boolean = true) {
+    fun cancelStandbyAndBoundary(
+        resumeActiveIfEligible: Boolean = true,
+        boundaryWasReachedBeforeClear: Boolean? = null
+    ) {
         checkActiveAndPlayerLooper()
-        val boundaryWasReached = pair.setOutgoingPauseAtEnd(false)
+        val boundaryWasReached =
+            boundaryWasReachedBeforeClear ?: pair.setOutgoingPauseAtEnd(false)
         pair.setGains(outgoing = 1f, incoming = 0f)
         pair.cancelIncoming()
 
