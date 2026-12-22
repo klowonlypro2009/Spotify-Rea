@@ -223,6 +223,18 @@ Additional static traces across the supplied Smali archives refine the native-ou
 - `UsbMixerPreference` exists but its inspected `getEnabled()` always returns false and `setEnabled()` is empty. Its embedded message says automatic USB mixer support requires an internal build. No call site referencing this class was found in the supplied Smali archives, so this specimen does not establish an enabled user-facing USB-mixer preference.
 - `MediaCodecFileDecompressor` is an auxiliary class that opens a URI/path with `MediaExtractor`, selects an audio MIME track, creates a `MediaCodec` decoder, exposes format fields (MIME, duration, sample rate, channel count), forwards output buffers to a native callback, and supports seek/flush/destroy operations. No direct Java/Smali call site referencing this class was found in the 15 supplied Smali archives; its runtime reachability and product purpose remain unverified.
 
+### Auxiliary MediaCodec file-decompression class (reachability unresolved)
+
+A focused cross-archive reference scan of all 15 supplied Smali ZIPs identified the complete `com.spotify.playbacknative.MediaCodecFileDecompressor` class family in `smali_classes3`, but found no reference to its outer-class descriptor or fully qualified class name in any other Smali file. This is a negative static-reference result, not proof that the class is dead: reflection, JNI registration, generated code, or runtime-loaded components could still reach it.
+
+The class itself exposes an auxiliary decode pipeline:
+- `open(String)` creates a `MediaExtractor`, accepts either a URI string or (when an injected Context is available) a `content://` URI, scans tracks for the first `audio/*` MIME type, selects that track, creates a decoder through an injectable `MediaCodecFactory`, and configures it without a rendering Surface.
+- The decode loop uses MediaCodec input/output buffers and reports decoded output through a private native `onOutputBuffer(ByteBuffer, int, int, boolean)` callback. A `NativeWrapper` is injected separately, and the object stores a native handle (`nThis`).
+- It exposes output-format metadata including channel count, duration, MIME type, and sample rate; `seekToUs` seeks the extractor and flushes an executing codec; `destroy` stops/releases the codec and releases the extractor.
+- Factory injection for MediaExtractor, MediaCodec, and the native wrapper makes the class independently testable/configurable in principle, but no test or runtime execution was available in this specimen review.
+
+The inspected evidence does not establish the consumer of the native PCM callback, the native wrapper's downstream purpose, the supported input formats, whether the class is active in this APK, or whether it participates in ordinary music playback. Do not describe it as a verified playback decoder or audio-analysis feature without a caller/reachability trace. No implementation code was copied.
+ 
 ### Native library loading paths (static evidence)
 
 - The `p/c2` loader explicitly attempts `System.loadLibrary("orbit-jni-spotify")` and records an `orbit_library_load` event. After an `UnsatisfiedLinkError`, it iterates the device's `Build.SUPPORTED_ABIS` against a configured ABI list, resolves `/lib/<abi>/liborbit-jni-spotify.so` as an APK resource, extracts it to an app-accessible file, and loads the absolute path with `System.load`. If this fallback extraction also fails, the code attempts a ReLinker-based fallback (`p/r5u0`).
