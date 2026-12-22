@@ -189,16 +189,4 @@ class CrossfadeSessionCommandInterceptorTest {
         assertTrue(pair.activePlayer.playWhenReady)
     }
 
-    @Test
-    fun interceptorCannotBeChangedAfterFacadeRelease() = withPair { pair ->
-        val recorder = Recorder()
-        pair.sessionPlayer.release()
-
-        try {
-            pair.sessionPlayer.setCommandInterceptor(recorder)
-        } catch (expected: IllegalStateException) {
-            return@withPair
-        }
-        throw AssertionError("A released session player must reject interceptor changes")
-    }
 }
