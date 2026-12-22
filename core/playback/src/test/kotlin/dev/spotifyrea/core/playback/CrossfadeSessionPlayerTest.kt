@@ -27,12 +27,12 @@ class CrossfadeSessionPlayerTest {
         var released = false
             private set
 
-        private val playerState = State.Builder()
+        private val playerState = SimpleBasePlayer.State.Builder()
             .setAvailableCommands(Player.Commands.Builder().addAllCommands().build())
             .setPlaybackState(Player.STATE_READY)
             .setPlaylist(
                 listOf(
-                    MediaItemData.Builder(mediaItem.mediaId)
+                    SimpleBasePlayer.MediaItemData.Builder(mediaItem.mediaId)
                         .setMediaItem(mediaItem)
                         .build()
                 )
@@ -40,7 +40,7 @@ class CrossfadeSessionPlayerTest {
             .setCurrentMediaItemIndex(0)
             .build()
 
-        override fun getState(): State = playerState
+        override fun getState(): SimpleBasePlayer.State = playerState
 
         override fun handleRelease(): ListenableFuture<*> {
             released = true
