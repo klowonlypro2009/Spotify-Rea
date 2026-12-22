@@ -65,7 +65,7 @@ This establishes that the two methods are invoked from this activity's startup p
 
 ### 5.2 DialogoManager
 
-The custom `DialogoManager` is implemented with Android views constructed in code rather than a conventional resource layout. Its strings and methods indicate a branded promotional dialog with channel rows, buttons such as “All Channels”, “Read More”, “Don't show again”, “Close”, and “Join Now”, plus animated button styling.
+The custom `DialogoManager` is implemented with Android views constructed in code rather than a conventional resource layout. Its startup method reads the `DialogPrefs` SharedPreferences file and the `dont_show_again` boolean; when the flag is false, it calls the main-dialog builder. Its strings and methods indicate a branded promotional dialog with channel rows, buttons such as “All Channels”, “Read More”, “Don't show again”, “Close”, and “Join Now”, plus animated button styling.
 
 The dialog contains claims about premium access, ad-free playback, and disabled checks. These are promotional text claims, not proof that the advertised capabilities work or are safe. The module also includes Telegram destinations. Spotify REA should not reproduce this third-party promotion, its branding, or its destinations.
 
