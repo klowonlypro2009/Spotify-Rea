@@ -40,7 +40,7 @@ These limits are tracked in the [roadmap](docs/roadmap.md) and [device-validatio
 Run from the repository root:
 
 ```bash
-./gradlew :core:playback:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug
+./gradlew :core:playback:testDebugUnitTest :core:streaming:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug
 ```
 
 The debug APK is written to:
