@@ -223,6 +223,15 @@ Additional static traces across the supplied Smali archives refine the native-ou
 - `UsbMixerPreference` exists but its inspected `getEnabled()` always returns false and `setEnabled()` is empty. Its embedded message says automatic USB mixer support requires an internal build. No call site referencing this class was found in the supplied Smali archives, so this specimen does not establish an enabled user-facing USB-mixer preference.
 - `MediaCodecFileDecompressor` is an auxiliary class that opens a URI/path with `MediaExtractor`, selects an audio MIME track, creates a `MediaCodec` decoder, exposes format fields (MIME, duration, sample rate, channel count), forwards output buffers to a native callback, and supports seek/flush/destroy operations. No direct Java/Smali call site referencing this class was found in the 15 supplied Smali archives; its runtime reachability and product purpose remain unverified.
 
+### Native library loading paths (static evidence)
+
+- The `p/c2` loader explicitly attempts `System.loadLibrary("orbit-jni-spotify")` and records an `orbit_library_load` event. After an `UnsatisfiedLinkError`, it iterates the device's `Build.SUPPORTED_ABIS` against a configured ABI list, resolves `/lib/<abi>/liborbit-jni-spotify.so` as an APK resource, extracts it to an app-accessible file, and loads the absolute path with `System.load`. If this fallback extraction also fails, the code attempts a ReLinker-based fallback (`p/r5u0`).
+- The general `p/r5u0` loader caches library names already loaded, first tries `System.loadLibrary(name)`, and has a path-based extraction/re-link fallback. This is a generic loader; the inspected call does not identify every library name passed to it.
+- Separate dependency loaders reference names such as `crashlytics`, `image_processing_util_jni`, `surface_util_jni`, `androidx.graphics.path`, `rootChecker`, and Rive's native loader. These are dependency/JNI load call sites, not proof that each library is a core playback component or that every path executes in ordinary playback.
+- The modified specimen also contains an LSPatch `AppComponentFactory` path that resolves files below `assets/lspatch/so/` and calls `System.load` on the resolved path. This is the injected framework's asset-loader path and is not a Spotify REA implementation target.
+
+These Smali traces explain how selected native libraries are loaded, but they do not enumerate the APK's embedded `.so` files or establish each library's ABI coverage, runtime reachability, or exported native behavior. The previously recorded 12-versus-13 native-entry count remains unresolved until the original APK ZIP directory can be rechecked, with base APK libraries distinguished from injected asset libraries.
+
 These traces show that device-specific output-format selection and route observation are distinct from the app's public AudioTrack/Oboe lifecycle callbacks. They do not justify copying proprietary device tables or collecting routed-device addresses. Spotify REA continues to use public Media3/Android output APIs and local diagnostics only; it does not copy these vendor-specific gates or device-address reporting.
 
 
