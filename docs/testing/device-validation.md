@@ -164,3 +164,9 @@ Do not upload private audio files, account tokens, or personally identifying med
 
 - [ ] Confirm a recording with no ISRCs or associated releases still displays a clean detail page without blank metadata rows.
 - [ ] Confirm a recording with many associated releases displays no more than the provider-linked entity limit and shows the full-record link.
+
+- [ ] On a recording detail page, compare suggested local-file candidates against known correct and incorrect files; confirm ranking and confidence labels are sensible.
+- [ ] Confirm title-only metadata does not create a suggested match and unrelated titles are excluded.
+- [ ] Tap a suggested file, cancel confirmation, and verify playback does not start.
+- [ ] Confirm the explicit Play local file action starts only the chosen URI and leaves the recording metadata non-persistent.
+- [ ] Confirm matching suggestions never rewrite embedded tags or local library metadata.

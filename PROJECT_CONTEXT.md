@@ -360,3 +360,10 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - GitHub Actions run #90 (`50978858291`) passed unit tests and debug APK assembly for commit `24b8b37342f3500434b26336ac5bc76bc230b5ad`; the preview publish job was skipped.
 - Recording lookup is bounded to 25 linked releases, uses the shared MusicBrainz request limiter and response cap, and displays duration/ISRCs only when present in catalog metadata.
 - Device-only UI, navigation, slow-network and provider-response validation remains pending.
+
+
+## Catalog-to-local candidate suggestions — 2026-12-22
+
+- Added read-only MusicBrainz recording-to-local-file suggestions using normalized title, artist and associated-release title similarities. Diacritics and punctuation are normalized; URI duplicates are removed; candidates are ranked and limited.
+- Scores are explicitly heuristic estimates, not probabilities or verified identities. The user must select a candidate and confirm before the chosen local URI is played.
+- No local metadata, embedded tags, queue, or persistent catalog link is changed by displaying suggestions. Persistent confirmed matches and an override/tag-write policy remain future work. This implementation is pending CI.

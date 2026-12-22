@@ -1587,6 +1587,7 @@ class MainActivity : Activity() {
                 } else detail.tracks.forEach(::addCatalogTrackRow)
             }
             MusicBrainzEntityType.RECORDING -> {
+                addCatalogRecordingLocalMatches(detail)
                 catalogDetailContent.addView(sectionHeading("Associated releases").apply {
                     textSize = 18f
                     setPadding(0, dp(10), 0, dp(6))
@@ -1668,6 +1669,94 @@ class MainActivity : Activity() {
         catalogDetailContent.addView(View(this).apply {
             setBackgroundColor(Color.rgb(38, 38, 38))
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+    }
+
+    private fun addCatalogRecordingLocalMatches(detail: MusicBrainzDetail) {
+        catalogDetailContent.addView(sectionHeading("Possible matches in your library").apply {
+            textSize = 18f
+            setPadding(0, dp(14), 0, dp(4))
+        })
+        catalogDetailContent.addView(TextView(this).apply {
+            text = "Suggestions use title, artist and album similarity. Scores are estimates, not verified matches."
+            textSize = 11f
+            setTextColor(Color.rgb(145, 145, 145))
+            setPadding(0, 0, 0, dp(8))
+        })
+
+        val tracks = libraryStore.snapshot().tracks
+        if (tracks.isEmpty()) {
+            addCatalogDetailEmpty("Import local audio to see possible matches here.")
+            return
+        }
+        val matches = MusicBrainzLocalMatchPolicy.rank(tracks, detail)
+        if (matches.isEmpty()) {
+            addCatalogDetailEmpty("No likely local matches were found. Your files have not been changed.")
+            return
+        }
+
+        matches.forEach { match ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(8), 0, dp(8))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle(match.track.displayTitle)
+                        .setMessage(
+                            "Estimated match score: ${match.score}/100 · ${match.confidence.label}\n\n" +
+                                "This is only a suggestion. It does not change the file's tags or link it permanently. " +
+                                "Choose Play local file to listen to this file."
+                        )
+                        .setPositiveButton("Play local file") { _, _ ->
+                            startQueue(listOf(Uri.parse(match.track.uri)))
+                        }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                }
+            }
+            val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            details.addView(TextView(this).apply {
+                text = match.track.displayTitle
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            val secondary = listOfNotNull(
+                match.track.artist?.takeIf(String::isNotBlank),
+                match.track.album?.takeIf(String::isNotBlank)
+            ).joinToString(" · ")
+            if (secondary.isNotBlank()) {
+                details.addView(TextView(this).apply {
+                    text = secondary
+                    textSize = 10f
+                    setTextColor(Color.rgb(150, 150, 150))
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+            }
+            row.addView(details, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(TextView(this).apply {
+                text = "${match.score}%"
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(
+                    when (match.confidence) {
+                        MusicBrainzMatchConfidence.HIGH -> Color.rgb(30, 215, 96)
+                        MusicBrainzMatchConfidence.MEDIUM -> Color.rgb(225, 190, 85)
+                        MusicBrainzMatchConfidence.LOW -> Color.rgb(175, 175, 175)
+                    }
+                )
+                setPadding(dp(8), 0, dp(4), 0)
+            })
+            catalogDetailContent.addView(row)
+            catalogDetailContent.addView(View(this).apply {
+                setBackgroundColor(Color.rgb(38, 38, 38))
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+        }
     }
 
     private fun addCatalogReleaseRow(release: MusicBrainzRecordingRelease) {
