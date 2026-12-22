@@ -635,3 +635,6 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Added JVM tests for request de-duplication, delayed gain, request failure, transient resume, duck/restore, permanent loss, pause/stop, stale callbacks and re-request.
 - Platform references: https://developer.android.com/media/optimize/audio-focus and https://developer.android.com/reference/android/media/AudioFocusRequest. Media3 multi-ExoPlayer focus issue: https://github.com/androidx/media/issues/1798.
 - This remains pure policy only. No AudioManager adapter, service wiring, second ExoPlayer, or user-facing Crossfade setting has been added. The Android adapter must own one reusable AudioFocusRequest for both players and execute all group commands on their shared application looper.
+
+
+- Platform nuance: Android 8+ normally performs automatic ducking for all active players in the app without delivering a duck callback, unless the request opts into manual duck handling via `setWillPauseWhenDucked(true)`. The eventual adapter must choose automatic or manual ducking and never apply both. For API 35+ the request must occur while the app is topmost or running a foreground service, and focus should be requested from the MediaSession play path.
