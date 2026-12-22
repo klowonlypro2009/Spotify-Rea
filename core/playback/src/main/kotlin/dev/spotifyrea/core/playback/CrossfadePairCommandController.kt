@@ -19,6 +19,7 @@ import androidx.media3.common.util.UnstableApi
  * Closing this controller detaches its interceptor and abandons focus, but does not release [pair].
  * The service remains the single owner responsible for closing the pair after releasing MediaSession.
  */
+@OptIn(UnstableApi::class)
 @UnstableApi
 class CrossfadePairCommandController(
     context: Context,
