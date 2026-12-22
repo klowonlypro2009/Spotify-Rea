@@ -227,10 +227,10 @@ class LocalLibraryCodecTest {
             wasPlaying = false,
             shuffleOrder = listOf(1, 2, 0)
         ))
-        val fields = valid.split("\\n").toMutableList()
+        val fields = valid.split("\n").toMutableList()
         fields[7] = "1,1,2"
 
-        assertEquals(null, PlaybackSnapshotCodec.decode(fields.joinToString("\\n")))
+        assertEquals(null, PlaybackSnapshotCodec.decode(fields.joinToString("\n")))
     }
 
     @Test
@@ -246,7 +246,7 @@ class LocalLibraryCodecTest {
             listOf("uri-a", "uri-b", "uri-c").joinToString(",") {
                 encoder.encodeToString(it.toByteArray())
             }
-        ).joinToString("\\n")
+        ).joinToString("\n")
 
         val restored = PlaybackSnapshotCodec.decode(legacy)
 

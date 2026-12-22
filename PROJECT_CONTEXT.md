@@ -518,3 +518,8 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - The Activity and MediaSession resumption paths preserve the saved current item, position, and order while mapping old queue indexes to the filtered restored queue. If a queue URI is unavailable, the current position resets only when the saved current URI itself could not be restored.
 - The engine detects queue membership/order changes while shuffle is active and starts a fresh cycle from the active item. This behavior avoids stale index permutations but must still be verified against real queue mutation and player event ordering on device.
 - The latest combined implementation commit is `3cc77bee490489f87775213a4a6c5c7356671bdc`; CI run #118 is being used to validate the snapshot v2 codec, restoration wiring, and debug APK assembly.
+
+
+## Smart Shuffle snapshot test correction — 2026-12-22
+
+- CI run #118 (`50989595370`) compiled the changed Kotlin sources but failed two newly added snapshot codec tests because their test fixtures used a literal backslash-n delimiter. Corrected the fixtures to use actual newline delimiters; production codec serialization itself uses real newlines as intended. A fresh CI run is required.
