@@ -41,7 +41,7 @@
 - [x] Dedicated artist detail pages with MusicBrainz release-group discography (CI run #87 passed).
 - [x] Dedicated album detail pages with release-backed tracklists (CI run #87 passed).
 - [x] Recording detail pages with duration, ISRCs and associated release links (CI run #90 passed; manual device validation pending).
-- [ ] Catalog-to-local-file matching: read-only heuristic suggestions with explicit Play confirmation are implemented; persistent verified links, manual override and tag-write policy remain planned.
+- [ ] Catalog-to-local-file matching: read-only heuristic suggestions and explicit Play confirmation implemented (CI run #92 passed); persistent verified links, manual override and tag-write policy remain planned.
 - [ ] Search filters.
 - [x] Public catalog search pagination (MusicBrainz offset pages, guarded Load more and retry, automated page-boundary tests; CI run #88 passed; manual device validation pending).
 

@@ -170,3 +170,5 @@ Do not upload private audio files, account tokens, or personally identifying med
 - [ ] Tap a suggested file, cancel confirmation, and verify playback does not start.
 - [ ] Confirm the explicit Play local file action starts only the chosen URI and leaves the recording metadata non-persistent.
 - [ ] Confirm matching suggestions never rewrite embedded tags or local library metadata.
+
+- [ ] Confirm the heuristic scores are presented as estimates, not as exact match probabilities or verified identities.

@@ -366,4 +366,11 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 
 - Added read-only MusicBrainz recording-to-local-file suggestions using normalized title, artist and associated-release title similarities. Diacritics and punctuation are normalized; URI duplicates are removed; candidates are ranked and limited.
 - Scores are explicitly heuristic estimates, not probabilities or verified identities. The user must select a candidate and confirm before the chosen local URI is played.
-- No local metadata, embedded tags, queue, or persistent catalog link is changed by displaying suggestions. Persistent confirmed matches and an override/tag-write policy remain future work. This implementation is pending CI.
+- No local metadata, embedded tags, queue, or persistent catalog link is changed by displaying suggestions. Persistent confirmed matches and an override/tag-write policy remain future work. This implementation passed GitHub Actions run #92 (`50979889421`) for commit `23b5de18b350e03020adc0bff1febd122fe4eddc`; the unit tests and debug APK assembly succeeded and preview publishing was skipped. Manual device verification is still pending.
+
+
+## Local catalog matcher CI result — 2026-12-22
+
+- CI run #92 passed the eight `MusicBrainzLocalMatchPolicyTest` cases and assembled the debug APK.
+- The heuristic matcher remains read-only and suggestion-only. There is no persistent catalog ID field, no automatic tag mutation and no claim that a score represents probability.
+- Physical-device validation is outstanding, particularly checking false positives, ranking and the confirmation dialog.
