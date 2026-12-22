@@ -16,6 +16,9 @@ DEX/ELF header checks and archive integrity checks establish file-format consist
 
 ## 2. Package and binary inventory
 
+**Specimen identity:** the uploaded APK is 130,206,544 bytes with SHA-256 `f9214581d27fbd48cab9d413dd78292da691aea9f83e9216e4d7d4c58040c746`. Package/version observations below refer to this exact modified specimen.
+
+
 - Package: `com.spotify.music.test`.
 - Version name: `9.2.8.2987`.
 - Version code: `149442989`.
@@ -727,3 +730,20 @@ A disassembly cross-reference to the AudioTrackPlayer error messages shows one n
 - NativeAudioSinkChainFactoryImpl exposes native createNative(ZIIZFF) and destroy methods. NativeAudioSinkChainHandleImpl exposes native write(ByteBuffer, offset, length), read(ByteBuffer), flush, EOF, input/output-buffer setup, end-of-stream signaling and destroy. These signatures align with the Smali audio-sink stage's write/read/flush/EOF lifecycle already traced above.
 - AudioDriver exposes native callbacks onBufferUnderrun, onDestroy and onFlush; its Java wrapper also owns an AudioTrackAdapterImpl and a volume handler. MediaCodecFileDecompressor exposes native onOutputBuffer(ByteBuffer, size, offset, endOfStream), while its Java side uses MediaExtractor/MediaCodec factories and supports seek/flush/destroy. The native library contains matching class descriptors and registration-failure diagnostics.
 - This gives a coherent bridge inventory across the native audio-sink stage, AudioDriver callbacks and MediaCodec decompressor callback. It still does not establish that all of these classes were instantiated in the specimen session, nor that the Java MediaCodec wrapper and the library's NDK AMediaCodec imports are the same decode path.
+
+
+## 9. Static-analysis coverage checkpoint
+
+| Area | Static coverage | Remaining proof gap |
+|---|---|---|
+| APK identity, package metadata and manifest | Package/version, 83 activities, 37 services, 34 receivers, providers, permissions and exported surface inventoried. | No device-side component launch/permission trace. |
+| Resources and UI | 4,623 resource entries, 1,835 compiled layout variants parsed, widget/custom-view census and selected screen hierarchies documented. | Runtime theme, Compose content, responsive states and actual screen capture not validated. |
+| Smali | All 15 archives revalidated; 114,004 Smali classes scanned; playback, queue, timer, Smart Shuffle, errors, settings and native wrappers traced selectively. | Not every method in every class was manually disassembled; obfuscated/unused paths remain. |
+| Native libraries | All 12 packaged ARM64 libraries inventoried; liborbit ELF dependencies, JNI exports, class strings, media APIs, renderer, transition and recovery branches inspected. | Full JNI RegisterNatives table, complete native control-flow reconstruction and runtime renderer selection remain unknown. |
+| Playback/audio | Native sink-chain interface, AudioDriver, MediaCodec decompressor, Oboe/AAudio/OpenSL ES, underrun/error paths, normalization stage and volume controls documented. | Actual output backend, codec/route combinations, effective flags and audible quality require device testing. |
+| Crossfade/Automix | Settings APIs, player-setting properties, transition requests/recipes, volume-style lookup and native selector/fallback branches traced. | Live service responses, feature-flag values, exact scoring/DSP curves and active session behavior are unavailable. |
+| Queue, Smart Shuffle and sleep timer | Client models, command/state bridges, signal emission and timer lifecycle boundaries documented. | Backend recommendation algorithm, live Lens responses and server-side timer expiry/stop behavior remain unverified. |
+| Modified-package modules | LSPatch/SpotXero metadata, startup hooks, dialog and updater behavior inventoried at a safe high level. | No DRM, subscription, ad, integrity or payment bypass implementation is analyzed or reproduced. |
+| Runtime/device validation | Static evidence and limitations are documented. | No runtime instrumentation or physical-device session was supplied for this pass. |
+
+**Assessment:** the static research is substantially complete. The remaining gaps are concentrated in dynamic configuration, service responses, complete native registration/control flow and physical-device behavior. These are explicitly marked unresolved rather than inferred.
