@@ -10,6 +10,20 @@ The archive contains 4,623 entries, including 1,835 XML layout paths across defa
 
 The XML files are Android binary XML, not plain text. This pass decoded the binary string pools and element/attribute records for selected layouts. Resource IDs such as `@0x7f0b...` and `@0x7f070...` remain unresolved because the corresponding resource table was not decoded in this pass. Runtime inflation, dynamically attached children, Compose content, and screenshot appearance are not established solely by these XML records.
 
+### 1.1 Archive-wide resource census
+
+A second pass over the complete supplied UI-resource ZIP counted logical resource names separately from configuration variants:
+- The ZIP contains 4,623 entries in total (4,558 non-directory files). The binary resource table is included in the archive.
+- There are 1,835 compiled layout XML paths but 1,650 distinct layout resource basenames. A layout basename is not a screen count: the set includes generated `Glance`/`Box` composition templates, reusable rows/columns, AndroidX/Material widgets, and app-specific screen/row layouts.
+- The 1,835 layout variants span 14 resource directories: default `layout` (1,330), `layout-v33` (319), `layout-v31` (150), `layout-land` (11), and ten narrower width/height/API/watch-qualified directories (25 paths total). The presence of width-qualified and landscape layouts is evidence that adaptive resources exist, but does not reveal their runtime selection conditions.
+- The layout basename families include 299 `glance_*` templates, 201 `box_*` templates, 88 `radio_*` resources, 81 `row_*`, 74 `column_*`, 34 `fragment_*`, and 27 `activity_*`. These numbers are resource-name families, not feature or screen totals.
+
+Other non-layout resource groups in the ZIP include 2,144 drawable paths, 242 color resources, 98 raw resources, 116 animation XML files (including qualified variants), 26 animator XML files, 17 interpolators, 29 font resources, 27 mipmap resources, and 27 `res/xml` resources. The raw-resource group contains 61 JSON files, 14 GLSL shader files, 12 Lottie animations, 10 CSV files, and one certificate file. The XML group includes the `now_playing_bar_scene` MotionScene, a header/content MotionScene, automotive app descriptor, shortcut declarations, widget metadata, file-provider paths, locale configuration, network-security configuration, and backup rules.
+
+No `res/menu` or `res/navigation` paths were present in this particular resource ZIP. That does not prove that menus or navigation are absent at runtime: the extracted material is a UI-resource subset, and code-built, Compose, SDK-provided, or dynamically generated UI may not be represented as those XML resource types.
+
+This census broadens the resource map; it does not reconstruct complete visual screens. Exact runtime text, colors, typography, asset-to-view assignment, component visibility, Compose trees, and screen transitions still require resolved resource references plus runtime screenshots/state capture. Spotify resources remain evidence only and are not assets to transplant into REA.
+
 ## 2. Selected screen structures directly observed
 
 | Layout resource | Decoded structure | What the structure supports |
