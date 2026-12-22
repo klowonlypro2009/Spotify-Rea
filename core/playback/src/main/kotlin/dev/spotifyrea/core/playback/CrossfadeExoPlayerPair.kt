@@ -17,10 +17,11 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
  * processor implementation. Per-player Media3 audio-focus handling is disabled: the service
  * must use one [CrossfadeAudioFocusController] for the pair. The standby player starts muted.
  *
- * This class is a low-level ownership and audio-gain primitive. It intentionally does not mirror
- * the queue, choose the shuffle traversal, schedule transitions, or update metadata/snapshots.
- * The service coordinator must synchronize the standby playlist and playback parameters before
- * starting or promoting it.
+ * This class is a low-level ownership and audio-gain primitive. It tracks the user's master volume
+ * separately from outgoing/incoming transition gains, so MediaSession volume changes scale both
+ * streams without breaking their relative fade curve. It intentionally does not mirror the queue,
+ * choose shuffle traversal, schedule transitions, or update metadata/snapshots. The service
+ * coordinator must synchronize standby before starting or promoting it.
  */
 @OptIn(UnstableApi::class)
 @UnstableApi
