@@ -35,7 +35,9 @@ class CrossfadePairCommandController(
     )
 
     enum class Event {
-        FOCUS_PAUSED,
+        USER_PAUSED,
+        FOCUS_TRANSIENT_LOSS,
+        FOCUS_PERMANENT_LOSS,
         FOCUS_PLAYED,
         STOPPED,
         SEEKED,
@@ -44,6 +46,8 @@ class CrossfadePairCommandController(
     }
 
     private var transitionEventListener: ((Event) -> Unit)? = null
+    private var requestedPauseEvent: Event? = null
+    private var suppressFocusPauseEvent = false
     private var closed = false
     private var queueRevision = 0L
 
@@ -74,13 +78,23 @@ class CrossfadePairCommandController(
 
     override fun onPauseRequested() {
         checkActiveAndPlayerLooper()
-        audioFocusController.pausePlayback()
+        requestedPauseEvent = Event.USER_PAUSED
+        try {
+            audioFocusController.pausePlayback()
+        } finally {
+            requestedPauseEvent = null
+        }
     }
 
     override fun onStopRequested() {
         checkActiveAndPlayerLooper()
         // Clear logical play intent/focus before releasing a held item boundary.
-        audioFocusController.stopPlayback()
+        suppressFocusPauseEvent = true
+        try {
+            audioFocusController.stopPlayback()
+        } finally {
+            suppressFocusPauseEvent = false
+        }
         cancelStandbyAndBoundary(resumeActiveIfEligible = false)
         transitionEventListener?.invoke(Event.STOPPED)
     }
@@ -189,7 +203,17 @@ class CrossfadePairCommandController(
             }
             CrossfadeAudioFocusPolicy.Command.PausePlayers -> {
                 pair.pauseForFocusLoss()
-                transitionEventListener?.invoke(Event.FOCUS_PAUSED)
+                val event = requestedPauseEvent ?: when (audioFocusController.snapshot.phase) {
+                    CrossfadeAudioFocusPolicy.Phase.TRANSIENT_LOSS ->
+                        Event.FOCUS_TRANSIENT_LOSS
+                    CrossfadeAudioFocusPolicy.Phase.IDLE ->
+                        Event.FOCUS_PERMANENT_LOSS
+                    CrossfadeAudioFocusPolicy.Phase.FOCUSED,
+                    CrossfadeAudioFocusPolicy.Phase.WAITING_FOR_FOCUS -> null
+                }
+                if (!suppressFocusPauseEvent) {
+                    event?.let { transitionEventListener?.invoke(it) }
+                }
             }
             is CrossfadeAudioFocusPolicy.Command.SetDucked,
             CrossfadeAudioFocusPolicy.Command.RequestFocus,
