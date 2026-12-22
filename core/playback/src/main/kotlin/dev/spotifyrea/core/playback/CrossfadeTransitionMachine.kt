@@ -182,13 +182,13 @@ class CrossfadeTransitionMachine {
             val elapsedOverlapMs = (positionMs - startPosition).coerceAtLeast(0L)
             val commands = mutableListOf<Command>(
                 Command.SeekIncoming(activePlan.transitionId, elapsedOverlapMs),
-                Command.StartIncoming(activePlan.transitionId),
                 Command.SetGains(
                     transitionId = activePlan.transitionId,
                     outgoing = gains.outgoing,
                     incoming = gains.incoming,
                     progress = progress
-                )
+                ),
+                Command.StartIncoming(activePlan.transitionId)
             )
             if (progress >= 1f) commands += complete(activePlan)
             return commands
