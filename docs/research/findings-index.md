@@ -100,6 +100,10 @@ The APK's timer command/state bridge, three independent restriction flags, nudge
 The APK's media-route service, Cast configuration, Connect device/group state schemas and Android Auto service component are analyzed in section 5.10 of the main APK report. REA's supported-provider boundary and current non-implementation are recorded in ../architecture/device-output.md.
 
 
+## Native-library loader lifecycle
+
+The obfuscated loader is supplied through a DI factory, exposes NOT_LOADED/LOADING/LOADED/FAILED_TO_LOAD states, and attempts standard loading, ABI-aware extraction from APK resources, then a ReLinker fallback. Its configured ABI list is broader than the specimen's arm64-only packaged native libraries. Exact runtime success remains unknown; see section 5.8 of [spotify-apk-9.2.8.2987-analysis.md](spotify-apk-9.2.8.2987-analysis.md).
+
 ## JNI declaration census
 
 A class-wide scan of all 15 Smali archives found 861 Java/Kotlin native-method declarations across 148 classes. The census separates Spotify namespaces (255 declarations/69 classes) from Rive (300/50), comScore (288/21), and other bundled dependencies (18/7). The major Spotify JNI surfaces include connectivity, core, Esperanto transport, core media rendering, authentication, Boombox audio sinks, and the smaller playback-native package. These are declaration-level findings only; exact shared-library ownership and runtime reachability remain unresolved. See the JNI census subsection in section 5.8 of [spotify-apk-9.2.8.2987-analysis.md](spotify-apk-9.2.8.2987-analysis.md).
