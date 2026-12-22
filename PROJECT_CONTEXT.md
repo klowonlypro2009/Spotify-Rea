@@ -570,5 +570,5 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Added local Search result scopes: All, Songs, and Playlists. The filter is applied after existing query matching, preserving track/playlist matching and result order.
 - Search category filtering uses a pure `LocalSearchFilterPolicy`; MusicBrainz catalog metadata results remain in their separate, explicitly non-playable catalog panel.
 - Added unit tests for all scopes, ordering, empty result sets, and preserving the original matching snapshot. The filter chips are keyboard-focusable and use 48dp minimum height.
-- PR #2 CI run #130 (`50992057903`) passed unit tests, debug APK assembly, and artifact upload; preview publication was skipped. The feature branch was subsequently aligned with main commit `5a35124`, which changes documentation only; a fresh PR check is required.
+- PR #2 CI run #130 (`50992057903`) passed unit tests, debug APK assembly, and artifact upload; preview publication was skipped. After aligning the branch with main commit `5a35124`, rebased PR CI run #132 (`50992594724`) also passed unit tests, debug APK assembly, and artifact upload; preview publication remained skipped.
 - Physical-device screenshot review, narrow-width and large-font layout checks, and touch interaction validation remain pending. Advanced catalog filters remain planned.
