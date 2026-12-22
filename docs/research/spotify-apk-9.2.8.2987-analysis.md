@@ -118,6 +118,9 @@ Additional native-driver observations:
 - `flush()` notifies listeners of flush start/end, clears playback and buffered-frame state, pauses and recreates the AudioTrack in the normal open-track path, resets underrun suppression counters, and calls the native flush callback.
 - `destroy()` marks the driver stopped/paused/closed, sends paused callbacks, destroys the track, abandons audio focus, calls the native destroy callback, and joins its handler thread with a bounded wait.
 
+
+The clean-room implementation mapping now uses Media3's public `AnalyticsListener.onAudioUnderrun` callback to expose output-health signals in Spotify REA. The callback provides output-buffer size, buffer duration where known for PCM, and time since the buffer was last fed. These are standard Media3 diagnostic values, not a reproduction of Spotify's native driver. They do not report the exact number of audible glitches or the overall fraction of playback affected.
+
 ## 6. Security and provenance cautions
 
 - The APK is a modified third-party package, not a clean official Spotify build.
