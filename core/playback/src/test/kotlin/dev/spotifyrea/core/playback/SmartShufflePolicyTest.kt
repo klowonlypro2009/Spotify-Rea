@@ -1,5 +1,7 @@
 package dev.spotifyrea.core.playback
 
+import androidx.media3.common.C
+import androidx.media3.exoplayer.source.ShuffleOrder
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -48,4 +50,34 @@ class SmartShufflePolicyTest {
             SmartShufflePolicy.createOrder(itemCount = 1, currentIndex = 0, seed = 9L)
         )
     }
+    @Test
+    fun media3ShuffleOrderTraversesTheCycleForwardAndBackward() {
+        val seed = 42L
+        val expected = SmartShufflePolicy.createOrder(itemCount = 7, currentIndex = 3, seed = seed)
+        val media3Order = ShuffleOrder.DefaultShuffleOrder(expected, seed)
+
+        assertEquals(3, media3Order.firstIndex)
+        assertEquals(7, media3Order.length)
+
+        val forward = mutableListOf<Int>()
+        var next = media3Order.firstIndex
+        repeat(expected.size) {
+            assertTrue("Shuffle order ended before visiting every entry", next != C.INDEX_UNSET)
+            forward += next
+            next = media3Order.getNextIndex(next)
+        }
+        assertEquals(C.INDEX_UNSET, next)
+        assertArrayEquals(expected, forward.toIntArray())
+
+        val backward = mutableListOf<Int>()
+        var previous = media3Order.lastIndex
+        repeat(expected.size) {
+            assertTrue("Reverse shuffle order ended before visiting every entry", previous != C.INDEX_UNSET)
+            backward += previous
+            previous = media3Order.getPreviousIndex(previous)
+        }
+        assertEquals(C.INDEX_UNSET, previous)
+        assertArrayEquals(expected.reversed().toIntArray(), backward.toIntArray())
+    }
+
 }

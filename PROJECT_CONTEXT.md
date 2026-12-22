@@ -503,3 +503,9 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - The upstream crossfade request remains open. Contributor discussion documents why delayed `AudioProcessor` buffering cannot reliably implement user-triggered Pause/Next fades; a dual-ExoPlayer/ForwardingPlayer approach is mentioned as experimentation, not as a supported production recipe.
 - The design recommends an isolated, disabled-by-default dual-player prototype only after defining a single logical MediaSession player, one audio-focus owner, queue/Smart Shuffle integration, sleep-timer semantics, pause/seek/skip cancellation, EQ consistency, and device resource limits.
 - No crossfade code or setting has been added. Crossfade remains unfinished pending an isolated prototype and physical-device acceptance tests.
+
+
+## Smart Shuffle Media3 traversal test — 2026-12-22
+
+- Added a second-level JVM test using Media3's actual `ShuffleOrder.DefaultShuffleOrder`. It checks the cycle starts on the playing queue item, visits every queue index exactly once in the forward direction, reaches Media3's end sentinel, and returns the exact reverse traversal through previous-index calls.
+- This supplements the pure `SmartShufflePolicy` tests; run #113 already validated the first implementation. The new test/build result is pending in the next CI run.
