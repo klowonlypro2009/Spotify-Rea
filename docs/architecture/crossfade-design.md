@@ -111,3 +111,20 @@ The caller must use the active player's `nextMediaItemIndex`, not `currentIndex 
 `core/playback/CrossfadeGainPolicy.kt` now defines a deterministic equal-power gain pair for a normalized transition progress value. It clamps finite progress to the closed interval [0, 1], rejects non-finite input, and uses complementary cosine/sine quarter-waves. The policy tests the exact endpoints, midpoint, bounded/monotonic gains, clamping, and the squared-gain invariant across 101 sample points.
 
 This is only the gain calculation needed by a future two-source overlap. It is not connected to an ExoPlayer, does not schedule a fade, and does not change the audio output. Equal-power normalization does not guarantee that correlated source material cannot clip; measured loudness and peak behavior are still required before selecting a production curve.
+
+
+## MediaSession logical-player candidate verified against Media3 1.11.1
+
+The pinned Media3 1.11.1 source includes `ForwardingSimpleBasePlayer`. It extends `SimpleBasePlayer`, forwards commands/state to a delegate, and provides a protected `setPlayer` method for replacing that delegate. The replacement method removes the forwarding listener from the old player, attaches it to the new player, initializes the new delegate state, checks that both players use the same application looper, and invalidates the logical player's state. This is a much stronger prototype candidate than a hand-written full `Player` implementation or a static `ForwardingPlayer`.
+
+Pinned source: https://github.com/androidx/media/blob/1.11.1/libraries/common/src/main/java/androidx/media3/common/ForwardingSimpleBasePlayer.java
+
+Important limits to preserve in a prototype:
+- Subclass the forwarding player and expose a narrowly scoped promotion method; only the service-owned coordinator should be able to switch delegates.
+- Both ExoPlayers must use the same application looper.
+- The service must own and release both ExoPlayers. The forwarding base class's default release handler releases only its current delegate, not both instances.
+- The standby player's playlist, repeat mode, shuffle order, playback parameters and relevant commands must be synchronized before promotion so the MediaSession does not suddenly expose a truncated or stale queue.
+- Commands during the overlap (pause, stop, seek, queue edit, Next and Previous) need explicit fan-out or cancellation rules; normal forwarding reaches only the current delegate.
+- The wrapper's state/listener handoff does not solve audio focus, clock drift, sample-accurate synchronization, equalizer pipeline behavior, or the end-of-track sleep-timer boundary.
+
+This confirms a viable *logical player abstraction* for the next prototype, not a validated audio crossfade implementation. Keep the existing player as the fallback until the full service and device acceptance gates pass.
