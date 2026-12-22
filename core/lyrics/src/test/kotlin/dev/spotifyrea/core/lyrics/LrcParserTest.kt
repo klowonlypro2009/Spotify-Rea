@@ -100,6 +100,14 @@ class LrcParserTest {
     }
 
     @Test
+    fun capsExpandedTimedLinesEvenWhenTheyShareOneSourceLine() {
+        val repeatedTimestampLine = "[00:01]".repeat(LrcParser.MAX_TIMED_LINES + 1) + "Repeated"
+        assertThrows(IllegalArgumentException::class.java) {
+            LrcParser.parse(repeatedTimestampLine)
+        }
+    }
+
+    @Test
     fun enforcesSourceSizeLimit() {
         assertThrows(IllegalArgumentException::class.java) {
             LrcParser.parse("x".repeat(LrcParser.MAX_SOURCE_CHARS + 1))
