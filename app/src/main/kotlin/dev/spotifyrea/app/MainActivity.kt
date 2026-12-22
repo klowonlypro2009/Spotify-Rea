@@ -3486,6 +3486,9 @@ class MainActivity : Activity() {
             ))
 
             val outputRows = mutableListOf<Pair<String, String>>()
+            if (bundle.containsKey("stats_audio_session_id")) {
+                outputRows += "Audio session ID" to bundle.getInt("stats_audio_session_id").toString()
+            }
             bundle.getString("stats_connected_outputs")?.let { outputRows += "Connected outputs*" to it }
             if (bundle.containsKey("stats_mixer_sample_rate_hz")) outputRows += "Android mixer rate" to formatRate(bundle.getInt("stats_mixer_sample_rate_hz"))
             addSection("Android audio system", outputRows)
