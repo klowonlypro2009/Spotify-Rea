@@ -820,3 +820,16 @@ Spotify REA already had an in-progress inline lyrics panel and asynchronous impo
 - Tests cover metadata, precision, multi-timestamp lines, sorting, offsets, invalid input, oversized data, overflow and timeline lookup.
 
 No provider API, scraped lyrics, copied response payloads, media URLs, or third-party telemetry are used. Whole-line synchronized highlighting is implemented; word/syllable highlighting, translations, automatic provider matching and physical-device timing checks remain outstanding. Full implementation notes are in docs/architecture/lyrics.md.
+
+
+## Queue and sleep-timer analysis — 2026-12-22
+
+Static Smali evidence shows the APK's timer command has three variants: Clear, Duration(durationSeconds), and EndOfTrack. Its player state model has None, Timestamp, and EndOfTrack. The Esperanto request encodes clear/duration/end-of-track as distinct oneof variants. This establishes model shapes, not exact preset values or timer enforcement/fade semantics.
+
+The APK also has separate queue command models:
+- AddToQueueCommand takes one ContextTrack.
+- PlayAsNextInQueueCommand takes a list of ContextTrack items.
+- SetQueueCommand carries queue revision, next tracks and previous tracks.
+QueueInteractionLayout exposes a callback fired at ACTION_DOWN before forwarding the touch event to CoordinatorLayout.
+
+Spotify REA already provides append, selection, reordering, removal, drag/drop and snapshot persistence; its duration and end-of-current-track sleep-timer modes plus cancellation are already implemented. A clean-room **Play next** action was added to the queue row. It resolves the selected row against the live Media3 queue by media ID and calculates the final destination immediately after the current item, including the correct index shift when moving an earlier item. It is disabled under shuffle to avoid implying deterministic next-item placement. Four new policy tests cover earlier/later moves, current/already-next no-ops, and invalid indexes.

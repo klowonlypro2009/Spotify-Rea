@@ -170,6 +170,28 @@ Additional static traces across the supplied Smali archives refine the native-ou
 
 These traces show that device-specific output-format selection and route observation are distinct from the app's public AudioTrack/Oboe lifecycle callbacks. They do not justify copying proprietary device tables or collecting routed-device addresses. Spotify REA continues to use public Media3/Android output APIs and local diagnostics only; it does not copy these vendor-specific gates or device-address reporting.
 
+
+### 5.8 Sleep timer and queue command models
+
+The inspected player command model defines a typed timer choice:
+- `TimerType.Clear` has no data.
+- `TimerType.Duration` carries `durationSeconds: long`.
+- `TimerType.EndOfTrack` is a marker choice.
+- `SetSleepTimerCommand` uses endpoint name `set_sleep_timer` and carries timer type plus command options/logging params.
+- The Esperanto request is a oneof-like `timerType_`/case with fields for clear (3), duration (4), and end-of-track (5). The duration case wraps `google.protobuf.Duration`.
+- A separate player sleep-timer state model has `None`, `Timestamp(timestamp: long)`, and `EndOfTrack` variants.
+
+This confirms the command/state shapes for clear, duration and end-of-current-track. It does not alone establish the UI presets, enforcement clock, fade-out semantics, or the exact action on expiration.
+
+Queue command models also distinguish three operations:
+- `AddToQueueCommand` holds a single `ContextTrack`.
+- `PlayAsNextInQueueCommand` holds a list of `ContextTrack` items, supporting a dedicated multi-track play-next operation at the command model level.
+- `SetQueueCommand` holds a queue revision string plus separate next-track and previous-track lists. Its factory from `PlayerQueue` copies revision, next tracks and previous tracks into the command.
+
+The queue interaction container `QueueInteractionLayout` subclasses `CoordinatorLayout` and exposes an `onUserInteraction` callback. Its `dispatchTouchEvent` invokes that callback when the masked touch action is ACTION_DOWN, then delegates normal event dispatch to the superclass. This is direct evidence of a touch-interaction hook; the callback's higher-level purpose is not proven by this class alone.
+
+Spotify REA already has local append-to-end, queue selection, safe removal/reordering, drag-and-drop, snapshot persistence and restoration, a persisted duration sleep timer, an end-of-current-track timer, and cancellation. A dedicated play-next row action was added independently because the APK's command model distinguishes play-next from append-to-end and manual reorder.
+
 ## 6. Security and provenance cautions
 
 - The APK is a modified third-party package, not a clean official Spotify build.

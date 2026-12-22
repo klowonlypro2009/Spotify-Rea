@@ -4549,7 +4549,7 @@ class MainActivity : Activity() {
         queueHintText.text = if (player.shuffleModeEnabled) {
             "Smart shuffle is on. Turn it off to reorder the playlist; play and remove still work."
         } else {
-            "Tap a track to play. Long-press the grip to drag, or use the arrows to reorder."
+            "Tap a track to play. Use ↥ to play next, long-press the grip to drag, or use arrows to reorder."
         }
 
         if (itemCount == 0) {
@@ -4676,6 +4676,40 @@ class MainActivity : Activity() {
             itemRow.addView(
                 titleView,
                 LinearLayout.LayoutParams(0, dp(50), 1f)
+            )
+
+            itemRow.addView(
+                createQueueActionButton(
+                    label = "↥",
+                    description = "Play " + title + " next",
+                    enabled = canReorder && QueueEditPolicy.playNextTarget(
+                        index = index,
+                        currentIndex = player.currentMediaItemIndex,
+                        itemCount = itemCount
+                    ) != null
+                ) {
+                    val active = mediaController
+                    if (
+                        active != null &&
+                        active.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) &&
+                        !active.shuffleModeEnabled
+                    ) {
+                        val liveIndex = QueueEditPolicy.resolveIndex(
+                            (0 until active.mediaItemCount).map { active.getMediaItemAt(it).mediaId },
+                            mediaItem.mediaId,
+                            index
+                        )
+                        if (liveIndex != null) {
+                            val target = QueueEditPolicy.playNextTarget(
+                                index = liveIndex,
+                                currentIndex = active.currentMediaItemIndex,
+                                itemCount = active.mediaItemCount
+                            )
+                            if (target != null) active.moveMediaItem(liveIndex, target)
+                        }
+                    }
+                },
+                queueActionLayout()
             )
 
             itemRow.addView(

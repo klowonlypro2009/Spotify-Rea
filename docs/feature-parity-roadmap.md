@@ -32,7 +32,8 @@
 - [x] Optional next-track playlist preloading using Media3 1.11.1 (off by default, persisted in Playback settings, three-second target, disabled for empty/single-item queues and Repeat One; uses the active queue/shuffle/repeat traversal; CI PR run #135 passed; device latency and resource validation remain pending). This reduces start gaps but is not crossfade.
 - [ ] Crossfade for local queues with overlap handling and audio-focus safety (design spike, pure `CrossfadePolicy` logic, and boundary tests are implemented; CI runs #123, #124 and #126 passed; PR #1 merged; dual-player audio integration and device validation remain pending).
 - [x] Smart shuffle: service-owned randomized cycle anchored at the current item, with every other queue entry visited once before wrap; Media3 forward/backward traversal and snapshot v2 restoration tests pass CI runs #116 and #120 (physical-device traversal/queue-edit validation pending).
-- [x] Queue drag-and-drop with guarded drop indexes and existing arrow controls retained (CI run #96 passed). Queue order and current index are written by the service playback snapshot on player events and restored through MediaSession resumption; snapshot round-trip and malformed-state tests cover ordering and validation. Manual device validation remains pending.
+- [x] Queue drag-and-drop with guarded drop indexes and existing arrow controls retained
+- [x] Queue row **Play next** action, resolving the captured row against the live queue and placing it immediately after the current item; disabled with shuffle to avoid an ambiguous order (CI validation pending). (CI run #96 passed). Queue order and current index are written by the service playback snapshot on player events and restored through MediaSession resumption; snapshot round-trip and malformed-state tests cover ordering and validation. Manual device validation remains pending.
 
 ### 2. Discovery and catalog metadata
 
