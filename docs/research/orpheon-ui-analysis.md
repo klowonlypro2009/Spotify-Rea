@@ -119,4 +119,4 @@ Use these screenshots as visual references only. Implement original layouts and 
 
 - Added a standalone scrollable Settings destination accessible from Home and Now Playing overflow menus.
 - The Playback section is an organized entry point to the existing Sleep Timer, Speed, Skip Silence, Equalizer and Stats controls. Rows reuse the current dialogs and service-backed state instead of duplicating preferences.
-- Back returns to the page that opened Settings. An About section describes the local-player/service model. Home and Now Playing entry points passed CI run #110; Library shortcut is pending this follow-up build.
+- Back returns to the page that opened Settings. An About section describes the local-player/service model. Home and Now Playing entry points passed CI run #110; Library shortcut and all three entry points passed CI run #112 (`50987255773`). Device review remains pending.
