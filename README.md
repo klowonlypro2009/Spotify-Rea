@@ -22,7 +22,7 @@ Normal pushes and pull requests run tests, assemble a debug APK, and upload a te
 - **Local library:** import and remember document references without copying the original audio files into the app.
 - **Saved playlists:** create, rename, edit, reorder, play, append, and save the current queue.
 - **Search and browsing:** search filenames and embedded tags, and browse by artist or album.
-- **Now Playing:** artwork, title, artist, album, progress, elapsed/total time, playback controls, and user-imported synced LRC lyrics with tap-to-seek.
+- **Now Playing:** artwork, title, artist, album, progress, elapsed/total time, playback controls, and user-imported synced LRC lyrics with per-track timing adjustment and tap-to-seek.
 - **Session recovery:** save queue and playback position, and restore them when the service is recreated.
 - **External audio-effect handoff:** publish the active Android audio session to compatible effect controllers; diagnostics also displays the session ID and Media3 output-underrun signals. Device/vendor support still requires validation.
 - **Remote output:** not implemented; only a supported provider/SDK with explicit user authorization can be added. Spotify Connect's private backend protocol is not copied.
