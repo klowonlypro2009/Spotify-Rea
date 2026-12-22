@@ -368,6 +368,9 @@ class CrossfadeTransitionCoordinator(
                 if (machine.snapshot.phase == CrossfadeTransitionMachine.Phase.PAUSED) {
                     execute(machine.resume())
                 } else if (machine.snapshot.phase == CrossfadeTransitionMachine.Phase.IDLE) {
+                    // A pause during SEEKING safely cancels that attempt. A later Play is a new
+                    // opportunity to preload the same current item's next candidate.
+                    lastAttemptKey = null
                     prepareNext()
                 } else {
                     scheduleTickIfNeeded()
