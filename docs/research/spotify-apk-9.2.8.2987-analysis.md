@@ -192,6 +192,24 @@ The queue interaction container `QueueInteractionLayout` subclasses `Coordinator
 
 Spotify REA already has local append-to-end, queue selection, safe removal/reordering, drag-and-drop, snapshot persistence and restoration, a persisted duration sleep timer, an end-of-current-track timer, and cancellation. A dedicated play-next row action was added independently because the APK's command model distinguishes play-next from append-to-end and manual reorder.
 
+
+### 5.9 Android media-button, Bluetooth, and output-device integration
+
+The app-specific media-button receiver `com.spotify.mediasession.mediasession.receiver.MediaButtonReceiver` reads the `android.intent.extra.KEY_EVENT` extra and only continues the primary path for ACTION_DOWN. It filters repeated key-down events except for the headset-hook/play-pause keys (key codes 85 and 79). Its dispatch helper treats PLAY (126), HEADSETHOOK (85) and headset-hook (79) as the main media-button path, invoking the music-app idle/lock coordinator and scheduling a named background-start task. Other key codes are routed to an optional pause-intent decoupler. If the app is not already considered active, it uses `goAsync()` and RxJava schedulers before dispatching the work. This is evidence of asynchronous media-button/background-start handling, not proof of exact behavior for every headset, car, or remote-control implementation.
+
+The app-specific Bluetooth receiver `com.spotify.bluetooth.deviceconnectionreceiverimpl.BluetoothConnectionStateReceiver`:
+- accepts the Android A2DP profile connection-state action;
+- additionally accepts the LE Audio connection-state action from Android 12/API 31 onward;
+- reads the profile state and handles connected (2) and disconnected (0), ignoring intermediate/unknown states;
+- obtains the `BluetoothDevice` extra using the API-33 typed parcelable overload on Android 13/API 33+ and the compatible legacy overload on earlier versions; and
+- dispatches connected/disconnected callbacks across a registered plugin/handler collection.
+
+This establishes connection-event fan-out to registered handlers; it does not prove the player automatically switches routes, begins playback, resumes on connection, or that every plugin performs audio work.
+
+`AudioDeviceInfoFacade` wraps Android `AudioDeviceInfo` data including device ID, product name, type, and address. Its address helper reads `AudioDeviceInfo.getAddress()` on API 28+ and returns no address on earlier Android versions. Device names and addresses can be sensitive; the static class does not establish that each field is emitted remotely. The separate Oboe stream-statistics path described above constructs device metadata for a telemetry message, but final upload/retention remain unverified.
+
+The dependency contains AndroidX Media3 legacy session/media-button support classes as well. Their presence is library code and should not be attributed to Spotify-specific behavior without an app call site or manifest registration.
+
 ## 6. Security and provenance cautions
 
 - The APK is a modified third-party package, not a clean official Spotify build.

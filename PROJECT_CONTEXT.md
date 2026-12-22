@@ -833,3 +833,14 @@ The APK also has separate queue command models:
 QueueInteractionLayout exposes a callback fired at ACTION_DOWN before forwarding the touch event to CoordinatorLayout.
 
 Spotify REA already provides append, selection, reordering, removal, drag/drop and snapshot persistence; its duration and end-of-current-track sleep-timer modes plus cancellation are already implemented. A clean-room **Play next** action was added to the queue row. It resolves the selected row against the live Media3 queue by media ID and calculates the final destination immediately after the current item, including the correct index shift when moving an earlier item. It is disabled under shuffle to avoid implying deterministic next-item placement. Four new policy tests cover earlier/later moves, current/already-next no-ops, and invalid indexes.
+
+
+## Android system-control analysis — 2026-12-22
+
+The supplied Smali contains an app-specific MediaButtonReceiver that reads media-button KeyEvents, filters key-down/repeat events, and routes primary play/headset-hook events through the app idle/lock coordinator and an asynchronous background-start task. Other keycodes use a pause-intent decoupler. This is not proof of all remote/headset behaviors.
+
+The app-specific BluetoothConnectionStateReceiver accepts A2DP state changes and, on API 31+, LE Audio state changes; connected/disconnected states are fanned out to registered handlers. This does not prove automatic playback or forced output-route switching.
+
+AudioDeviceInfoFacade wraps Android AudioDeviceInfo ID, product name, type and (API 28+) address. Device names/addresses are privacy-relevant. AndroidX Media3 legacy media-button/session classes are dependency implementation, not automatically Spotify application logic.
+
+These findings are documented in research section 5.9. Spotify REA already has a MediaSessionService-backed player, MediaController, previous/next/play/pause commands and Android media-session state. Real lock-screen, Bluetooth remote, route and notification behavior still needs physical-device validation; do not infer success from static APK call paths.
