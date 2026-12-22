@@ -23,7 +23,7 @@
 
 ### 1. Local playback enhancements
 
-- [x] Sleep timer with service-owned countdown, presets, cancellation, and queue-preserving pause.
+- [x] Sleep timer with service-owned countdown, presets, cancellation, queue-preserving pause, persisted deadline, and trusted-controller-only custom commands.
 - [ ] End-of-current-track timer mode.
 - [ ] Playback speed control with persistent preference.
 - [ ] Skip silence where the active decoder/player supports it.

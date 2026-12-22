@@ -57,17 +57,18 @@ class PlaybackService : MediaSessionService() {
             session: MediaSession,
             controller: MediaSession.ControllerInfo
         ): MediaSession.ConnectionResult {
-            val baseCommands = if (controller.isTrusted) {
-                MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
-            } else {
-                MediaSession.ConnectionResult.DEFAULT_UNTRUSTED_SESSION_COMMANDS
-            }
-            val timerCommands = baseCommands.buildUpon()
+            val connectionBuilder =
+                MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+            // Timer controls are app-private; external/system controllers retain the
+            // default untrusted read-only command set.
+            if (!controller.isTrusted) return connectionBuilder.build()
+
+            val timerCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
                 .add(SessionCommand(ACTION_SET_SLEEP_TIMER, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_CANCEL_SLEEP_TIMER, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_GET_SLEEP_TIMER, Bundle.EMPTY))
                 .build()
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+            return connectionBuilder
                 .setAvailableSessionCommands(timerCommands)
                 .build()
         }
@@ -204,10 +205,6 @@ class PlaybackService : MediaSessionService() {
         sleepTimerPreferences.edit().remove(KEY_SLEEP_TIMER_DEADLINE).apply()
         // Pause without clearing the media items so the user can resume the same queue later.
         playbackEngine?.sessionPlayer?.pause()
-        mediaSession?.broadcastCustomCommand(
-            SessionCommand(ACTION_SLEEP_TIMER_FINISHED, Bundle.EMPTY),
-            Bundle.EMPTY
-        )
     }
 
     private fun sleepTimerHandlerCleanup() {
@@ -280,7 +277,6 @@ class PlaybackService : MediaSessionService() {
         const val ACTION_SET_SLEEP_TIMER = "dev.spotifyrea.action.SET_SLEEP_TIMER"
         const val ACTION_CANCEL_SLEEP_TIMER = "dev.spotifyrea.action.CANCEL_SLEEP_TIMER"
         const val ACTION_GET_SLEEP_TIMER = "dev.spotifyrea.action.GET_SLEEP_TIMER"
-        const val ACTION_SLEEP_TIMER_FINISHED = "dev.spotifyrea.action.SLEEP_TIMER_FINISHED"
         const val EXTRA_SLEEP_TIMER_DURATION_MS = "sleep_timer_duration_ms"
         const val EXTRA_SLEEP_TIMER_REMAINING_MS = "sleep_timer_remaining_ms"
 

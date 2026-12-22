@@ -263,3 +263,6 @@ The full staged feature inventory and dependency order are in `docs/feature-pari
 - At expiry, pause current playback without deleting the queue or clearing the current item.
 - Pure timing policy lives in playback-core and has unit tests.
 - Physical device expiry/recreation tests remain required.
+
+
+Sleep Timer permissions were tightened in the follow-up review commit: private timer custom commands are added only for trusted controllers. Untrusted/system media controllers retain Media3's default read-only command set.
