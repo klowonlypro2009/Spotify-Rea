@@ -652,3 +652,13 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 
 - Additional runtime requirement: because pause-at-end can stop normal position polling at the outgoing boundary, the service manager must listen for `PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM` and feed the final position to the transition machine to promote immediately. On successful completion, pause/clear outgoing queue before resetting its hold flag and reusing it. On cancellation, clear the hold and resume the outgoing player only if logical play intent remains true. Transient focus loss preserves the hold; permanent focus loss cancels the transition.
 - Added a regression test proving re-arming during a fade resets the outgoing boundary hold before cancelling the old standby and preparing a different next item.
+
+
+## Android crossfade audio-focus adapter prototype — 2026-12-22
+
+- Created isolated branch `work/crossfade-audio-focus-adapter` from main commit `001b92fd410dd34dfc43d88a0551e5a7e6ad3f0d`.
+- Added `CrossfadeAudioFocusController`, an Android adapter around the pure `CrossfadeAudioFocusPolicy`. It owns exactly one reusable `AudioFocusRequest` with media/music attributes, delayed-gain support and a listener on the shared player handler; the exact same request instance is reused for abandon.
+- Chooses Android platform automatic ducking with `willPauseWhenDucked=false`; adapter ignores `AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK` callbacks defensively to avoid applying an additional manual attenuation. Transient loss pauses both players while preserving intent, focus gain resumes, permanent loss pauses and abandons.
+- Public methods enforce access on the player handler looper. Service integration must call request from MediaSession play path immediately before starting playback. Both ExoPlayers must set `handleAudioFocus=false` and execute pair commands on that same looper.
+- Added Robolectric tests for granted/delayed/failed focus, reuse of request on abandon, transient interruption/regain, auto-duck behavior, stale gain after pause, and idempotent close.
+- No `PlaybackService` wiring or second player creation has been added. Android phone-call, navigation prompt, Bluetooth and API 35 foreground-service behavior still need device validation. Official guidance: https://developer.android.com/media/optimize/audio-focus.
