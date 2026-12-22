@@ -638,3 +638,13 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 
 
 - Platform nuance: Android 8+ normally performs automatic ducking for all active players in the app without delivering a duck callback, unless the request opts into manual duck handling via `setWillPauseWhenDucked(true)`. The eventual adapter must choose automatic or manual ducking and never apply both. For API 35+ the request must occur while the app is topmost or running a foreground service, and focus should be requested from the MediaSession play path.
+
+
+## Crossfade outgoing end-boundary hold — 2026-12-22
+
+- Created isolated branch `work/crossfade-end-boundary` from main commit `95e19feefcb084121e9a022a72d5187f927563f3`.
+- Media3 1.11.1 exposes unstable `ExoPlayer.setPauseAtEndOfMediaItems(true)`, which prevents the outgoing player from auto-advancing at the logical current item boundary while the incoming player overlaps. Pinned source: https://github.com/androidx/media/blob/1.11.1/libraries/exoplayer/src/main/java/androidx/media3/exoplayer/ExoPlayer.java.
+- Added `SetOutgoingPauseAtEnd(transitionId, enabled)` commands to `CrossfadeTransitionMachine`. It enables the hold on fade start and disables it when an active fade is cancelled. The hold is not enabled during preparation/readiness waiting.
+- Tests cover enable-before-start sequencing and disable-before-cancelling incoming audio.
+- Integration rule: on successful promotion, the service manager must pause/clear the outgoing player's old queue before resetting its pause-at-end property and reusing it. On cancellation, preserve user intent; if outgoing already reached the end and auto-paused, resume only if logical play intent remains active. Never blindly resume after user pause or sleep-timer stop.
+- No ExoPlayer/service runtime integration is added yet.
