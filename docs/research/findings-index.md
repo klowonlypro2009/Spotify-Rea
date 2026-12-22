@@ -70,6 +70,10 @@ A separate working record covers the modified Spotify Android APK version 9.2.8.
 The compiled XML structure and REA feature-gap comparison are recorded separately in [spotify-ui-layout-analysis.md](spotify-ui-layout-analysis.md). These files were decoded from the supplied UI-resource archive. Primary IDs and most referenced layout/dimension/style names were resolved for selected layouts; remaining theme/runtime/Compose details and visual states still require device evidence.
 
 
+## Crossfade and Automix analysis
+
+The modified Spotify APK contains separate crossfade preference/settings routes, native gapless/crossfade transition-selection strings and fade metadata, remote-device crossfade capability fields, and a distinct Automix protocol/recipe subsystem. The evidence and limitations are recorded in section 5.13 of [spotify-apk-9.2.8.2987-analysis.md](spotify-apk-9.2.8.2987-analysis.md). No live feature activation or audible runtime behavior was tested; Spotify REA's separate dual-player crossfade work remains not wired to PlaybackService and not device-validated.
+
 ## Music lyrics analysis and REA local implementation
 
 The APK's dedicated fullscreen lyrics page and timed legacy/V3 response structures are described in spotify-apk-9.2.8.2987-analysis.md under section 5.7. Spotify REA's existing inline, user-imported LRC implementation and limits are documented in ../architecture/lyrics.md.
