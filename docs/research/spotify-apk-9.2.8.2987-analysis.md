@@ -238,6 +238,17 @@ This resolves the prior 12-versus-13 discrepancy: the base APK inventory is 12, 
 
 The APK contains an `assets/lspatch/origin.apk` entry, but the outer ZIP entry's declared data interval overlaps 4,622 other payload ranges. The standard ZIP reader rejects access to the entry; it was intentionally left unopened. Therefore the nested APK's actual ZIP bytes, internal entry structure, and contents remain uninspected.
 
+### Native ELF inspection: `liborbit-jni-spotify.so`
+
+The base APK's largest native entry was separately read from the ZIP into a temporary inspection file and examined with `file`/`readelf`. The library was not loaded or executed:
+- ZIP entry: `lib/arm64-v8a/liborbit-jni-spotify.so`, 11,810,800 bytes compressed and 26,647,184 bytes uncompressed.
+- ELF: 64-bit, little-endian, AArch64 shared object (`ET_DYN`), stripped, marked for Android 21, built with NDK r27c. This is consistent with the outer APK's arm64-only native-library inventory.
+- Dynamic dependencies (`DT_NEEDED`): `libandroid.so`, `liblog.so`, `libOpenSLES.so`, `libmediandk.so`, `libm.so`, `libdl.so`, and `libc.so`.
+- The dynamic import table includes NDK `AMediaCodec_*` and `AMediaFormat_*` operations (decoder creation/configuration, input/output buffers, dequeue/queue, flush, output format) and Android media format keys. It also imports pthread, epoll/eventfd, dynamic-loader, logging, filesystem, and socket APIs (`socket`, `bind`, `sendto`, `recvfrom`, `connect`). These imports prove linkage to API families, not which code paths execute, what remote hosts are contacted, or whether the functionality belongs to ordinary music playback.
+- Among the directly named app JNI exports are `JNI_OnLoad`, `JNI_OnUnload`, and `Java_com_spotify_scannables_scannables_tagreader_SPTTagReader_decodeWaveformTag`. `JNI_OnLoad` can register additional native methods dynamically, so this visible-name scan is not a complete Java/native binding map. The explicit waveform-tag export is a separate scannables/tag-reader entry point, not evidence of a playback entry point.
+
+The ELF is stripped, and the exported/undefined symbol metadata does not disclose its internal source-level module boundaries or algorithms. Do not infer that the library is the entire playback engine, that its socket imports imply a private streaming endpoint, or that the MediaCodec imports prove the Java `MediaCodecFileDecompressor` class reaches it.
+
 These traces show that device-specific output-format selection and route observation are distinct from the app's public AudioTrack/Oboe lifecycle callbacks. They do not justify copying proprietary device tables or collecting routed-device addresses. Spotify REA continues to use public Media3/Android output APIs and local diagnostics only; it does not copy these vendor-specific gates or device-address reporting.
 
 
