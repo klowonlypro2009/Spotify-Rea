@@ -79,6 +79,10 @@ The modified Spotify APK contains separate crossfade preference/settings routes,
 The APK's dedicated fullscreen lyrics page and timed legacy/V3 response structures are described in spotify-apk-9.2.8.2987-analysis.md under section 5.7. Spotify REA's existing inline, user-imported LRC implementation and limits are documented in ../architecture/lyrics.md.
 
 
+## Smart Shuffle and playlist Lens analysis
+
+Smart Shuffle has a distinct mode state, feature gates, playback-history signal payload, and a playlist-service per-item signal send path. The separate batch-signal and RequestLenses APIs are also mapped. See section 5.14 of [spotify-apk-9.2.8.2987-analysis.md](spotify-apk-9.2.8.2987-analysis.md); recommendation scoring and runtime service results remain unknown.
+
 ## Sleep timer and queue command analysis
 
 The APK's timer command/state bridge, three independent restriction flags, nudge bottom-sheet component and Remote Config page gate, plus separate queue command shapes are documented in section 5.9 of [spotify-apk-9.2.8.2987-analysis.md](spotify-apk-9.2.8.2987-analysis.md). Timer expiration/fade/stop ownership remains unresolved; resource evidence only establishes a nudge surface, not the full picker UI.
