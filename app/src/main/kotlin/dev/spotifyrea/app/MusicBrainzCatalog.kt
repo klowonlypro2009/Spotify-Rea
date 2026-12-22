@@ -28,6 +28,25 @@ internal data class MusicBrainzResult(
     val webUrl: String
 )
 
+internal data class MusicBrainzTrack(
+    val position: String,
+    val title: String,
+    val artist: String?,
+    val durationMs: Long?,
+    val recordingId: String?
+)
+
+internal data class MusicBrainzDetail(
+    val id: String,
+    val type: MusicBrainzEntityType,
+    val title: String,
+    val subtitle: String?,
+    val detail: String?,
+    val webUrl: String,
+    val albums: List<MusicBrainzResult> = emptyList(),
+    val tracks: List<MusicBrainzTrack> = emptyList()
+)
+
 internal class MusicBrainzCatalog(
     private val connectTimeoutMs: Int = 7_000,
     private val readTimeoutMs: Int = 7_000
@@ -35,24 +54,106 @@ internal class MusicBrainzCatalog(
     fun search(rawQuery: String, type: MusicBrainzEntityType): List<MusicBrainzResult> {
         val query = MusicBrainzQueryPolicy.normalize(rawQuery)
             ?: throw IllegalArgumentException("Enter at least 2 characters (maximum 120).")
-        awaitRateLimit()
         val encoded = URLEncoder.encode(query, StandardCharsets.UTF_8.name())
-        val address = URL("$BASE_URL/${type.endpoint}?query=$encoded&fmt=json&limit=$RESULT_LIMIT")
-        val connection = address.openConnection() as HttpURLConnection
-        connection.requestMethod = "GET"
-        connection.connectTimeout = connectTimeoutMs
-        connection.readTimeout = readTimeoutMs
-        connection.setRequestProperty("Accept", "application/json")
-        connection.setRequestProperty("User-Agent", USER_AGENT)
-        connection.useCaches = true
+        val root = fetchJson("/${type.endpoint}?query=$encoded&fmt=json&limit=$RESULT_LIMIT")
+        return parseResults(root.optJSONArray(type.resultKey), type)
+    }
+
+    fun lookupArtist(id: String): MusicBrainzDetail {
+        requireValidMbid(id)
+        val root = fetchJson("/artist/$id?inc=release-groups&fmt=json")
+        val albums = parseResults(root.optJSONArray("release-groups"), MusicBrainzEntityType.RELEASE_GROUP)
+        val title = root.optString("name").ifBlank { "Unknown artist" }
+        val country = root.optString("country").takeIf(String::isNotBlank)
+        val kind = root.optString("type").takeIf(String::isNotBlank)
+        val disambiguation = root.optString("disambiguation").takeIf(String::isNotBlank)
+        return MusicBrainzDetail(
+            id, MusicBrainzEntityType.ARTIST, title, disambiguation,
+            listOfNotNull(kind, country).joinToString(" · ").ifBlank { null },
+            "$WEB_BASE/artist/$id", albums = albums
+        )
+    }
+
+    fun lookupReleaseGroup(id: String): MusicBrainzDetail {
+        requireValidMbid(id)
+        val group = fetchJson("/release-group/$id?inc=releases+artist-credits&fmt=json")
+        val title = group.optString("title").ifBlank { "Untitled album" }
+        val artist = artistCredit(group.optJSONArray("artist-credit"))
+        val date = group.optString("first-release-date").takeIf(String::isNotBlank)
+        val primaryType = group.optString("primary-type").takeIf(String::isNotBlank)
+        val release = chooseRelease(group.optJSONArray("releases"))
+        val tracks = release?.optString("id")?.takeIf(String::isNotBlank)
+            ?.let(::lookupReleaseTracks).orEmpty()
+        val country = release?.optString("country")?.takeIf(String::isNotBlank)
+        return MusicBrainzDetail(
+            id, MusicBrainzEntityType.RELEASE_GROUP, title, artist,
+            listOfNotNull(primaryType, date, country).joinToString(" · ").ifBlank { null },
+            "$WEB_BASE/release-group/$id", tracks = tracks
+        )
+    }
+
+    private fun lookupReleaseTracks(releaseId: String): List<MusicBrainzTrack> {
+        val release = fetchJson("/release/$releaseId?inc=recordings+artist-credits&fmt=json")
+        val media = release.optJSONArray("media") ?: return emptyList()
+        val tracks = ArrayList<MusicBrainzTrack>()
+        for (mediumIndex in 0 until media.length()) {
+            val medium = media.optJSONObject(mediumIndex) ?: continue
+            val mediumNumber = medium.optInt("position", mediumIndex + 1)
+            val mediumTracks = medium.optJSONArray("tracks") ?: continue
+            for (trackIndex in 0 until mediumTracks.length()) {
+                val track = mediumTracks.optJSONObject(trackIndex) ?: continue
+                val recording = track.optJSONObject("recording")
+                val title = track.optString("title").takeIf(String::isNotBlank)
+                    ?: recording?.optString("title")?.takeIf(String::isNotBlank)
+                    ?: "Untitled track"
+                val position = track.optString("number").takeIf(String::isNotBlank)
+                    ?: track.optInt("position", trackIndex + 1).toString()
+                val duration = track.optLong("length", -1L).takeIf { it >= 0L }
+                    ?: recording?.optLong("length", -1L)?.takeIf { it >= 0L }
+                tracks += MusicBrainzTrack(
+                    if (media.length() > 1) "$mediumNumber.$position" else position,
+                    title,
+                    artistCredit(recording?.optJSONArray("artist-credit")),
+                    duration,
+                    recording?.optString("id")?.takeIf(String::isNotBlank)
+                )
+            }
+        }
+        return tracks
+    }
+
+    private fun chooseRelease(releases: JSONArray?): JSONObject? {
+        if (releases == null || releases.length() == 0) return null
+        var first: JSONObject? = null
+        for (i in 0 until releases.length()) {
+            val release = releases.optJSONObject(i) ?: continue
+            if (first == null) first = release
+            if (release.optString("status").equals("Official", ignoreCase = true)) return release
+        }
+        return first
+    }
+
+    private fun requireValidMbid(id: String) {
+        require(MBID_REGEX.matches(id)) { "Invalid MusicBrainz identifier." }
+    }
+
+    private fun fetchJson(pathAndQuery: String): JSONObject {
+        awaitRateLimit()
+        val connection = (URL(BASE_URL + pathAndQuery).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = connectTimeoutMs
+            readTimeout = readTimeoutMs
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", USER_AGENT)
+            useCaches = true
+        }
         try {
             val status = connection.responseCode
-            if (status == 429 ||
-                status == HttpURLConnection.HTTP_UNAVAILABLE
-            ) throw IllegalStateException("MusicBrainz is rate-limiting requests. Try again shortly.")
+            if (status == 429 || status == HttpURLConnection.HTTP_UNAVAILABLE) {
+                throw IllegalStateException("MusicBrainz is rate-limiting requests. Try again shortly.")
+            }
             if (status !in 200..299) throw IllegalStateException("MusicBrainz returned HTTP $status.")
-            val body = connection.inputStream.use(::readBounded)
-            return parseResults(JSONObject(body).optJSONArray(type.resultKey), type)
+            return JSONObject(connection.inputStream.use(::readBounded))
         } finally {
             connection.disconnect()
         }
@@ -162,6 +263,7 @@ internal class MusicBrainzCatalog(
         const val WEB_BASE = "https://musicbrainz.org"
         const val RESULT_LIMIT = 20
         const val MAX_RESPONSE_BYTES = 1024 * 1024
+        val MBID_REGEX = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
         const val USER_AGENT = "SpotifyREA/0.1.0 (https://github.com/klowonlypro2009/Spotify-Rea)"
         val rateLock = Any()
         var nextAllowedAtMs = 0L

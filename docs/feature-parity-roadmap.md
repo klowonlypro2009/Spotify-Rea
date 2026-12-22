@@ -35,11 +35,11 @@
 
 ### 2. Discovery and catalog metadata
 
-- [x] Catalog search independent of playable audio sources (MusicBrainz recordings, release groups and artists; CI verification in progress).
+- [x] Catalog search independent of playable audio sources (MusicBrainz recordings, release groups and artists; CI run #86 passed).
 - [x] MusicBrainz JSON adapter with explicit User-Agent, one-request-per-second throttle, timeouts and bounded responses.
 - [ ] Additional metadata providers (iTunes, subject to current API terms).
-- [ ] Dedicated artist pages and discography.
-- [ ] Dedicated album pages and track listings.
+- [x] Dedicated artist detail pages with MusicBrainz release-group discography (CI verification in progress).
+- [x] Dedicated album detail pages with release-backed tracklists (CI verification in progress).
 - [ ] Catalog-to-local-file matching with explicit confidence and user override.
 - [ ] Search filters and result pagination.
 

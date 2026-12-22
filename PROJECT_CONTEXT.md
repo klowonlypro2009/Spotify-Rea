@@ -328,3 +328,14 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Catalog results open their MusicBrainz record and are clearly metadata-only; they do not queue or claim to play audio.
 - Query validation, normalization and rate-slot calculations have unit tests.
 - CI verification pending.
+
+
+## Feature 8 — In-app artist and album catalog detail pages
+
+- Artist lookup includes release groups for an in-app discography.
+- Release-group lookup includes releases; the provider then looks up the selected release with recordings/media to render its tracklist.
+- Every additional lookup passes through the same one-request-per-second throttle.
+- Search result taps on artist/album results open an in-app detail page. The Search tab stays selected and Android Back returns to the previous page.
+- Album rows show track positions, titles, credited artists and durations only when provided by the catalog. These are not playable queue rows.
+- MusicBrainz's own page remains available from the detail screen.
+- CI verification pending.

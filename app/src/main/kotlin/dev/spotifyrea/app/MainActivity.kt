@@ -99,6 +99,10 @@ class MainActivity : Activity() {
     private lateinit var pageHost: FrameLayout
     private lateinit var homePage: ScrollView
     private lateinit var searchPage: ScrollView
+    private lateinit var catalogDetailPage: ScrollView
+    private lateinit var catalogDetailContent: LinearLayout
+    private var catalogDetailRequestId = 0L
+    private var catalogDetailReturnPage = "search"
     private lateinit var libraryPage: ScrollView
     private lateinit var playerPage: ScrollView
     private lateinit var searchPageContent: LinearLayout
@@ -216,6 +220,16 @@ class MainActivity : Activity() {
         controllerFuture = null
 
         super.onStop()
+    }
+
+    @Deprecated("Use system predictive back dispatch")
+    override fun onBackPressed() {
+        if (currentPage == "catalogDetail") {
+            catalogDetailRequestId++
+            showPage(catalogDetailReturnPage)
+        } else {
+            super.onBackPressed()
+        }
     }
 
     override fun onDestroy() {
@@ -510,6 +524,17 @@ class MainActivity : Activity() {
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
             addView(searchPageContent)
+        }
+
+        catalogDetailContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pagePadding, dp(8), pagePadding, dp(20))
+        }
+        catalogDetailPage = ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(catalogDetailContent)
         }
 
         libraryPageContent = LinearLayout(this).apply {
@@ -1241,7 +1266,10 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun addCatalogResultRow(result: MusicBrainzResult) {
+    private fun addCatalogResultRow(
+        result: MusicBrainzResult,
+        target: LinearLayout = catalogSearchRows
+    ) {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1294,13 +1322,19 @@ class MainActivity : Activity() {
             textSize = 22f
             setTextColor(Color.rgb(150, 150, 150))
         }, LinearLayout.LayoutParams(dp(24), dp(40)))
-        catalogSearchRows.addView(row)
-        catalogSearchRows.addView(View(this).apply {
+        target.addView(row)
+        target.addView(View(this).apply {
             setBackgroundColor(Color.rgb(40, 40, 40))
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
     }
 
     private fun showCatalogResultDetails(result: MusicBrainzResult) {
+        if (result.type == MusicBrainzEntityType.ARTIST ||
+            result.type == MusicBrainzEntityType.RELEASE_GROUP
+        ) {
+            openCatalogDetail(result)
+            return
+        }
         val message = buildString {
             result.subtitle?.let { append(it).append("\n") }
             result.detail?.let { append(it).append("\n") }
@@ -1316,6 +1350,221 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("Close", null)
             .show()
+    }
+
+    private fun openCatalogDetail(result: MusicBrainzResult) {
+        catalogDetailReturnPage = if (currentPage == "catalogDetail") catalogDetailReturnPage else currentPage
+        val requestId = ++catalogDetailRequestId
+        showPage("catalogDetail")
+        renderCatalogDetailLoading(result)
+        catalogExecutor.execute {
+            val loaded = runCatching {
+                when (result.type) {
+                    MusicBrainzEntityType.ARTIST -> musicBrainzCatalog.lookupArtist(result.id)
+                    MusicBrainzEntityType.RELEASE_GROUP -> musicBrainzCatalog.lookupReleaseGroup(result.id)
+                    MusicBrainzEntityType.RECORDING -> error("Recording details are not available yet.")
+                }
+            }
+            mainExecutor.execute {
+                if (!isFinishing && !isDestroyed && requestId == catalogDetailRequestId &&
+                    currentPage == "catalogDetail"
+                ) {
+                    loaded.onSuccess(::renderCatalogDetail)
+                        .onFailure { renderCatalogDetailError(result.title, it.message ?: "Could not load catalog details.") }
+                }
+            }
+        }
+    }
+
+    private fun renderCatalogDetailLoading(result: MusicBrainzResult) {
+        catalogDetailContent.removeAllViews()
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(smallIconButton("‹", "Back to search") {
+            catalogDetailRequestId++
+            showPage(catalogDetailReturnPage)
+        })
+        header.addView(TextView(this).apply {
+            text = result.type.label
+            textSize = 12f
+            setTextColor(Color.rgb(170, 170, 170))
+            setPadding(dp(8), 0, 0, 0)
+        })
+        catalogDetailContent.addView(header)
+        catalogDetailContent.addView(TextView(this).apply {
+            text = result.title
+            textSize = 25f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(18), 0, dp(10))
+        })
+        catalogDetailContent.addView(TextView(this).apply {
+            text = "Loading catalog details…"
+            textSize = 13f
+            setTextColor(Color.rgb(160, 160, 160))
+        })
+    }
+
+    private fun renderCatalogDetailError(title: String, message: String) {
+        catalogDetailContent.removeAllViews()
+        catalogDetailContent.addView(smallIconButton("‹", "Back to search") {
+            catalogDetailRequestId++
+            showPage(catalogDetailReturnPage)
+        })
+        catalogDetailContent.addView(TextView(this).apply {
+            text = title
+            textSize = 24f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(16), 0, dp(8))
+        })
+        catalogDetailContent.addView(TextView(this).apply {
+            text = message
+            textSize = 13f
+            setTextColor(Color.rgb(215, 145, 145))
+        })
+    }
+
+    private fun renderCatalogDetail(detail: MusicBrainzDetail) {
+        catalogDetailContent.removeAllViews()
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(smallIconButton("‹", "Back to search") {
+            catalogDetailRequestId++
+            showPage(catalogDetailReturnPage)
+        })
+        header.addView(TextView(this).apply {
+            text = detail.type.label
+            textSize = 12f
+            setTextColor(Color.rgb(170, 170, 170))
+            setPadding(dp(8), 0, 0, 0)
+        })
+        catalogDetailContent.addView(header)
+
+        catalogDetailContent.addView(TextView(this).apply {
+            text = detail.title
+            textSize = 26f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(16), 0, dp(4))
+        })
+        detail.subtitle?.let { subtitle ->
+            catalogDetailContent.addView(TextView(this).apply {
+                text = subtitle
+                textSize = 15f
+                setTextColor(Color.rgb(205, 205, 205))
+                setPadding(0, 0, 0, dp(4))
+            })
+        }
+        detail.detail?.let { summary ->
+            catalogDetailContent.addView(TextView(this).apply {
+                text = summary
+                textSize = 12f
+                setTextColor(Color.rgb(155, 155, 155))
+                setPadding(0, 0, 0, dp(12))
+            })
+        }
+        catalogDetailContent.addView(TextView(this).apply {
+            text = "Catalog metadata · MusicBrainz"
+            textSize = 11f
+            setTextColor(Color.rgb(30, 215, 96))
+            setPadding(0, 0, 0, dp(12))
+        })
+
+        when (detail.type) {
+            MusicBrainzEntityType.ARTIST -> {
+                catalogDetailContent.addView(sectionHeading("Albums and releases").apply {
+                    textSize = 18f
+                    setPadding(0, dp(10), 0, dp(6))
+                })
+                if (detail.albums.isEmpty()) {
+                    addCatalogDetailEmpty("No release groups were returned for this artist.")
+                } else {
+                    detail.albums.forEach { album -> addCatalogResultRow(album, catalogDetailContent) }
+                }
+            }
+            MusicBrainzEntityType.RELEASE_GROUP -> {
+                catalogDetailContent.addView(sectionHeading("Tracklist").apply {
+                    textSize = 18f
+                    setPadding(0, dp(10), 0, dp(6))
+                })
+                if (detail.tracks.isEmpty()) {
+                    addCatalogDetailEmpty("No tracklist was returned for this release group.")
+                } else detail.tracks.forEach(::addCatalogTrackRow)
+            }
+            MusicBrainzEntityType.RECORDING -> Unit
+        }
+        catalogDetailContent.addView(TextView(this).apply {
+            text = "This page contains public metadata only. Tracks are not playable unless a separate authorized audio source provides them."
+            textSize = 11f
+            setTextColor(Color.rgb(145, 145, 145))
+            setPadding(0, dp(16), 0, dp(12))
+        })
+        catalogDetailContent.addView(TextView(this).apply {
+            text = "Open MusicBrainz ↗"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(30, 215, 96))
+            setPadding(0, dp(4), 0, dp(12))
+            setOnClickListener {
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(detail.webUrl))) }
+                    .onFailure { Toast.makeText(this@MainActivity, "No browser is available", Toast.LENGTH_SHORT).show() }
+            }
+        })
+    }
+
+    private fun addCatalogDetailEmpty(message: String) {
+        catalogDetailContent.addView(TextView(this).apply {
+            text = message
+            textSize = 12f
+            setTextColor(Color.rgb(155, 155, 155))
+            setPadding(0, dp(8), 0, dp(12))
+        })
+    }
+
+    private fun addCatalogTrackRow(track: MusicBrainzTrack) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        row.addView(TextView(this).apply {
+            text = track.position
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(145, 145, 145))
+        }, LinearLayout.LayoutParams(dp(38), dp(42)))
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        info.addView(TextView(this).apply {
+            text = track.title
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        track.artist?.let { artist ->
+            info.addView(TextView(this).apply {
+                text = artist
+                textSize = 10f
+                setTextColor(Color.rgb(155, 155, 155))
+            })
+        }
+        row.addView(info, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        track.durationMs?.let { duration ->
+            row.addView(TextView(this).apply {
+                text = formatTime(duration)
+                textSize = 10f
+                setTextColor(Color.rgb(150, 150, 150))
+            })
+        }
+        catalogDetailContent.addView(row)
+        catalogDetailContent.addView(View(this).apply {
+            setBackgroundColor(Color.rgb(38, 38, 38))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
     }
 
     private fun addTrackRowTo(target: LinearLayout, track: LocalLibraryTrack) {
@@ -1445,6 +1694,7 @@ class MainActivity : Activity() {
         pageHost.removeAllViews()
         when (page) {
             "search" -> pageHost.addView(searchPage)
+            "catalogDetail" -> pageHost.addView(catalogDetailPage)
             "library" -> {
                 (libraryPanel.parent as? ViewGroup)?.removeView(libraryPanel)
                 libraryPageContent.addView(libraryPanel)
@@ -1466,7 +1716,7 @@ class MainActivity : Activity() {
     private fun updateNavigationSelection() {
         if (!::bottomNavigation.isInitialized) return
         val selected = when (currentPage) {
-            "search" -> "Search"
+            "search", "catalogDetail" -> "Search"
             "library" -> "Your Library"
             else -> "Home"
         }
