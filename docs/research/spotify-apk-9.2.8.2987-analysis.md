@@ -236,7 +236,7 @@ The original archived APK ZIP directory was subsequently inspected directly (met
 
 This resolves the prior 12-versus-13 discrepancy: the base APK inventory is 12, and 13 is the count when the separate LSPatch asset is included. No other `.so` entries outside those two locations were found in the outer APK directory. This establishes the packaged ABI paths, not runtime loading success, exported native behavior, or whether every dependency is reached.
 
-The APK also contains `assets/lspatch/origin.apk` as a nested APK. Its internal archive was not force-extracted because the earlier dump reported overlapping ZIP entries; the outer archive's clean path table does not resolve the nested archive's internal structure.
+The APK contains an `assets/lspatch/origin.apk` entry, but the outer ZIP entry's declared data interval overlaps 4,622 other payload ranges. The standard ZIP reader rejects access to the entry; it was intentionally left unopened. Therefore the nested APK's actual ZIP bytes, internal entry structure, and contents remain uninspected.
 
 These traces show that device-specific output-format selection and route observation are distinct from the app's public AudioTrack/Oboe lifecycle callbacks. They do not justify copying proprietary device tables or collecting routed-device addresses. Spotify REA continues to use public Media3/Android output APIs and local diagnostics only; it does not copy these vendor-specific gates or device-address reporting.
 
