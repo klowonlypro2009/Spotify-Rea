@@ -49,7 +49,7 @@
 
 ### 3. Lyrics and song information
 
-- [x] User-imported local LRC lyrics: bounded parsing, private per-track storage, file metadata offsets, ±10-minute per-track manual sync calibration in 250 ms steps, current-line highlighting, and tap-to-seek. Filename lookup and import run off the UI thread; only a temporary source-document read grant is used. Android CI run #291 passed; physical-device scroll/timing and provider checks remain outstanding.
+- [x] User-imported local LRC lyrics: bounded parsing, private per-track storage, file metadata offsets, ±10-minute per-track manual calibration in 250 ms steps, inline and fullscreen readers, active-line scrolling/highlighting, and tap-to-seek. Filename lookup/import run off the UI thread and only temporary source-document access is used. Manual calibration passed CI #291; fullscreen integration CI validation pending. Device timing/scroll/provider checks remain outstanding.
 - [ ] Provider-supplied timed lyrics and automatic metadata matching through an authorized lyrics source; no Spotify private API or lyrics scraping.
 - [ ] Word-by-word/syllable highlighting and per-character timing; the local LRC renderer currently highlights whole lines only.
 - [x] Per-track manual LRC sync offset in 250 ms steps, reset action, ±10-minute bound, and private persistence keyed by hashed local track URI; CI validation pending. Line/word display preferences remain planned.
