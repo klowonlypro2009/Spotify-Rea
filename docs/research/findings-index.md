@@ -152,3 +152,8 @@ The APK's PlayerError model is not just a generic decoder failure: its ErrorType
 ### PlayerError event-stream correlation detail
 
 A further trace found a feature-specific stream adapter: p/ao6.f() seeds a BehaviorSubject with a synthetic SUCCESS PlayerError, subscribes to the adapter selected by htv1.o(), and forwards subsequent PlayerError values. For the r920 adapter, htv1.o() issues a typed GetError request through the injected player service, applies an error fallback and maps the response into PlayerError. The free-tier artist command path combines a play-command result with the latest error-stream value via withLatestFrom before mapping the combined result. This is evidence of error-state correlation for that feature path, not a generic retry/reload mechanism.
+
+
+### PlayerError reason-to-category classifier
+
+A separate PlayerError classifier (p/yhy0) converts error enums plus reason tokens into internal numeric categories and retains the relevant context or track URI. It explicitly distinguishes offline/unplayable states, user capping, not-available, user-streaming-disallowed, age/explicit-content filters, local-file-not-found, skip-next restriction, all-tracks-unplayable, video restriction/error cases, TIMEOUT, and a specific playback-error reason. The numeric categories are internal mappings; user-facing resource text was not resolved. This is error classification/presentation data, not retry evidence.
