@@ -28,6 +28,7 @@ class PlaybackService : MediaSessionService() {
     private lateinit var snapshotStore: PlaybackSnapshotStore
     private var isShuttingDown = false
     private var hasObservedQueue = false
+    private var pendingResumeSmartShuffle = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private val sleepTimerPreferences by lazy {
         getSharedPreferences(SLEEP_TIMER_PREFERENCES, MODE_PRIVATE)
@@ -60,6 +61,10 @@ class PlaybackService : MediaSessionService() {
     }
     private val snapshotListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
+            if (pendingResumeSmartShuffle && player.mediaItemCount > 0) {
+                pendingResumeSmartShuffle = false
+                playbackEngine?.setSmartShuffleEnabled(true)
+            }
             persistPlaybackSnapshot()
         }
 
@@ -92,6 +97,7 @@ class PlaybackService : MediaSessionService() {
                 .add(SessionCommand(ACTION_GET_SLEEP_TIMER, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_SET_SLEEP_TIMER_END_OF_TRACK, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_SET_SKIP_SILENCE, Bundle.EMPTY))
+                .add(SessionCommand(ACTION_SET_SMART_SHUFFLE, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_GET_PLAYBACK_STATS, Bundle.EMPTY))
                 .build()
             return connectionBuilder
@@ -149,6 +155,20 @@ class PlaybackService : MediaSessionService() {
                         SessionResult(SessionResult.RESULT_INFO_SKIPPED)
                     }
                 }
+                ACTION_SET_SMART_SHUFFLE -> {
+                    val enabled = args.getBoolean(EXTRA_SMART_SHUFFLE_ENABLED, false)
+                    val engine = playbackEngine
+                    if (engine != null && (!enabled || engine.sessionPlayer.mediaItemCount > 0)) {
+                        pendingResumeSmartShuffle = false
+                        engine.setSmartShuffleEnabled(enabled)
+                        SessionResult(
+                            SessionResult.RESULT_SUCCESS,
+                            Bundle().apply { putBoolean(EXTRA_SMART_SHUFFLE_ENABLED, enabled) }
+                        )
+                    } else {
+                        SessionResult(SessionResult.RESULT_INFO_SKIPPED)
+                    }
+                }
                 ACTION_GET_PLAYBACK_STATS -> SessionResult(SessionResult.RESULT_SUCCESS, buildPlaybackStats())
                 else -> SessionResult(SessionResult.RESULT_INFO_SKIPPED)
             }
@@ -172,7 +192,13 @@ class PlaybackService : MediaSessionService() {
             )
             val index = saved.currentIndex.coerceIn(0, items.lastIndex)
             val response = if (isForPlayback) {
-                playbackEngine?.sessionPlayer?.let { it.shuffleModeEnabled = saved.shuffleEnabled; it.repeatMode = saved.repeatMode }
+                pendingResumeSmartShuffle = saved.shuffleEnabled
+                playbackEngine?.sessionPlayer?.let {
+                    // Apply the saved shuffle mode only after the restored queue exists,
+                    // so Smart Shuffle can anchor its next cycle at the saved current item.
+                    it.shuffleModeEnabled = false
+                    it.repeatMode = saved.repeatMode
+                }
                 items
             } else listOf(items[index])
             return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(
@@ -516,6 +542,8 @@ class PlaybackService : MediaSessionService() {
         const val EXTRA_SLEEP_TIMER_REMAINING_MS = "sleep_timer_remaining_ms"
         const val ACTION_SET_SKIP_SILENCE = "dev.spotifyrea.action.SET_SKIP_SILENCE"
         const val EXTRA_SKIP_SILENCE_ENABLED = "skip_silence_enabled"
+        const val ACTION_SET_SMART_SHUFFLE = "dev.spotifyrea.action.SET_SMART_SHUFFLE"
+        const val EXTRA_SMART_SHUFFLE_ENABLED = "smart_shuffle_enabled"
         const val ACTION_GET_PLAYBACK_STATS = "dev.spotifyrea.action.GET_PLAYBACK_STATS"
 
         private const val STATS_AVAILABLE = "stats_available"

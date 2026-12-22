@@ -13,6 +13,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.source.ShuffleOrder
 
 /**
  * Small Media3 adapter for the first playback-core milestone.
@@ -136,6 +137,25 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
         checkActive()
         require(positionMs >= 0L) { "positionMs must not be negative" }
         player.seekTo(positionMs)
+    }
+
+    /**
+     * Enables Smart Shuffle with the active item at the start of a complete
+     * randomized cycle. Media3 remains the source of truth for playlist state.
+     */
+    @OptIn(UnstableApi::class)
+    fun setSmartShuffleEnabled(enabled: Boolean) {
+        checkActive()
+        if (enabled && player.mediaItemCount > 0) {
+            val seed = System.nanoTime()
+            val order = SmartShufflePolicy.createOrder(
+                itemCount = player.mediaItemCount,
+                currentIndex = player.currentMediaItemIndex,
+                seed = seed
+            )
+            player.setShuffleOrder(ShuffleOrder.DefaultShuffleOrder(order, seed))
+        }
+        player.shuffleModeEnabled = enabled
     }
 
     /**

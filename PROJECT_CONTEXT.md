@@ -486,3 +486,12 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - The Library-header shortcut passed run #112 (`50987255773`), confirming all three entry points compile and the debug APK assembles.
 - The Settings page reuses existing service-backed dialogs for Sleep Timer, Playback Speed, Skip Silence, Equalizer and Stats for nerds. It does not add duplicate preference state.
 - Device checks for return navigation, mini-player visibility, font scaling and touch targets remain outstanding.
+
+
+## Smart Shuffle implementation checkpoint — 2026-12-22
+
+- Added a pure Kotlin SmartShufflePolicy that keeps the currently playing queue index first, randomizes the remaining indices using a reproducible seed, and guarantees every queue index appears exactly once in a cycle. Added JVM tests for empty/single queues, current-item anchoring, full-permutation coverage, invalid current indices, and seed determinism.
+- Added a service-trusted MediaSession custom command. Media3PlaybackEngine applies the tested policy using Media3's ShuffleOrder.DefaultShuffleOrder; the Activity's shuffle control now requests Smart Shuffle rather than directly toggling Media3's default order.
+- Queue restoration and MediaSession playback resumption regenerate the order after the queue exists, anchored at the saved current item. The service remains the player owner; no Activity-side queue mirror was introduced.
+- CI for this implementation is pending. Physical-device validation remains required for full-cycle traversal, appended tracks, queue edits during shuffle, Repeat All behavior, and service recreation.
+- No preview APK was published, no release tag was moved, and no release workflow was dispatched.

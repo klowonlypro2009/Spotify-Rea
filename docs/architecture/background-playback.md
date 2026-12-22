@@ -88,3 +88,10 @@ The service periodically stores the local URI queue, current queue index and pos
 A Media3 `MediaSession.Callback.onPlaybackResumption` implementation and `MediaButtonReceiver` support explicit Bluetooth/media-button resumption after service recreation. Android's dedicated System UI playback-resumption notification requires a MediaLibraryService; the app currently uses MediaSessionService and does not claim that particular notification surface. Resumption depends on the original document URI grants remaining valid.
 
 The snapshot is updated on player events, every five seconds, and during service destruction. The service distinguishes its initial empty state from an empty transition after a queue has been loaded, so service startup does not erase the last snapshot while an intentional queue clear does.
+
+
+## Smart Shuffle cycle
+
+The in-app Smart Shuffle command is handled by the playback service, not by a second Activity-owned queue. The service asks the Media3 adapter to install a randomized `ShuffleOrder` whose first index is the currently playing item and whose remaining indices are a permutation of every other queue entry. The current item therefore continues uninterrupted, and each other queue entry is visited once before the traversal wraps. Repeat Off ends after one pass; Repeat All repeats the resulting cycle. On playback resumption, the service rebuilds the order after the restored queue is present and anchors it at the saved current item.
+
+Media3 continues to own queue insertion, removal, traversal, and repeat behavior. Changes made while shuffle is enabled retain Media3's shuffle-order mutation semantics; verify appended-track placement, current-item removal, and full-cycle behavior on a physical device before treating this as device-validated.

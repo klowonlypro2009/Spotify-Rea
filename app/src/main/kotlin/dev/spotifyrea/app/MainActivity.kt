@@ -915,8 +915,7 @@ class MainActivity : Activity() {
             isEnabled = false
             setOnClickListener {
                 val player = mediaController ?: return@setOnClickListener
-                player.shuffleModeEnabled = !player.shuffleModeEnabled
-                renderPlayerState(player)
+                requestSmartShuffle(player, !player.shuffleModeEnabled)
             }
         }
         repeatButton = Button(this).apply {
@@ -2735,7 +2734,11 @@ class MainActivity : Activity() {
         }
         if (items.isEmpty()) return
         controller.setMediaItems(items, saved.currentIndex.coerceIn(0, items.lastIndex), saved.positionMs)
-        controller.shuffleModeEnabled = saved.shuffleEnabled
+        if (saved.shuffleEnabled) {
+            requestSmartShuffle(controller, enabled = true, showFailure = false)
+        } else {
+            controller.shuffleModeEnabled = false
+        }
         controller.repeatMode = saved.repeatMode
         controller.prepare()
         if (saved.wasPlaying) controller.play()
@@ -3991,7 +3994,7 @@ class MainActivity : Activity() {
         addQueueButton.isEnabled = true
         shuffleButton.isEnabled = hasMedia
         repeatButton.isEnabled = hasMedia
-        shuffleButton.text = if (player.shuffleModeEnabled) "Shuffle on" else "Shuffle off"
+        shuffleButton.text = if (player.shuffleModeEnabled) "Smart shuffle on" else "Smart shuffle off"
         repeatButton.text = when (player.repeatMode) {
             Player.REPEAT_MODE_ALL -> "Repeat all"
             Player.REPEAT_MODE_ONE -> "Repeat one"
@@ -4024,6 +4027,30 @@ class MainActivity : Activity() {
             else -> "Playback state unavailable"
         }
 
+    }
+
+    private fun requestSmartShuffle(
+        controller: MediaController,
+        enabled: Boolean,
+        showFailure: Boolean = true
+    ) {
+        val command = SessionCommand(PlaybackService.ACTION_SET_SMART_SHUFFLE, Bundle.EMPTY)
+        val args = Bundle().apply {
+            putBoolean(PlaybackService.EXTRA_SMART_SHUFFLE_ENABLED, enabled)
+        }
+        val future = controller.sendCustomCommand(command, args)
+        future.addListener({
+            val success = runCatching {
+                future.get().resultCode == androidx.media3.session.SessionResult.RESULT_SUCCESS
+            }.getOrDefault(false)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (!success && showFailure) {
+                    Toast.makeText(this, "Could not update Smart Shuffle", Toast.LENGTH_SHORT).show()
+                }
+                renderPlayerState(controller)
+            }
+        }, Executor { runnable -> runnable.run() })
     }
 
     private fun updateMiniPlayer(player: Player) {
@@ -4149,7 +4176,7 @@ class MainActivity : Activity() {
         val canSelect = player.isCommandAvailable(Player.COMMAND_SEEK_TO_MEDIA_ITEM)
 
         queueHintText.text = if (player.shuffleModeEnabled) {
-            "Shuffle is on. Turn it off to reorder the playlist; play and remove still work."
+            "Smart shuffle is on. Turn it off to reorder the playlist; play and remove still work."
         } else {
             "Tap a track to play. Long-press the grip to drag, or use the arrows to reorder."
         }
