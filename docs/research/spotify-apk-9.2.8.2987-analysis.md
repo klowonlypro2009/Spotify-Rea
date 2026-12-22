@@ -25,6 +25,10 @@ DEX/ELF header checks and archive integrity checks establish file-format consist
 - The supplied JADX export contains 46,619 Java source files. JADX marks 6,055 files with warnings and reports 393 explicit decompilation failures; decompiled output is therefore incomplete and must not be treated as authoritative source.
 - The decoded APK inventory reports 13 native-library entries; an earlier main-package inventory reported 12. Treat the difference as an inventory-scope discrepancy until reconciled.
 - The inspected native libraries are ARM64 ELF64 little-endian AArch64. Header validity does not establish library safety.
+- Subsequent uploads supplied 15 Smali ZIP archives (the base `smali.zip` plus `smali_classes2.zip` through `smali_classes15.zip`). They contain 114,004 `.smali` class files with 904,758,815 bytes of uncompressed Smali text; all 15 ZIP archives passed integrity testing.
+- The 114,004 Smali class-file count exactly matches the earlier DEX metadata sum of 114,004 `class_defs_size` entries. This is a useful coverage cross-check, not proof that every instruction decompiles cleanly or that runtime behavior is understood.
+- These uploads are APKTool-style Smali disassemblies, not the original raw DEX binaries. They provide broad class-level source evidence; native-library internals and runtime-selected paths still require separate analysis.
+
 
 ## 3. Android manifest and application surface
 
@@ -137,6 +141,9 @@ The inspected Smali contains an event-to-message adapter at `p/mxy0`. Its `a(Lp/
 The protobuf message definitions expose contextual fields such as media URL, feature identifier, playback/session identifiers, player type, media duration and position, play state, speed, volume, network state, bitrate, playback destination, streaming type, surface, sequence number, battery/power-saver state, and media/buffer type. The error schema additionally has error code, message, type, and severity fields. The stall-end schema has segment-source fields. These are schema observations; they do not establish the values populated in every event or prove a successful remote upload.
 
 A separate `OboeStreamStatsLogger` receives an Android Context and the same event-publisher abstraction. Its `onOboeStreamOpened` path constructs an `OboeStreamStats` message containing Android API level, output device type/name, hardware sample rate, hardware format, selected Oboe API label (`aaudio` or `opensles`), and USB vendor/product identifiers when available, then passes that message to `p/gs20.a(...)`.
+- The `OboeStreamStats` schema assigns field numbers 1–8 to hardware sample rate, audio API, Android API level, hardware format, output-device type, output-device name, USB vendor ID, and USB product ID. Its hardware-format enum values are UNKNOWN (0), PCM16 (1), FLOAT32 (2), PCM24_PACKED (3), PCM32 (4), and IEC61937 (5).
+- `AudioFeatures` defines audio types MUSIC and SPEECH, and usages MEDIA and ALARM. These are the input categories for the inspected audio-attribute mapping; they do not establish a distinct user-facing selector in the app.
+
 
 This is evidence of structured playback and output-device telemetry construction. The inspected call sites do not establish the final network destination, transport, retention, or whether every event is emitted in ordinary playback. Treat actual payload contents and device identifiers as privacy-relevant. Spotify REA adopts local playback diagnostics only; it does not reproduce this message publisher or upload media URLs, playback identifiers, device names, or USB identifiers.
 
@@ -151,6 +158,8 @@ The inspected DEX contains a dedicated fullscreen music-lyrics route:
 - The V3 language model includes language code and RTL flag. Translation contains language plus translated lines. Provider contains name, provider lyrics ID, and display name.
 - The adapter code in p/saj0.smali maps V3 line times/text, sync-data, translation, language/RTL and provider fields into an internal model. The older adapter p/eei.smali maps legacy line/syllable data and alternative lyrics fields.
 - An offline lyrics view model TrackLyricsView exposes a hasLyrics boolean. This indicates an offline-lyrics capability flag, not proof that any particular lyrics payload is cached or playable offline.
+- The legacy `ColorLyricsResponse` wraps a legacy lyrics response with optional color data (background, text, and highlight-text color values) plus a `hasVocalRemoval` flag. The adapter `p/eei` maps these fields into the internal lyrics model. These response fields indicate presentation/capability metadata; they do not prove that vocal removal is active or that the UI uses every color field.
+
 
 Music lyrics must be distinguished from transcript/read-along features elsewhere in the DEX. The app also contains TranscriptListView, transcript-NPV/list UI layouts, ReadAlongTranscript, transcript search/match-boundary models, podcast/episode transcript metadata and ASR/transcription update structures. Those are separate content models and do not establish that a music transcript is a lyrics payload.
 
@@ -193,7 +202,7 @@ The queue interaction container `QueueInteractionLayout` subclasses `Coordinator
 Spotify REA already has local append-to-end, queue selection, safe removal/reordering, drag-and-drop, snapshot persistence and restoration, a persisted duration sleep timer, an end-of-current-track timer, and cancellation. A dedicated play-next row action was added independently because the APK's command model distinguishes play-next from append-to-end and manual reorder.
 
 
-### 5.9 Android media-button, Bluetooth, and output-device integration
+### 5.10 Android media-button, Bluetooth, and output-device integration
 
 The app-specific media-button receiver `com.spotify.mediasession.mediasession.receiver.MediaButtonReceiver` reads the `android.intent.extra.KEY_EVENT` extra and only continues the primary path for ACTION_DOWN. It filters repeated key-down events except for the headset-hook/play-pause keys (key codes 85 and 79). Its dispatch helper treats PLAY (126), HEADSETHOOK (85) and headset-hook (79) as the main media-button path, invoking the music-app idle/lock coordinator and scheduling a named background-start task. Other key codes are routed to an optional pause-intent decoupler. If the app is not already considered active, it uses `goAsync()` and RxJava schedulers before dispatching the work. This is evidence of asynchronous media-button/background-start handling, not proof of exact behavior for every headset, car, or remote-control implementation.
 
