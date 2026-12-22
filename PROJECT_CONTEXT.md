@@ -759,6 +759,7 @@ A clean-room equivalent Android integration was added to the existing feature br
 - Added seven JUnit tests covering delayed ID arrival, pause/resume, session replacement, invalid IDs, idempotent teardown, and duplicate callbacks.
 - Wired `PlaybackService` to Media3 `Player.Listener.onAudioSessionIdChanged` and `onIsPlayingChanged`. The service sends Android AudioEffect open/close broadcasts with the app package and session ID; OPEN also specifies music content type. Broadcast exceptions are isolated from playback.
 - Added `docs/architecture/audio-output.md` to explain the boundary between external effect controllers and REA's own ten-band PCM equalizer.
+- Added the current positive audio-session ID to the playback-statistics bundle and exposed it as a row in the diagnostics panel so device validation can verify whether Media3 has supplied a session identifier.
 
 Current-turn commits:
 - Policy: `1e37ba8a7fb134d17b9a2b0b1f17a80d32c1a224`
