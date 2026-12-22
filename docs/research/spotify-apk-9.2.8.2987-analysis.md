@@ -156,6 +156,20 @@ Music lyrics must be distinguished from transcript/read-along features elsewhere
 
 These are class/schema/call-path observations. They do not establish the source of lyric text, a public API, exact authorization/entitlement rules, payload delivery on a particular track, or the downstream network route. This repository does not use those private provider endpoints or copy returned lyrics. Spotify REA instead implements user-imported local LRC text as an independent feature.
 
+
+### 5.8 Output format negotiation, routed-device observation, and auxiliary decoding
+
+Additional static traces across the supplied Smali archives refine the native-output picture:
+
+- `AudioDriver` stores sample-format state and consults `FloatPcmSupportDeviceSet` before using the float path. The inspected `open(IIIII)` branch distinguishes internal format requests 16 and 17; when the float request is allowed, it changes the Android AudioTrack encoding to `ENCODING_PCM_FLOAT` (4). Otherwise it follows the non-float path, with the default sample format initialized to 16-bit PCM (2).
+- The active `AudioDriver.floatPcmAllowed()` path calls `isFloatPcmSupported()`. That check reads `Build.MANUFACTURER`, requires a Samsung manufacturer match, Android API 31 or later, and either the `com.samsung.feature.samsung_experience_mobile` or `com.samsung.feature.SAMSUNG_EXPERIENCE` package-manager feature. This is a vendor/API capability gate, not a general guarantee that every device supports float output. An Oboe-oriented overload accepts a caller-supplied fallback flag for non-Samsung devices, but no call site for that overload was found in the 15 supplied Smali archives.
+- `OboeRenderer` tracks its current session ID, routed-device facade, and audio-track-created state. When the session ID changes while a track is marked created, it dispatches destroy for the prior session, updates the ID, then dispatches create for the replacement. `onPaused(false)` attaches route observation and updates play state; `onAudioTrackDestroyed()` dispatches destruction and detaches route observation. Route changes map an invalid device ID to no routed device and otherwise store an ID-only facade before posting listener callbacks through registered handlers.
+- The default `AudioRouteListenerHandler` is a no-op. The inspected dependency path creates a concrete handler (`p/lh8`) from a Handler, installs it via `AudioRenderer.setAudioRouteListenerHandler`, and later restores the no-op handler during teardown. The concrete handler registers the adapter's routing listener and reports the currently routed device's ID, product name, device type, and address to an output callback; it unregisters on detach. If its route dispatcher has not started, it logs that route events will be lost.
+- `UsbMixerPreference` exists but its inspected `getEnabled()` always returns false and `setEnabled()` is empty. Its embedded message says automatic USB mixer support requires an internal build. No call site referencing this class was found in the supplied Smali archives, so this specimen does not establish an enabled user-facing USB-mixer preference.
+- `MediaCodecFileDecompressor` is an auxiliary class that opens a URI/path with `MediaExtractor`, selects an audio MIME track, creates a `MediaCodec` decoder, exposes format fields (MIME, duration, sample rate, channel count), forwards output buffers to a native callback, and supports seek/flush/destroy operations. No direct Java/Smali call site referencing this class was found in the 15 supplied Smali archives; its runtime reachability and product purpose remain unverified.
+
+These traces show that device-specific output-format selection and route observation are distinct from the app's public AudioTrack/Oboe lifecycle callbacks. They do not justify copying proprietary device tables or collecting routed-device addresses. Spotify REA continues to use public Media3/Android output APIs and local diagnostics only; it does not copy these vendor-specific gates or device-address reporting.
+
 ## 6. Security and provenance cautions
 
 - The APK is a modified third-party package, not a clean official Spotify build.
