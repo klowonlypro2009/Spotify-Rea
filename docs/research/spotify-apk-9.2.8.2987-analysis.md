@@ -577,7 +577,7 @@ No feature should be marked complete from a resource name, DEX string, or decomp
 
 ## 8. Remaining investigation
 
-- Continue tracing selected playback/audio classes in the supplied DEX/Smali archives and record exact evidence without exporting proprietary implementation code. The current active workspace does not contain the original Smali ZIP attachments, so further instruction-level claims must be grounded in already recorded evidence or await those archives being available again.
+- Continue tracing selected playback/audio classes in the supplied DEX/Smali archives and record exact evidence without exporting proprietary implementation code. The complete 15-archive Smali set was re-accessed from the user's Library in this session, all ZIP integrity checks passed, and the archive census again totals 114,004 Smali class files; targeted instruction-level follow-up can continue from this verified set.
 - Android CI run #347 passed on branch head `eae2051f789572b2b57521fae73643402294a853`, including unit tests, debug APK assembly, and artifact upload. This validates the checked-in build/test path, not physical-device behavior or audio quality.
 - Continue targeted reachability tracing for ancillary native/decoder components whose call sites remain unverified.
 - Identify which screen families are materially missing from Spotify REA before proposing UI changes.
