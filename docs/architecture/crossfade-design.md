@@ -128,3 +128,25 @@ Important limits to preserve in a prototype:
 - The wrapper's state/listener handoff does not solve audio focus, clock drift, sample-accurate synchronization, equalizer pipeline behavior, or the end-of-track sleep-timer boundary.
 
 This confirms a viable *logical player abstraction* for the next prototype, not a validated audio crossfade implementation. Keep the existing player as the fallback until the full service and device acceptance gates pass.
+
+
+## Deterministic transition coordinator state machine added
+
+`core/playback/CrossfadeTransitionMachine.kt` now expresses the service-side transition lifecycle as a pure command-producing state machine. It accepts a queue-revision token, current/next media IDs, the caller-supplied traversal index and the existing `CrossfadePolicy` request. It requests incoming preparation, rejects stale readiness callbacks, begins only after the incoming source is ready and the current position reaches the computed window, maps normalized progress through `CrossfadeGainPolicy`, and emits promotion/release commands at the end.
+
+Pause/resume preserves the accepted overlap progress. Queue revision changes, explicit cancellation (for example manual Next/Previous, seek, source error, timer stop or service teardown), and backwards position movement during the fade cancel the incoming source and restore the outgoing gain. Re-arming cancels an old prepared item before requesting the new one.
+
+This remains a pure coordinator contract: no Player, ExoPlayer, Handler, audio focus, or UI is touched. The future service owner must serialize all calls on the player application looper and execute commands safely. In particular, it must not promote an incoming player until the relevant media item and queue state have been synchronized with the logical MediaSession player. The state machine does not solve clock drift or synchronize the incoming position; those remain explicit prototype tasks.
+
+JVM tests cover readiness gating, queue traversal index handoff, start/midpoint/completion, exactly-once promotion, pause/resume, stale callbacks, queue mutation, backward seek, cancellation, and re-arming. It is orchestration groundwork, not an audible crossfade feature.
+
+
+#### Late readiness and missed-window handling
+
+If the incoming player finishes preparation after the fade has already started but before the window ends, the machine emits a seek command for the incoming source to catch up to the elapsed overlap offset before starting it at the corresponding gain. If it becomes ready at or after the window end, the machine cancels that preload and leaves normal playlist playback to proceed; it does not emit a pretend instantaneous crossfade. The service coordinator must execute seek, play and gain commands in order on the common player looper and verify the incoming player's seek has taken effect before making it audible.
+
+
+The startup command order is safety-sensitive: seek the incoming player, set both source gains (including incoming gain) and only then start the incoming player. The service coordinator must await or otherwise verify the incoming seek before applying the gain and play commands. This prevents a newly-started standby player from briefly emitting at its default full volume.
+
+
+Position updates also carry the logical current media ID, not only the queue revision. The queue may remain unchanged while normal playback advances to another item; the machine cancels if the current ID no longer matches the item whose end boundary armed the transition. This protects against stale fade callbacks after a normal media-item transition.
