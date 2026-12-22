@@ -51,6 +51,7 @@ class CrossfadeSessionPlayer(initialPlayer: Player) : ForwardingSimpleBasePlayer
     private var releaseRequested = false
     private var commandInterceptor: CrossfadeSessionCommandInterceptor? = null
     private var logicalVolumeProvider: (() -> Float)? = null
+    private var logicalVolumeSetter: ((Float) -> Unit)? = null
     private var queueMutationDepth = 0
 
     /**
@@ -70,10 +71,14 @@ class CrossfadeSessionPlayer(initialPlayer: Player) : ForwardingSimpleBasePlayer
      * MediaSession reads the logical volume through this provider while the concrete ExoPlayers
      * receive masterVolume × outgoing/incomingGain. Passing null restores delegate volume reads.
      */
-    fun setLogicalVolumeProvider(provider: (() -> Float)?) {
+    fun setLogicalVolumeProvider(
+        provider: (() -> Float)?,
+        onSetVolume: ((Float) -> Unit)? = null
+    ) {
         verifyApplicationThread()
         check(!releaseRequested) { "CrossfadeSessionPlayer has already been released" }
         logicalVolumeProvider = provider
+        logicalVolumeSetter = onSetVolume
         invalidateState()
     }
 
@@ -205,12 +210,17 @@ class CrossfadeSessionPlayer(initialPlayer: Player) : ForwardingSimpleBasePlayer
         volume: Float,
         volumeOperationType: Int
     ): ListenableFuture<*> {
-        val interceptor = commandInterceptor ?: return super.handleSetVolume(
-            volume,
-            volumeOperationType
-        )
-        interceptor.onVolumeRequested(volume)
-        return Futures.immediateVoidFuture()
+        val interceptor = commandInterceptor
+        if (interceptor != null) {
+            interceptor.onVolumeRequested(volume)
+            return Futures.immediateVoidFuture()
+        }
+        val volumeSetter = logicalVolumeSetter
+        if (volumeSetter != null) {
+            volumeSetter(volume)
+            return Futures.immediateVoidFuture()
+        }
+        return super.handleSetVolume(volume, volumeOperationType)
     }
 
     /**
@@ -223,6 +233,7 @@ class CrossfadeSessionPlayer(initialPlayer: Player) : ForwardingSimpleBasePlayer
         releaseRequested = true
         commandInterceptor = null
         logicalVolumeProvider = null
+        logicalVolumeSetter = null
         return super.handleRelease()
     }
 }
