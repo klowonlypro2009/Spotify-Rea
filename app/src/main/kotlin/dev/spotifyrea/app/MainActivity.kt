@@ -115,6 +115,13 @@ class MainActivity : Activity() {
     private lateinit var catalogSearchButton: Button
     private var selectedCatalogType: MusicBrainzEntityType = MusicBrainzEntityType.RECORDING
     private var catalogRequestId = 0L
+    private var catalogSearchQuery: String? = null
+    private var catalogSearchType: MusicBrainzEntityType = MusicBrainzEntityType.RECORDING
+    private var catalogNextOffset = 0
+    private var catalogTotalCount = 0
+    private var catalogPageRequestInFlight = false
+    private var catalogLoadMoreView: View? = null
+    private var catalogPageStatusView: TextView? = null
     private lateinit var libraryFilterRow: LinearLayout
     private lateinit var librarySortLabel: TextView
     private lateinit var libraryGridToggle: TextView
@@ -416,6 +423,7 @@ class MainActivity : Activity() {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                     catalogRequestId++
+                    resetCatalogPaginationState()
                     catalogSearchRows.removeAllViews()
                     catalogSearchButton.isEnabled = true
                     catalogSearchButton.text = "Search public catalog"
@@ -1211,7 +1219,11 @@ class MainActivity : Activity() {
             .setItems(types.map { it.label }.toTypedArray()) { _, which ->
                 selectedCatalogType = types[which]
                 catalogTypeButton.text = types[which].label + "  ▾"
+                catalogRequestId++
+                resetCatalogPaginationState()
                 catalogSearchRows.removeAllViews()
+                catalogSearchButton.isEnabled = true
+                catalogSearchButton.text = "Search public catalog"
             }
             .setNegativeButton("Cancel", null)
             .show()
@@ -1223,47 +1235,129 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Enter at least 2 characters (maximum 120)", Toast.LENGTH_SHORT).show()
             return
         }
+        catalogSearchQuery = query
+        catalogSearchType = selectedCatalogType
+        catalogNextOffset = 0
+        catalogTotalCount = 0
+        loadCatalogPage(offset = 0, clearResults = true)
+    }
+
+    private fun resetCatalogPaginationState() {
+        catalogSearchQuery = null
+        catalogNextOffset = 0
+        catalogTotalCount = 0
+        catalogPageRequestInFlight = false
+        catalogLoadMoreView = null
+        catalogPageStatusView = null
+    }
+
+    private fun loadCatalogPage(offset: Int, clearResults: Boolean) {
+        val query = catalogSearchQuery ?: return
+        if (catalogPageRequestInFlight || offset < 0) return
+        val type = catalogSearchType
         val requestId = ++catalogRequestId
-        val type = selectedCatalogType
-        catalogSearchButton.isEnabled = false
-        catalogSearchButton.text = "Searching…"
-        catalogSearchRows.removeAllViews()
-        catalogSearchRows.addView(TextView(this).apply {
-            text = "Searching MusicBrainz…"
-            textSize = 12f
-            setTextColor(Color.rgb(160, 160, 160))
-            setPadding(0, dp(10), 0, dp(10))
-        })
+        catalogPageRequestInFlight = true
+
+        if (clearResults) {
+            catalogSearchButton.isEnabled = false
+            catalogSearchButton.text = "Searching…"
+            catalogSearchRows.removeAllViews()
+        } else {
+            removeCatalogPaginationFooter()
+            addCatalogPageStatus("Loading more matches…", Color.rgb(160, 160, 160))
+        }
 
         catalogExecutor.execute {
-            val result = runCatching { musicBrainzCatalog.search(query, type) }
+            val result = runCatching { musicBrainzCatalog.search(query, type, offset) }
             mainExecutor.execute {
-                if (!isFinishing && !isDestroyed && requestId == catalogRequestId) {
+                if (isFinishing || isDestroyed || requestId != catalogRequestId) return@execute
+                catalogPageRequestInFlight = false
+                if (clearResults) {
                     catalogSearchButton.isEnabled = true
                     catalogSearchButton.text = "Search public catalog"
-                    catalogSearchRows.removeAllViews()
-                    result.onSuccess { items ->
-                        if (items.isEmpty()) {
-                            catalogSearchRows.addView(TextView(this).apply {
-                                text = "No catalog matches found."
-                                textSize = 12f
-                                setTextColor(Color.rgb(160, 160, 160))
-                                setPadding(0, dp(10), 0, dp(10))
-                            })
-                        } else {
-                            items.forEach(::addCatalogResultRow)
-                        }
-                    }.onFailure { error ->
-                        catalogSearchRows.addView(TextView(this).apply {
-                            text = error.message ?: "Catalog search failed. Try again."
-                            textSize = 12f
-                            setTextColor(Color.rgb(220, 145, 145))
-                            setPadding(0, dp(10), 0, dp(10))
-                        })
+                }
+                removeCatalogPaginationFooter()
+
+                result.onSuccess { page ->
+                    if (clearResults) catalogSearchRows.removeAllViews()
+                    if (page.results.isEmpty()) {
+                        addCatalogPageStatus(
+                            if (offset == 0) "No catalog matches found." else "No more matches were returned.",
+                            Color.rgb(160, 160, 160)
+                        )
+                        catalogNextOffset = page.nextOffset
+                        catalogTotalCount = page.totalCount
+                    } else {
+                        page.results.forEach(::addCatalogResultRow)
+                        catalogNextOffset = page.nextOffset
+                        catalogTotalCount = page.totalCount.coerceAtLeast(catalogNextOffset)
+                        addCatalogPageStatus(
+                            "Showing ${catalogNextOffset} of ${catalogTotalCount} matches",
+                            Color.rgb(145, 145, 145)
+                        )
+                        if (page.hasMore) addCatalogLoadMoreButton()
                     }
+                }.onFailure { error ->
+                    addCatalogPageStatus(
+                        error.message ?: "Catalog search failed. Try again.",
+                        Color.rgb(220, 145, 145)
+                    )
+                    addCatalogRetryButton(offset, clearResults)
                 }
             }
         }
+    }
+
+    private fun removeCatalogPaginationFooter() {
+        catalogLoadMoreView?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        catalogPageStatusView?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        catalogLoadMoreView = null
+        catalogPageStatusView = null
+    }
+
+    private fun addCatalogPageStatus(message: String, color: Int) {
+        val status = TextView(this).apply {
+            text = message
+            textSize = 11f
+            setTextColor(color)
+            setPadding(dp(4), dp(10), dp(4), dp(8))
+        }
+        catalogSearchRows.addView(status)
+        catalogPageStatusView = status
+    }
+
+    private fun addCatalogLoadMoreButton() {
+        val button = Button(this).apply {
+            text = "Load more results"
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(Color.BLACK)
+            background = roundedBackground(Color.rgb(30, 215, 96), dp(20))
+            setOnClickListener {
+                if (!catalogPageRequestInFlight) loadCatalogPage(catalogNextOffset, clearResults = false)
+            }
+        }
+        catalogSearchRows.addView(button, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(44)
+        ).apply { topMargin = dp(6) })
+        catalogLoadMoreView = button
+    }
+
+    private fun addCatalogRetryButton(offset: Int, clearResults: Boolean) {
+        val button = Button(this).apply {
+            text = "Retry"
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = roundedBackground(Color.rgb(48, 48, 48), dp(20))
+            setOnClickListener {
+                if (!catalogPageRequestInFlight) loadCatalogPage(offset, clearResults)
+            }
+        }
+        catalogSearchRows.addView(button, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(44)
+        ).apply { topMargin = dp(6) })
+        catalogLoadMoreView = button
     }
 
     private fun addCatalogResultRow(

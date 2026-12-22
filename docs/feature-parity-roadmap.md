@@ -28,7 +28,7 @@
 - [x] Playback speed presets (0.5× to 2×), MediaController control, and service-persisted preference (CI run #78 passed).
 - [x] Skip silence toggle through a trusted MediaSession command, using ExoPlayer's supported local playback capability and a persisted preference (CI run #79 passed; physical-device behavior pending).
 - [x] 10-band equalizer with a PCM AudioProcessor, independent RBJ peaking filters, presets, editable bands/preamp, persisted state, and flat/off bit-preserving bypass (CI run #82 passed; physical-device audio validation pending).
-- [x] Read-only playback diagnostics ("Stats for nerds") with decoder-reported codec/container/rate/channels/bitrate, buffer ahead, seek/live state, processing options, and carefully labeled connected-output/mixer information (CI verification in progress; device-specific output validation pending).
+- [x] Read-only playback diagnostics ("Stats for nerds") with decoder-reported codec/container/rate/channels/bitrate, buffer ahead, seek/live state, processing options, and carefully labeled connected-output/mixer information (CI run #83 passed; device-specific output validation pending).
 - [ ] Crossfade for local queues with overlap handling and audio-focus safety.
 - [ ] Smart shuffle that traverses the remaining queue before starting a new cycle.
 - [ ] Queue drag-and-drop and saved queue order.
@@ -38,10 +38,11 @@
 - [x] Catalog search independent of playable audio sources (MusicBrainz recordings, release groups and artists; CI run #86 passed).
 - [x] MusicBrainz JSON adapter with explicit User-Agent, one-request-per-second throttle, timeouts and bounded responses.
 - [ ] Additional metadata providers (iTunes, subject to current API terms).
-- [x] Dedicated artist detail pages with MusicBrainz release-group discography (CI verification in progress).
-- [x] Dedicated album detail pages with release-backed tracklists (CI verification in progress).
+- [x] Dedicated artist detail pages with MusicBrainz release-group discography (CI run #87 passed).
+- [x] Dedicated album detail pages with release-backed tracklists (CI run #87 passed).
 - [ ] Catalog-to-local-file matching with explicit confidence and user override.
-- [ ] Search filters and result pagination.
+- [ ] Search filters.
+- [ ] Public catalog search pagination (MusicBrainz offset pages, guarded Load more and retry, automated page-boundary tests; implementation complete, CI pending).
 
 ### 3. Lyrics and song information
 

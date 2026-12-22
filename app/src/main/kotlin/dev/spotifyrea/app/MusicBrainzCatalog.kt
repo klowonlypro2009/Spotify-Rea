@@ -47,16 +47,37 @@ internal data class MusicBrainzDetail(
     val tracks: List<MusicBrainzTrack> = emptyList()
 )
 
+internal data class MusicBrainzSearchPage(
+    val results: List<MusicBrainzResult>,
+    val totalCount: Int,
+    val offset: Int
+) {
+    val nextOffset: Int get() = offset + results.size
+    val hasMore: Boolean get() = nextOffset < totalCount
+}
+
 internal class MusicBrainzCatalog(
     private val connectTimeoutMs: Int = 7_000,
     private val readTimeoutMs: Int = 7_000
 ) {
-    fun search(rawQuery: String, type: MusicBrainzEntityType): List<MusicBrainzResult> {
+    fun search(
+        rawQuery: String,
+        type: MusicBrainzEntityType,
+        offset: Int = 0
+    ): MusicBrainzSearchPage {
+        require(offset >= 0) { "Search offset cannot be negative." }
         val query = MusicBrainzQueryPolicy.normalize(rawQuery)
             ?: throw IllegalArgumentException("Enter at least 2 characters (maximum 120).")
         val encoded = URLEncoder.encode(query, StandardCharsets.UTF_8.name())
-        val root = fetchJson("/${type.endpoint}?query=$encoded&fmt=json&limit=$RESULT_LIMIT")
-        return parseResults(root.optJSONArray(type.resultKey), type)
+        val root = fetchJson(
+            "/${type.endpoint}?query=$encoded&fmt=json&limit=${MusicBrainzQueryPolicy.SEARCH_PAGE_SIZE}&offset=$offset"
+        )
+        val results = parseResults(root.optJSONArray(type.resultKey), type)
+        return MusicBrainzSearchPage(
+            results = results,
+            totalCount = root.optInt("count", offset + results.size).coerceAtLeast(0),
+            offset = root.optInt("offset", offset).coerceAtLeast(0)
+        )
     }
 
     fun lookupArtist(id: String): MusicBrainzDetail {
@@ -261,7 +282,7 @@ internal class MusicBrainzCatalog(
     private companion object {
         const val BASE_URL = "https://musicbrainz.org/ws/2"
         const val WEB_BASE = "https://musicbrainz.org"
-        const val RESULT_LIMIT = 20
+        const val RESULT_LIMIT = MusicBrainzQueryPolicy.SEARCH_PAGE_SIZE
         const val MAX_RESPONSE_BYTES = 1024 * 1024
         val MBID_REGEX = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
         const val USER_AGENT = "SpotifyREA/0.1.0 (https://github.com/klowonlypro2009/Spotify-Rea)"

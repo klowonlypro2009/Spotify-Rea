@@ -339,3 +339,10 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Album rows show track positions, titles, credited artists and durations only when provided by the catalog. These are not playable queue rows.
 - MusicBrainz's own page remains available from the detail screen.
 - CI verification pending.
+
+
+## Latest verified continuation — 2026-12-22
+
+- Commit `d7422ff11f201e6339e3ac92250aaf9c7845d40b` added in-app MusicBrainz artist and release-group detail pages. GitHub Actions run #87 passed unit tests and debug APK assembly; its persistent-preview publish job was skipped. Do not publish or send a finished APK until the user explicitly requests release.
+- Current follow-up: MusicBrainz catalog search pagination. The official API supports `limit` and `offset`; the app uses 20 results per page and keeps the existing one-request-per-second throttle. Pagination state is UI-owned, stale responses are ignored by request ID, and failed pages can be retried. Build/CI verification is pending until the implementation commit is pushed.
+- Keep device-only checks explicitly pending. CI success does not establish physical-device playback, audio quality, Android Auto, notification, Bluetooth, or install success.

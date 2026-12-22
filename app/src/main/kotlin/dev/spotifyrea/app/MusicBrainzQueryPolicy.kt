@@ -3,6 +3,7 @@ package dev.spotifyrea.app
 internal object MusicBrainzQueryPolicy {
     const val MIN_QUERY_LENGTH = 2
     const val MAX_QUERY_LENGTH = 120
+    const val SEARCH_PAGE_SIZE = 20
     const val MIN_REQUEST_INTERVAL_MS = 1_000L
 
     fun normalize(query: String): String? {
