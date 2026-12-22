@@ -8,8 +8,9 @@ Spotify REA keeps audio output inside its service-owned Media3 player. The DSP e
 
 The AudioEffectSessionPolicy coordinates the platform session identifier and playback-active state. It emits a small sequence of OPEN and CLOSE actions:
 
-- A session is opened only after both a positive audio-session ID and active playback are known.
-- Pausing closes the published session; resuming opens it again.
+- A session is opened when a positive audio-session ID is available and Media3 has a play request while outside the IDLE and ENDED states. This permits the effect controller to prepare before audio becomes audible.
+- The session remains open through buffering transitions while playback is still requested; a user pause, stop/IDLE state, or ENDED state closes it.
+- Resuming or restarting opens it again when the session is eligible.
 - Replacing the session closes the old ID before opening the new one.
 - A missing/non-positive ID never produces an open action.
 - Service teardown closes any still-published session and is idempotent.
@@ -20,7 +21,7 @@ This is a handoff to compatible external effect-control applications; it does no
 
 ## Ownership and constraints
 
-- PlaybackService owns the policy for exactly the lifetime of its Media3 player.
+- PlaybackService owns the policy for exactly the lifetime of its Media3 player. Media3 state and playWhenReady callbacks determine when the session is eligible; a transient buffering state does not close an otherwise requested session.
 - The service responds to Media3 audio-session-ID and isPlaying callbacks.
 - Broadcast delivery is best-effort and must never interrupt playback.
 - The service closes the active session before releasing the player.
