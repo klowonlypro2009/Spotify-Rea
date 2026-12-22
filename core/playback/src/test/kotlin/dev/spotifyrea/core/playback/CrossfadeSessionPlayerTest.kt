@@ -71,6 +71,27 @@ class CrossfadeSessionPlayerTest {
         outgoing.release()
     }
 
+
+    @Test
+    fun delegatePromotionPublishesOneLogicalMediaItemTransition() {
+        val outgoing = testPlayer("outgoing")
+        val incoming = testPlayer("incoming")
+        val sessionPlayer = CrossfadeSessionPlayer(outgoing)
+        val transitions = mutableListOf<String>()
+
+        sessionPlayer.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                mediaItem?.mediaId?.let(transitions::add)
+            }
+        })
+
+        sessionPlayer.promoteTo(incoming)
+
+        assertEquals(listOf("incoming"), transitions)
+        sessionPlayer.release()
+        outgoing.release()
+    }
+
     @Test
     fun releasingFacadeReleasesOnlyCurrentDelegate() {
         val outgoing = testPlayer("outgoing")
