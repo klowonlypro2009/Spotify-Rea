@@ -100,6 +100,10 @@ The APK's timer command/state bridge, three independent restriction flags, nudge
 The APK's media-route service, Cast configuration, Connect device/group state schemas and Android Auto service component are analyzed in section 5.10 of the main APK report. REA's supported-provider boundary and current non-implementation are recorded in ../architecture/device-output.md.
 
 
+## Confirmed native audio-sink pipeline reachability
+
+The native audio-sink factory is retrieved from the native authenticated scope, adapted by `p/pi8`, and injected into the `p/d5w` audio-processing stage assembled by `p/xue0`. The stage passes input ByteBuffers through native `write`/ `read` calls, validates output alignment/capacity, handles flush/EOF, and falls back to unprocessed pass-through when the native chain is unavailable or rejects input. This confirms a native audio-processing stage is integrated into the media pipeline, but does not reveal its DSP algorithms or establish that it performs decoding or the entire output path. See the corresponding subsection in [spotify-apk-9.2.8.2987-analysis.md](spotify-apk-9.2.8.2987-analysis.md).
+
 ## Native-library loader lifecycle
 
 The obfuscated loader is supplied through a DI factory, exposes NOT_LOADED/LOADING/LOADED/FAILED_TO_LOAD states, and attempts standard loading, ABI-aware extraction from APK resources, then a ReLinker fallback. Its configured ABI list is broader than the specimen's arm64-only packaged native libraries. Exact runtime success remains unknown; see section 5.8 of [spotify-apk-9.2.8.2987-analysis.md](spotify-apk-9.2.8.2987-analysis.md).
