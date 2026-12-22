@@ -73,7 +73,17 @@ class CrossfadeGainPolicyTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun nonFiniteProgressIsRejected() {
+    fun nanProgressIsRejected() {
         CrossfadeGainPolicy.at(Float.NaN)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun positiveInfiniteProgressIsRejected() {
+        CrossfadeGainPolicy.at(Float.POSITIVE_INFINITY)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun negativeInfiniteProgressIsRejected() {
+        CrossfadeGainPolicy.at(Float.NEGATIVE_INFINITY)
     }
 }
