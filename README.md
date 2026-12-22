@@ -18,11 +18,11 @@ Normal pushes and pull requests run tests, assemble a debug APK, and upload a te
 
 - **Playback service:** Media3 ExoPlayer is owned by a `MediaSessionService`, so playback is not owned by the Activity.
 - **Local file playback:** choose one or multiple audio files through Android's system document picker.
-- **Queue controls:** previous/next, seek, shuffle, repeat, append without interrupting the current track, remove, and reorder.
+- **Queue controls:** previous/next, seek, shuffle, repeat, append, **Play Next**, remove, and reorder without interrupting the current track.
 - **Local library:** import and remember document references without copying the original audio files into the app.
 - **Saved playlists:** create, rename, edit, reorder, play, append, and save the current queue.
 - **Search and browsing:** search filenames and embedded tags, and browse by artist or album.
-- **Now Playing:** artwork, title, artist, album, progress, elapsed/total time, and playback controls.
+- **Now Playing:** artwork, title, artist, album, progress, elapsed/total time, playback controls, and user-imported synced LRC lyrics with tap-to-seek.
 - **Session recovery:** save queue and playback position, and restore them when the service is recreated.
 - **External audio-effect handoff:** publish the active Android audio session to compatible effect controllers; diagnostics also displays the session ID and Media3 output-underrun signals. Device/vendor support still requires validation.
 
