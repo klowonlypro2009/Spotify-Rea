@@ -572,3 +572,13 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Added unit tests for all scopes, ordering, empty result sets, and preserving the original matching snapshot. The filter chips are keyboard-focusable and use 48dp minimum height.
 - PR #2 CI run #130 (`50992057903`) passed unit tests, debug APK assembly, and artifact upload; preview publication was skipped. After aligning the branch with main commit `5a35124`, rebased PR CI run #132 (`50992594724`) also passed unit tests, debug APK assembly, and artifact upload; preview publication remained skipped.
 - Physical-device screenshot review, narrow-width and large-font layout checks, and touch interaction validation remain pending. Advanced catalog filters remain planned.
+
+
+## Optional next-track playlist preloading — 2026-12-22
+
+- Added a Playback settings option for Media3 1.11.1's single-player playlist preloader. The preference is off by default and persisted by PlaybackService.
+- When enabled, the engine targets three seconds of next-item preloading and recalculates configuration on queue membership/order changes, Smart Shuffle changes, and repeat-mode changes. It relies on Media3's timeline traversal, not a separately calculated next index; Media3's `MediaPeriodQueue` calls `Timeline.getNextWindowIndex` with the active repeat mode and shuffle flag.
+- The effective preload target is disabled for empty/single-item queues and Repeat One. DefaultLoadControl continues preloading only when no player load is active. No custom LoadControl, second player, audio mixer, or audio-focus changes were introduced.
+- Added JVM tests for default-off, target duration, empty/single-item queue, Repeat One bypass, and Repeat All eligibility.
+- Draft PR #3 CI run #135 (`50996668352`) passed unit tests, debug APK assembly, and artifact upload. The persistent preview-publishing job was skipped.
+- This feature may reduce join/start delay but does not make two tracks audible at once. It is not crossfade. Device latency, memory/battery, shuffle/repeat, local URI and service-recreation tests remain pending.
