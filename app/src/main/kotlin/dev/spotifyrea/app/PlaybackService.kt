@@ -1,6 +1,8 @@
 package dev.spotifyrea.app
 
 import android.net.Uri
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -77,6 +79,7 @@ class PlaybackService : MediaSessionService() {
                 .add(SessionCommand(ACTION_CANCEL_SLEEP_TIMER, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_GET_SLEEP_TIMER, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_SET_SKIP_SILENCE, Bundle.EMPTY))
+                .add(SessionCommand(ACTION_GET_PLAYBACK_STATS, Bundle.EMPTY))
                 .build()
             return connectionBuilder
                 .setAvailableSessionCommands(timerCommands)
@@ -126,6 +129,7 @@ class PlaybackService : MediaSessionService() {
                         SessionResult(SessionResult.RESULT_INFO_SKIPPED)
                     }
                 }
+                ACTION_GET_PLAYBACK_STATS -> SessionResult(SessionResult.RESULT_SUCCESS, buildPlaybackStats())
                 else -> SessionResult(SessionResult.RESULT_INFO_SKIPPED)
             }
             return Futures.immediateFuture(result)
@@ -176,6 +180,80 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+
+    private fun buildPlaybackStats(): Bundle {
+        val player = playbackEngine?.sessionPlayer
+        val result = Bundle().apply { putBoolean(STATS_AVAILABLE, player != null) }
+        if (player == null) return result
+
+        val uri = player.currentMediaItem?.localConfiguration?.uri
+        result.putString(STATS_SOURCE, when (uri?.scheme) {
+            "content" -> "Android document URI"
+            "file" -> "Local file URI"
+            null -> "No current media item"
+            else -> "Media URI (${uri.scheme})"
+        })
+
+        val format = runCatching { playbackEngine?.audioFormat() }.getOrNull()
+        format?.let { audio ->
+            audio.sampleMimeType?.let { result.putString(STATS_MIME, it) }
+            audio.containerMimeType?.let { result.putString(STATS_CONTAINER, it) }
+            audio.codecs?.let { result.putString(STATS_CODECS, it) }
+            audio.sampleRate.takeIf { it > 0 }?.let { result.putInt(STATS_SAMPLE_RATE_HZ, it) }
+            audio.channelCount.takeIf { it > 0 }?.let { result.putInt(STATS_CHANNEL_COUNT, it) }
+            audio.pcmEncoding.takeIf { it > 0 }?.let { result.putInt(STATS_PCM_ENCODING, it) }
+            audio.bitrate.takeIf { it > 0 }?.let { result.putInt(STATS_BITRATE_BPS, it) }
+            audio.averageBitrate.takeIf { it > 0 }?.let { result.putInt(STATS_AVERAGE_BITRATE_BPS, it) }
+            audio.peakBitrate.takeIf { it > 0 }?.let { result.putInt(STATS_PEAK_BITRATE_BPS, it) }
+        }
+
+        result.putLong(STATS_BUFFERED_AHEAD_MS,
+            (player.bufferedPosition - player.currentPosition).coerceAtLeast(0L))
+        result.putBoolean(STATS_SEEKABLE, player.isCurrentMediaItemSeekable)
+        result.putBoolean(STATS_LIVE, player.isCurrentMediaItemLive)
+        result.putString(STATS_PLAYER_STATE, when (player.playbackState) {
+            Player.STATE_IDLE -> "Idle"
+            Player.STATE_BUFFERING -> "Buffering"
+            Player.STATE_READY -> if (player.isPlaying) "Playing" else "Ready / paused"
+            Player.STATE_ENDED -> "Ended"
+            else -> "Unknown (${player.playbackState})"
+        })
+        result.putFloat(STATS_SPEED, player.playbackParameters.speed)
+        result.putBoolean(STATS_SKIP_SILENCE,
+            runCatching { playbackEngine?.isSkipSilenceEnabled() == true }.getOrDefault(false))
+        result.putBoolean(STATS_EQUALIZER_ENABLED, EqualizerSettingsStore.snapshot(applicationContext).enabled)
+
+        val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+        val outputs = runCatching {
+            audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                .mapNotNull(::describeConnectedOutput).distinct().take(5).joinToString(" · ")
+        }.getOrDefault("")
+        if (outputs.isNotBlank()) result.putString(STATS_CONNECTED_OUTPUTS, outputs)
+        audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)
+            ?.toIntOrNull()?.takeIf { it > 0 }
+            ?.let { result.putInt(STATS_MIXER_SAMPLE_RATE_HZ, it) }
+        return result
+    }
+
+    private fun describeConnectedOutput(device: AudioDeviceInfo): String? {
+        val kind = when (device.type) {
+            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Phone speaker"
+            AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "Earpiece"
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth A2DP"
+            AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "Bluetooth SCO"
+            AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired headset"
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "Wired headphones"
+            AudioDeviceInfo.TYPE_USB_DEVICE -> "USB audio"
+            AudioDeviceInfo.TYPE_USB_HEADSET -> "USB headset"
+            AudioDeviceInfo.TYPE_USB_ACCESSORY -> "USB accessory"
+            AudioDeviceInfo.TYPE_HDMI -> "HDMI"
+            AudioDeviceInfo.TYPE_LINE_ANALOG -> "Analog line out"
+            AudioDeviceInfo.TYPE_LINE_DIGITAL -> "Digital line out"
+            else -> "Output device ${device.type}"
+        }
+        val name = runCatching { device.productName?.toString()?.trim().orEmpty() }.getOrDefault("")
+        return if (name.isBlank() || name.equals(kind, ignoreCase = true)) kind else "$kind ($name)"
+    }
 
     private fun restoreSkipSilence(engine: Media3PlaybackEngine) {
         val enabled = playbackPreferences.getBoolean(KEY_SKIP_SILENCE_ENABLED, false)
@@ -332,6 +410,28 @@ class PlaybackService : MediaSessionService() {
         const val EXTRA_SLEEP_TIMER_REMAINING_MS = "sleep_timer_remaining_ms"
         const val ACTION_SET_SKIP_SILENCE = "dev.spotifyrea.action.SET_SKIP_SILENCE"
         const val EXTRA_SKIP_SILENCE_ENABLED = "skip_silence_enabled"
+        const val ACTION_GET_PLAYBACK_STATS = "dev.spotifyrea.action.GET_PLAYBACK_STATS"
+
+        private const val STATS_AVAILABLE = "stats_available"
+        private const val STATS_SOURCE = "stats_source"
+        private const val STATS_MIME = "stats_mime"
+        private const val STATS_CONTAINER = "stats_container"
+        private const val STATS_CODECS = "stats_codecs"
+        private const val STATS_SAMPLE_RATE_HZ = "stats_sample_rate_hz"
+        private const val STATS_CHANNEL_COUNT = "stats_channel_count"
+        private const val STATS_PCM_ENCODING = "stats_pcm_encoding"
+        private const val STATS_BITRATE_BPS = "stats_bitrate_bps"
+        private const val STATS_AVERAGE_BITRATE_BPS = "stats_average_bitrate_bps"
+        private const val STATS_PEAK_BITRATE_BPS = "stats_peak_bitrate_bps"
+        private const val STATS_BUFFERED_AHEAD_MS = "stats_buffered_ahead_ms"
+        private const val STATS_SEEKABLE = "stats_seekable"
+        private const val STATS_LIVE = "stats_live"
+        private const val STATS_PLAYER_STATE = "stats_player_state"
+        private const val STATS_SPEED = "stats_speed"
+        private const val STATS_SKIP_SILENCE = "stats_skip_silence"
+        private const val STATS_EQUALIZER_ENABLED = "stats_equalizer_enabled"
+        private const val STATS_CONNECTED_OUTPUTS = "stats_connected_outputs"
+        private const val STATS_MIXER_SAMPLE_RATE_HZ = "stats_mixer_sample_rate_hz"
 
         private const val SNAPSHOT_INTERVAL_MS = 5_000L
         private const val SLEEP_TIMER_PREFERENCES = "playback_sleep_timer"

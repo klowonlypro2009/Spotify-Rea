@@ -324,7 +324,8 @@ class MainActivity : Activity() {
                         "Sleep timer",
                         "Playback speed",
                         "Skip silence",
-                        "Equalizer"
+                        "Equalizer",
+                        "Stats for nerds"
                     )) { _, which ->
                         when (which) {
                             0 -> openAudioPicker(REQUEST_OPEN_AUDIO)
@@ -335,6 +336,7 @@ class MainActivity : Activity() {
                             5 -> showPlaybackSpeedDialog()
                             6 -> showSkipSilenceDialog()
                             7 -> showEqualizerDialog()
+                            8 -> showPlaybackStatsDialog()
                         }
                     }.show()
             }
@@ -607,7 +609,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             setOnClickListener {
                 AlertDialog.Builder(this@MainActivity)
-                    .setItems(arrayOf("View queue", "Save queue to playlist", "Sleep timer", "Playback speed", "Skip silence", "Equalizer", "Stop playback")) { _, which ->
+                    .setItems(arrayOf("View queue", "Save queue to playlist", "Sleep timer", "Playback speed", "Skip silence", "Equalizer", "Stats for nerds", "Stop playback")) { _, which ->
                         when (which) {
                             0 -> { queuePanel.visibility = View.VISIBLE; showPage("player") }
                             1 -> saveCurrentQueueToPlaylist()
@@ -615,7 +617,8 @@ class MainActivity : Activity() {
                             3 -> showPlaybackSpeedDialog()
                             4 -> showSkipSilenceDialog()
                             5 -> showEqualizerDialog()
-                            6 -> stopPlayback()
+                            6 -> showPlaybackStatsDialog()
+                            7 -> stopPlayback()
                         }
                     }.show()
             }
@@ -2172,6 +2175,156 @@ class MainActivity : Activity() {
         libraryRows.addView(row)
     }
 
+    private fun showPlaybackStatsDialog() {
+        val controller = mediaController
+        if (controller == null) {
+            Toast.makeText(this, "Playback service is not connected yet", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(12))
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            isVerticalScrollBarEnabled = true
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (resources.displayMetrics.heightPixels * 0.62f).toInt()
+            )
+            setPadding(dp(10), dp(2), dp(10), dp(2))
+            addView(content)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Stats for nerds")
+            .setView(scroll)
+            .setPositiveButton("Close", null)
+            .create()
+        val handler = Handler(Looper.getMainLooper())
+
+        fun addSection(title: String, rows: List<Pair<String, String>>) {
+            if (rows.isEmpty()) return
+            content.addView(TextView(this).apply {
+                text = title
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(30, 215, 96))
+                setPadding(0, dp(12), 0, dp(4))
+            })
+            rows.forEach { (label, value) ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(3), 0, dp(3))
+                }
+                row.addView(TextView(this).apply {
+                    text = label
+                    textSize = 12f
+                    setTextColor(Color.rgb(160, 160, 160))
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.42f))
+                row.addView(TextView(this).apply {
+                    text = value
+                    textSize = 12f
+                    setTextColor(Color.WHITE)
+                    maxLines = 3
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.58f))
+                content.addView(row)
+            }
+        }
+
+        fun formatBitrate(value: Int): String =
+            if (value >= 1_000) String.format(Locale.US, "%.0f kbps", value / 1_000f) else "$value bps"
+
+        fun formatRate(value: Int): String =
+            if (value % 1_000 == 0) "${value / 1_000} kHz"
+            else String.format(Locale.US, "%.1f kHz", value / 1_000f)
+
+        fun render(bundle: Bundle?) {
+            content.removeAllViews()
+            if (bundle == null || !bundle.getBoolean("stats_available", false)) {
+                addSection("Playback", listOf("Status" to "No active playback service"))
+                return
+            }
+            val sourceRows = mutableListOf<Pair<String, String>>()
+            bundle.getString("stats_source")?.let { sourceRows += "Source" to it }
+            bundle.getString("stats_player_state")?.let { sourceRows += "Player state" to it }
+            sourceRows += "Seekable" to if (bundle.getBoolean("stats_seekable")) "Yes" else "No"
+            if (bundle.getBoolean("stats_live")) sourceRows += "Stream type" to "Live"
+            addSection("Playback", sourceRows)
+
+            val formatRows = mutableListOf<Pair<String, String>>()
+            bundle.getString("stats_mime")?.let { formatRows += "Decoder format" to it }
+            bundle.getString("stats_codecs")?.let { formatRows += "Codec profile" to it }
+            bundle.getString("stats_container")?.let { formatRows += "Container" to it }
+            if (bundle.containsKey("stats_sample_rate_hz")) formatRows += "Sample rate" to formatRate(bundle.getInt("stats_sample_rate_hz"))
+            if (bundle.containsKey("stats_channel_count")) formatRows += "Channels" to bundle.getInt("stats_channel_count").toString()
+            if (bundle.containsKey("stats_pcm_encoding")) formatRows += "PCM encoding" to pcmEncodingLabel(bundle.getInt("stats_pcm_encoding"))
+            val bitrate = when {
+                bundle.containsKey("stats_bitrate_bps") -> bundle.getInt("stats_bitrate_bps")
+                bundle.containsKey("stats_average_bitrate_bps") -> bundle.getInt("stats_average_bitrate_bps")
+                else -> null
+            }
+            if (bitrate != null) formatRows += "Bitrate" to formatBitrate(bitrate)
+            if (bundle.containsKey("stats_peak_bitrate_bps")) formatRows += "Peak bitrate" to formatBitrate(bundle.getInt("stats_peak_bitrate_bps"))
+            if (formatRows.isEmpty()) formatRows += "Decoded format" to "Not reported yet"
+            addSection("Audio format (decoder reported)", formatRows)
+
+            addSection("Processing", listOf(
+                "Buffered ahead" to String.format(Locale.US, "%.1f s", bundle.getLong("stats_buffered_ahead_ms", 0L) / 1_000.0),
+                "Playback speed" to String.format(Locale.US, "%.2f×", bundle.getFloat("stats_speed", 1f)),
+                "Skip silence" to if (bundle.getBoolean("stats_skip_silence")) "On" else "Off",
+                "Equalizer" to if (bundle.getBoolean("stats_equalizer_enabled")) "On" else "Off"
+            ))
+
+            val outputRows = mutableListOf<Pair<String, String>>()
+            bundle.getString("stats_connected_outputs")?.let { outputRows += "Connected outputs*" to it }
+            if (bundle.containsKey("stats_mixer_sample_rate_hz")) outputRows += "Android mixer rate" to formatRate(bundle.getInt("stats_mixer_sample_rate_hz"))
+            addSection("Android audio system", outputRows)
+            content.addView(TextView(this).apply {
+                text = "*Connected devices are not guaranteed to be the active route. Android does not expose the negotiated Bluetooth codec to ordinary apps."
+                textSize = 11f
+                setTextColor(Color.rgb(145, 145, 145))
+                setPadding(0, dp(8), 0, 0)
+            })
+        }
+
+        val refresh = object : Runnable {
+            override fun run() {
+                if (!dialog.isShowing) return
+                val future = controller.sendCustomCommand(
+                    SessionCommand(PlaybackService.ACTION_GET_PLAYBACK_STATS, Bundle.EMPTY),
+                    Bundle.EMPTY
+                )
+                future.addListener({
+                    val extras = runCatching {
+                        val result = future.get()
+                        if (result.resultCode == androidx.media3.session.SessionResult.RESULT_SUCCESS) result.extras else null
+                    }.getOrNull()
+                    runOnUiThread {
+                        if (dialog.isShowing) {
+                            render(extras)
+                            handler.postDelayed(this, STATS_REFRESH_INTERVAL_MS)
+                        }
+                    }
+                }, Executor { runnable -> runnable.run() })
+            }
+        }
+        dialog.setOnShowListener { refresh.run() }
+        dialog.setOnDismissListener { handler.removeCallbacks(refresh) }
+        dialog.show()
+    }
+
+    private fun pcmEncodingLabel(encoding: Int): String = when (encoding) {
+        androidx.media3.common.C.ENCODING_PCM_8BIT -> "8-bit integer"
+        androidx.media3.common.C.ENCODING_PCM_16BIT -> "16-bit integer"
+        androidx.media3.common.C.ENCODING_PCM_FLOAT -> "32-bit float"
+        androidx.media3.common.C.ENCODING_PCM_24BIT -> "24-bit integer"
+        androidx.media3.common.C.ENCODING_PCM_32BIT -> "32-bit integer"
+        else -> "Platform encoding $encoding"
+    }
+
     private fun showEqualizerDialog() {
         EqualizerSettingsStore.apply(applicationContext)
         var snapshot = EqualizerSettingsStore.snapshot(applicationContext)
@@ -3077,6 +3230,7 @@ class MainActivity : Activity() {
         const val REQUEST_ADD_TO_QUEUE = 4102
         const val REQUEST_IMPORT_LIBRARY = 4103
         const val REQUEST_VOICE_SEARCH = 4104
+        const val STATS_REFRESH_INTERVAL_MS = 1_000L
         const val MAX_ARTWORK_BYTES = 512 * 1024
         const val MAX_ARTWORK_DIMENSION = 512
     }

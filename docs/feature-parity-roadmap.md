@@ -27,8 +27,8 @@
 - [ ] End-of-current-track timer mode.
 - [x] Playback speed presets (0.5× to 2×), MediaController control, and service-persisted preference (CI run #78 passed).
 - [x] Skip silence toggle through a trusted MediaSession command, using ExoPlayer's supported local playback capability and a persisted preference (CI run #79 passed; physical-device behavior pending).
-- [x] 10-band equalizer with a PCM AudioProcessor, independent RBJ peaking filters, presets, editable bands/preamp, persisted state, and flat/off bit-preserving bypass (CI verification in progress; physical-device audio validation pending).
-- [ ] Track/stream statistics ("Stats for nerds"): codec, sample rate, channel count, bitrate where the source exposes it.
+- [x] 10-band equalizer with a PCM AudioProcessor, independent RBJ peaking filters, presets, editable bands/preamp, persisted state, and flat/off bit-preserving bypass (CI run #82 passed; physical-device audio validation pending).
+- [x] Read-only playback diagnostics ("Stats for nerds") with decoder-reported codec/container/rate/channels/bitrate, buffer ahead, seek/live state, processing options, and carefully labeled connected-output/mixer information (CI verification in progress; device-specific output validation pending).
 - [ ] Crossfade for local queues with overlap handling and audio-focus safety.
 - [ ] Smart shuffle that traverses the remaining queue before starting a new cycle.
 - [ ] Queue drag-and-drop and saved queue order.

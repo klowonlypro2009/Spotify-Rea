@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -152,6 +153,13 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
     fun isSkipSilenceEnabled(): Boolean {
         checkActive()
         return player.skipSilenceEnabled
+    }
+
+    /** Decoder-reported input format; it may differ from Android's final mixer/output format. */
+    @OptIn(UnstableApi::class)
+    fun audioFormat(): Format? {
+        checkActive()
+        return player.audioFormat
     }
 
     fun stop() {

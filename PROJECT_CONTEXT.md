@@ -298,3 +298,12 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Added app-private persistence and service startup restoration.
 - Added a scrollable 10-band UI in Home/Now Playing overflow.
 - The EQ applies only to REA's local ExoPlayer PCM path; hardware routing / offload can vary by device. CI and device audio validation remain required.
+
+
+## Feature 5 — Playback diagnostics ("Stats for nerds")
+
+- Engine exposes the decoder-reported audio Format through its playback abstraction.
+- PlaybackService returns trusted-only diagnostics through a read-only MediaSession custom command: available Format fields, buffered-ahead duration, seek/live flags, player state, speed, skip silence and EQ state, plus AudioManager connected-output/mixer information.
+- MainActivity refreshes its diagnostics dialog once per second only while visible and cancels polling when dismissed.
+- Decoder-reported input format, Android mixer rate and merely connected outputs are labeled separately. No Bluetooth codec or absent bitrate is invented.
+- CI verification and device-specific output-route validation remain required.
