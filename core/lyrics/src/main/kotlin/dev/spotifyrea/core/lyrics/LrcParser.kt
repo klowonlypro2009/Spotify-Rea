@@ -75,6 +75,9 @@ object LrcParser {
             }
 
             if (timestamps.isNotEmpty()) {
+                require(rawLines.size + timestamps.size <= MAX_LINES) {
+                    "The LRC file has too many timed lyric lines."
+                }
                 timestamps.forEach { timestamp ->
                     rawLines += TimedLyricLine(timestamp, remainder.trimEnd())
                 }
@@ -98,7 +101,12 @@ object LrcParser {
         require(rawLines.isNotEmpty()) { "No timed lyric lines were found in this LRC file." }
 
         val adjusted = rawLines.map { line ->
-            line.copy(timestampMs = (line.timestampMs + offsetMs).coerceAtLeast(0L))
+            val adjustedTimestamp = try {
+                Math.addExact(line.timestampMs, offsetMs)
+            } catch (_: ArithmeticException) {
+                throw IllegalArgumentException("An LRC timestamp plus its offset is too large.")
+            }
+            line.copy(timestampMs = adjustedTimestamp.coerceAtLeast(0L))
         }.sortedBy { it.timestampMs }
 
         return ParsedLyrics(
