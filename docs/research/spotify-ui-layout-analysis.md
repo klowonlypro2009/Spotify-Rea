@@ -26,6 +26,17 @@ A filename scan of the supplied resource archive also found no `res/layout*` bas
 
 This census broadens the resource map; it does not reconstruct complete visual screens. Exact runtime text, colors, typography, asset-to-view assignment, component visibility, Compose trees, and screen transitions still require resolved resource references plus runtime screenshots/state capture. Spotify resources remain evidence only and are not assets to transplant into REA.
 
+### 1.2 Sleep-timer nudge bottom-sheet structure
+
+The binary layout `sleep_timer_nudge_bottom_sheet.xml` was decoded and its primary resource references resolved through `resources.arsc`:
+- Root: centered vertical `LinearLayout`, full-width/wrap-content, 16dp horizontal and 8dp vertical padding, 8dp elevation, with a dedicated sleep-timer nudge background.
+- First child: handle `ImageView` (`@id/handle`) initially `gone`; second child: sleep-timer nudge icon `ImageView`.
+- Title: `EncoreTextView` using `TextAppearance.Encore.TitleSmall`, text resource `sleep_timer_nudge_bottom_sheet_title`.
+- Description: centered `EncoreTextView` using `TextAppearance.Encore.BodySmall`, with 32dp start/end margins and 16dp top/bottom spacing.
+- Action: `EncoreButton` with ID `btn_set_timer`, styled `Encore.Button.Primary.Medium`, using `sleep_timer_nudge_bottom_sheet_button_text`.
+
+The extracted default resource-table values for those text IDs are `Isibali-sikhathi sokulala`, `Lawula lapho uyeka ukudlala ukuze ungalahlekelwa indawo ogcine kuyo.`, and `Setha isibali-sikhathi` (respectively title, description, and button). These literal values are isiZulu; the qualifier selected by the original running APK and whether this is the locale shown to the user were not verified. This is a nudge surface only, not the complete sleep-timer picker.
+
 ## 2. Selected screen structures directly observed
 
 | Layout resource | Decoded structure | What the structure supports |
