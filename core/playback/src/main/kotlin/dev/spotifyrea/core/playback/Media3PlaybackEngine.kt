@@ -8,6 +8,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -69,6 +70,8 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
     private var listener: PlaybackStateListener? = null
     private var terminalFailure: PlaybackState.Failed? = null
     private var released = false
+    private var smartShuffleOrderIndices: IntArray? = null
+    private var lastObservedQueueIds: List<String> = emptyList()
 
     var state: PlaybackState = PlaybackState.Idle
         private set
@@ -86,6 +89,27 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
         }
 
     private val playerListener = object : Player.Listener {
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            val queueIds = currentQueueMediaIds()
+            if (queueIds == lastObservedQueueIds) return
+            lastObservedQueueIds = queueIds
+            if (player.shuffleModeEnabled && queueIds.isNotEmpty()) {
+                // A queue edit invalidates saved indexes, so begin a fresh complete cycle.
+                setSmartShuffleEnabled(true)
+            } else {
+                smartShuffleOrderIndices = null
+            }
+        }
+
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            if (!shuffleModeEnabled) {
+                smartShuffleOrderIndices = null
+            } else if (smartShuffleOrderIndices == null && player.mediaItemCount > 0) {
+                // Keep shuffle initiated by a trusted external controller on the same policy.
+                setSmartShuffleEnabled(true)
+            }
+        }
+
         override fun onPlaybackStateChanged(playbackState: Int) {
             publishPlayerState()
         }
@@ -140,22 +164,53 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
     }
 
     /**
-     * Enables Smart Shuffle with the active item at the start of a complete
-     * randomized cycle. Media3 remains the source of truth for playlist state.
+     * Enables Smart Shuffle and optionally restores a previously persisted
+     * traversal. Invalid or stale orders are replaced by a new complete cycle.
      */
     @OptIn(UnstableApi::class)
-    fun setSmartShuffleEnabled(enabled: Boolean) {
+    fun setSmartShuffleEnabled(enabled: Boolean, restoredOrder: IntArray? = null) {
         checkActive()
-        if (enabled && player.mediaItemCount > 0) {
-            val seed = System.nanoTime()
-            val order = SmartShufflePolicy.createOrder(
-                itemCount = player.mediaItemCount,
-                currentIndex = player.currentMediaItemIndex,
-                seed = seed
-            )
-            player.setShuffleOrder(ShuffleOrder.DefaultShuffleOrder(order, seed))
+        lastObservedQueueIds = currentQueueMediaIds()
+        if (enabled) {
+            val itemCount = player.mediaItemCount
+            if (itemCount > 0) {
+                val seed = System.nanoTime()
+                val order = restoredOrder
+                    ?.takeIf { isValidShuffleOrder(itemCount, it) }
+                    ?.copyOf()
+                    ?: SmartShufflePolicy.createOrder(
+                        itemCount = itemCount,
+                        currentIndex = player.currentMediaItemIndex,
+                        seed = seed
+                    )
+                smartShuffleOrderIndices = order.copyOf()
+                player.setShuffleOrder(ShuffleOrder.DefaultShuffleOrder(order, seed))
+            } else {
+                smartShuffleOrderIndices = null
+            }
+        } else {
+            smartShuffleOrderIndices = null
         }
         player.shuffleModeEnabled = enabled
+    }
+
+    /** Returns a defensive copy of the current full traversal, if Smart Shuffle owns it. */
+    fun currentSmartShuffleOrder(): IntArray? {
+        checkActive()
+        return smartShuffleOrderIndices?.copyOf()
+    }
+
+    private fun currentQueueMediaIds(): List<String> =
+        (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }
+
+    private fun isValidShuffleOrder(itemCount: Int, order: IntArray): Boolean {
+        if (itemCount < 0 || order.size != itemCount) return false
+        val seen = BooleanArray(itemCount)
+        for (index in order) {
+            if (index !in 0 until itemCount || seen[index]) return false
+            seen[index] = true
+        }
+        return true
     }
 
     /**

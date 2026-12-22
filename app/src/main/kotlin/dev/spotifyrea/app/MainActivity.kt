@@ -2727,15 +2727,25 @@ class MainActivity : Activity() {
         if (controller.mediaItemCount > 0) return
         val saved = PlaybackSnapshotStore(applicationContext).snapshot() ?: return
         val tracks = libraryStore.snapshot().tracks.associateBy { it.uri }
-        val items = saved.queueUris.mapNotNull { uriText ->
-            val uri = runCatching { Uri.parse(uriText) }.getOrNull() ?: return@mapNotNull null
+        val indexedItems = saved.queueUris.mapIndexedNotNull { oldIndex, uriText ->
+            val uri = runCatching { Uri.parse(uriText) }.getOrNull() ?: return@mapIndexedNotNull null
             val track = tracks[uriText] ?: LocalLibraryTrack(uriText, uri.lastPathSegment ?: "Selected audio")
-            LocalMediaItemFactory.create(uri, track)
+            oldIndex to LocalMediaItemFactory.create(uri, track)
         }
+        val items = indexedItems.map { it.second }
         if (items.isEmpty()) return
-        controller.setMediaItems(items, saved.currentIndex.coerceIn(0, items.lastIndex), saved.positionMs)
+        val oldToNewIndex = indexedItems.mapIndexed { newIndex, entry -> entry.first to newIndex }.toMap()
+        val restoredCurrentIndex = oldToNewIndex[saved.currentIndex] ?: 0
+        val restoredOrder = saved.shuffleOrder
+            ?.mapNotNull(oldToNewIndex::get)
+            ?.toIntArray()
+        controller.setMediaItems(
+            items,
+            restoredCurrentIndex,
+            if (oldToNewIndex.containsKey(saved.currentIndex)) saved.positionMs else 0L
+        )
         if (saved.shuffleEnabled) {
-            requestSmartShuffle(controller, enabled = true, showFailure = false)
+            requestSmartShuffle(controller, enabled = true, showFailure = false, shuffleOrder = restoredOrder)
         } else {
             controller.shuffleModeEnabled = false
         }
@@ -4032,11 +4042,13 @@ class MainActivity : Activity() {
     private fun requestSmartShuffle(
         controller: MediaController,
         enabled: Boolean,
-        showFailure: Boolean = true
+        showFailure: Boolean = true,
+        shuffleOrder: IntArray? = null
     ) {
         val command = SessionCommand(PlaybackService.ACTION_SET_SMART_SHUFFLE, Bundle.EMPTY)
         val args = Bundle().apply {
             putBoolean(PlaybackService.EXTRA_SMART_SHUFFLE_ENABLED, enabled)
+            shuffleOrder?.let { putIntArray(PlaybackService.EXTRA_SMART_SHUFFLE_ORDER, it) }
         }
         val future = controller.sendCustomCommand(command, args)
         future.addListener({

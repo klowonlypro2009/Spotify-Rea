@@ -29,6 +29,7 @@ class PlaybackService : MediaSessionService() {
     private var isShuttingDown = false
     private var hasObservedQueue = false
     private var pendingResumeSmartShuffle = false
+    private var pendingResumeShuffleOrder: IntArray? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val sleepTimerPreferences by lazy {
         getSharedPreferences(SLEEP_TIMER_PREFERENCES, MODE_PRIVATE)
@@ -63,7 +64,9 @@ class PlaybackService : MediaSessionService() {
         override fun onEvents(player: Player, events: Player.Events) {
             if (pendingResumeSmartShuffle && player.mediaItemCount > 0) {
                 pendingResumeSmartShuffle = false
-                playbackEngine?.setSmartShuffleEnabled(true)
+                val restoredOrder = pendingResumeShuffleOrder
+                pendingResumeShuffleOrder = null
+                playbackEngine?.setSmartShuffleEnabled(true, restoredOrder)
             }
             persistPlaybackSnapshot()
         }
@@ -160,7 +163,8 @@ class PlaybackService : MediaSessionService() {
                     val engine = playbackEngine
                     if (engine != null && (!enabled || engine.sessionPlayer.mediaItemCount > 0)) {
                         pendingResumeSmartShuffle = false
-                        engine.setSmartShuffleEnabled(enabled)
+                        pendingResumeShuffleOrder = null
+                        engine.setSmartShuffleEnabled(enabled, args.getIntArray(EXTRA_SMART_SHUFFLE_ORDER))
                         SessionResult(
                             SessionResult.RESULT_SUCCESS,
                             Bundle().apply { putBoolean(EXTRA_SMART_SHUFFLE_ENABLED, enabled) }
@@ -182,27 +186,34 @@ class PlaybackService : MediaSessionService() {
                 IllegalStateException("There is no saved local playback queue")
             )
             val trackMap = LocalLibraryStore(applicationContext).snapshot().tracks.associateBy { it.uri }
-            val items = saved.queueUris.mapNotNull { text ->
-                val uri = runCatching { Uri.parse(text) }.getOrNull() ?: return@mapNotNull null
+            val indexedItems = saved.queueUris.mapIndexedNotNull { oldIndex, text ->
+                val uri = runCatching { Uri.parse(text) }.getOrNull() ?: return@mapIndexedNotNull null
                 val track = trackMap[text] ?: LocalLibraryTrack(text, uri.lastPathSegment ?: "Selected audio")
-                LocalMediaItemFactory.create(uri, track)
+                oldIndex to LocalMediaItemFactory.create(uri, track)
             }
+            val items = indexedItems.map { it.second }
             if (items.isEmpty()) return Futures.immediateFailedFuture(
                 IllegalStateException("The saved local audio files are unavailable")
             )
-            val index = saved.currentIndex.coerceIn(0, items.lastIndex)
+            val oldToNewIndex = indexedItems.mapIndexed { newIndex, entry -> entry.first to newIndex }.toMap()
+            val restoredCurrentIndex = oldToNewIndex[saved.currentIndex] ?: 0
+            val restoredOrder = saved.shuffleOrder
+                ?.mapNotNull(oldToNewIndex::get)
+                ?.toIntArray()
             val response = if (isForPlayback) {
                 pendingResumeSmartShuffle = saved.shuffleEnabled
+                pendingResumeShuffleOrder = if (saved.shuffleEnabled) restoredOrder else null
                 playbackEngine?.sessionPlayer?.let {
-                    // Apply the saved shuffle mode only after the restored queue exists,
-                    // so Smart Shuffle can anchor its next cycle at the saved current item.
+                    // Restore the saved traversal only after the restored queue exists.
                     it.shuffleModeEnabled = false
                     it.repeatMode = saved.repeatMode
                 }
                 items
-            } else listOf(items[index])
+            } else listOf(items[restoredCurrentIndex])
             return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(
-                response, if (isForPlayback) index else 0, if (isForPlayback) saved.positionMs else 0L
+                response,
+                if (isForPlayback) restoredCurrentIndex else 0,
+                if (isForPlayback && oldToNewIndex.containsKey(saved.currentIndex)) saved.positionMs else 0L
             ))
         }
     }
@@ -484,10 +495,14 @@ class PlaybackService : MediaSessionService() {
         val uris = (0 until player.mediaItemCount).mapNotNull { player.getMediaItemAt(it).localConfiguration?.uri?.toString() }
         if (uris.isEmpty()) return
         val index = player.currentMediaItemIndex.coerceIn(0, uris.lastIndex)
+        val shuffleOrder = if (player.shuffleModeEnabled) {
+            playbackEngine?.currentSmartShuffleOrder()?.toList()
+        } else null
         snapshotStore.save(PlaybackSnapshot(
             uris, index, player.currentPosition.coerceAtLeast(0L),
             player.shuffleModeEnabled, player.repeatMode,
-            player.playWhenReady && player.playbackState != Player.STATE_ENDED
+            player.playWhenReady && player.playbackState != Player.STATE_ENDED,
+            shuffleOrder
         ))
     }
 
@@ -544,6 +559,7 @@ class PlaybackService : MediaSessionService() {
         const val EXTRA_SKIP_SILENCE_ENABLED = "skip_silence_enabled"
         const val ACTION_SET_SMART_SHUFFLE = "dev.spotifyrea.action.SET_SMART_SHUFFLE"
         const val EXTRA_SMART_SHUFFLE_ENABLED = "smart_shuffle_enabled"
+        const val EXTRA_SMART_SHUFFLE_ORDER = "smart_shuffle_order"
         const val ACTION_GET_PLAYBACK_STATS = "dev.spotifyrea.action.GET_PLAYBACK_STATS"
 
         private const val STATS_AVAILABLE = "stats_available"
