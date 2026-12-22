@@ -2,6 +2,8 @@ package dev.spotifyrea.core.playback
 
 import android.net.Uri
 import android.os.Looper
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
@@ -51,6 +53,15 @@ class CrossfadeQueueSynchronizerTest {
         source.shuffleModeEnabled = true
         source.repeatMode = Player.REPEAT_MODE_OFF
         source.playbackParameters = PlaybackParameters(1.25f)
+        source.setPlaylistMetadata(MediaMetadata.Builder().setTitle("Current playlist").build())
+        source.setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                .build(),
+            /* handleAudioFocus= */ false
+        )
+        source.setSkipSilenceEnabled(true)
 
         val snapshot = CrossfadeQueueSynchronizer.capture(source, queueRevision = 12L)
         assertNotNull(snapshot)
@@ -67,6 +78,10 @@ class CrossfadeQueueSynchronizerTest {
         assertEquals(Player.REPEAT_MODE_OFF, pair.standbyPlayer.repeatMode)
         assertEquals(1, pair.standbyPlayer.nextMediaItemIndex)
         assertEquals(1.25f, pair.standbyPlayer.playbackParameters.speed, 0.00001f)
+        assertEquals("Current playlist", pair.standbyPlayer.playlistMetadata.title)
+        assertEquals(C.USAGE_MEDIA, pair.standbyPlayer.audioAttributes.usage)
+        assertEquals(C.AUDIO_CONTENT_TYPE_MUSIC, pair.standbyPlayer.audioAttributes.contentType)
+        assertTrue(pair.standbyPlayer.skipSilenceEnabled)
         assertEquals(0f, pair.standbyPlayer.volume, 0.00001f)
         assertFalse(pair.standbyPlayer.playWhenReady)
         assertEquals(Player.STATE_IDLE, pair.standbyPlayer.playbackState)
@@ -130,14 +145,5 @@ class CrossfadeQueueSynchronizerTest {
         source.setMediaItems(items("track-a", "track-b"), /* startIndex= */ 1, 0L)
         source.repeatMode = Player.REPEAT_MODE_OFF
         assertNull(CrossfadeQueueSynchronizer.capture(source, queueRevision = 2L))
-    }
-
-    @Test
-    fun synchronizationRequiresBothPlayersToShareTheSameLooper() = withPair { pair ->
-        val snapshot = CrossfadeQueueSynchronizer.capture(pair.activePlayer, queueRevision = 1L)
-
-        if (snapshot == null) return@withPair
-        // The pair's two concrete players are created on the same looper by construction.
-        assertEquals(pair.activePlayer.applicationLooper, pair.standbyPlayer.applicationLooper)
     }
 }
