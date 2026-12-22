@@ -747,3 +747,23 @@ A clean-room streaming foundation was added in `:core:streaming`:
 - Unit tests cover order, sticky preference, reset, invalid IDs, duplicate IDs, and HTTPS validation.
 
 The module is included in Gradle settings and Android CI. Do not claim online streaming is implemented until a provider contract, authorized source, Media3 data-source integration, request cancellation/timeouts, status/range validation, and device tests exist. Never copy Spotify decompiled code, assets, tokens, private URLs, or subscription/DRM bypass logic.
+
+
+## Native audio and external effect-session bridge — 2026-12-22
+
+Static Smali inspection of the supplied Spotify 9.2.8.2987 specimen identified a Java AudioTrack output path, an Oboe renderer path, track/session listeners, underrun bookkeeping, and an AudioEffectsListener that opens/closes Android external audio-effect control sessions as playback starts/pauses and when an opened track is destroyed.
+
+A clean-room equivalent Android integration was added to the existing feature branch:
+
+- Added `AudioEffectSessionPolicy` in `:core:playback`. It emits OPEN/CLOSE actions only for a positive session ID while playback is active, closes the old session before replacing it, ignores duplicate events, and closes idempotently during teardown.
+- Added seven JUnit tests covering delayed ID arrival, pause/resume, session replacement, invalid IDs, idempotent teardown, and duplicate callbacks.
+- Wired `PlaybackService` to Media3 `Player.Listener.onAudioSessionIdChanged` and `onIsPlayingChanged`. The service sends Android AudioEffect open/close broadcasts with the app package and session ID; OPEN also specifies music content type. Broadcast exceptions are isolated from playback.
+- Added `docs/architecture/audio-output.md` to explain the boundary between external effect controllers and REA's own ten-band PCM equalizer.
+
+Current-turn commits:
+- Policy: `1e37ba8a7fb134d17b9a2b0b1f17a80d32c1a224`
+- Tests: `86d47f2127d964a79a6b1adcb4d5efb41d415d67`
+- Architecture note: `213d4b72ec61096d8bdba08a6837549b1ba25a8f`
+- PlaybackService wiring: `9e6f4326dd01e1b4c0a8f07574691edd2ec65d5a`
+
+A local Kotlin compilation/smoke run passed 12 assertions against the policy logic. This is not the Android Gradle test task, not a Media3 compile, and not a physical-device test. The complete Android build and broadcast reception remain unverified pending successful CI and device validation. The PR stays draft and unmerged.
