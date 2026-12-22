@@ -1,6 +1,6 @@
 # Local playback crossfade — design spike
 
-**Status:** design research plus pure eligibility/window policy. No crossfade engine, second player, audio mixer, or UI setting has been implemented.
+**Status:** design research plus tested implementation primitives: eligibility/window policy, transition state machine, two-ExoPlayer ownership pair, queue/shuffle synchronizer, pair-wide audio-focus adapter, and MediaSession command/focus bridge. These components remain isolated: there is no service-owned transition coordinator wired into `PlaybackService`, no scheduled transition execution/promotion loop, no crossfade settings UI, and no audible overlap. The existing runtime remains on its single-player engine. Physical-device audio validation has not been performed.
 
 **Research checked:** 2026-12-22. Media3 is pinned to 1.11.1 in this repository.
 
