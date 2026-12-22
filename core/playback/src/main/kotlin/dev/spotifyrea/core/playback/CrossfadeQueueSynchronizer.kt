@@ -145,14 +145,36 @@ object CrossfadeQueueSynchronizer {
         require(standby.applicationLooper == snapshot.applicationLooper) {
             "Source and standby players must share an application looper"
         }
+        require(snapshot.queueRevision >= 0L)
         require(snapshot.mediaItems.size >= 2)
         require(snapshot.currentIndex in snapshot.mediaItems.indices)
         require(snapshot.nextIndex in snapshot.mediaItems.indices)
+        require(snapshot.nextIndex != snapshot.currentIndex)
+        require(snapshot.repeatMode == Player.REPEAT_MODE_OFF ||
+            snapshot.repeatMode == Player.REPEAT_MODE_ALL
+        )
+        val mediaIds = snapshot.mediaItems.map { it.mediaId }
+        require(mediaIds.none(String::isBlank) && mediaIds.toSet().size == mediaIds.size)
         require(snapshot.traversalOrder.size == snapshot.mediaItems.size)
         require(snapshot.traversalOrder.toSet().size == snapshot.mediaItems.size)
         require(snapshot.traversalOrder.all { it in snapshot.mediaItems.indices })
-        require(snapshot.traversalOrder.contains(snapshot.currentIndex))
-        require(snapshot.traversalOrder.contains(snapshot.nextIndex))
+        val currentOrderPosition = snapshot.traversalOrder.indexOf(snapshot.currentIndex)
+        require(currentOrderPosition >= 0)
+        val expectedNextIndex = when (snapshot.repeatMode) {
+            Player.REPEAT_MODE_OFF ->
+                snapshot.traversalOrder.getOrNull(currentOrderPosition + 1) ?: C.INDEX_UNSET
+            Player.REPEAT_MODE_ALL ->
+                snapshot.traversalOrder[(currentOrderPosition + 1) % snapshot.traversalOrder.size]
+            else -> C.INDEX_UNSET
+        }
+        require(expectedNextIndex == snapshot.nextIndex) {
+            "Snapshot next index does not match its traversal/repeat configuration"
+        }
+        if (!snapshot.shuffleEnabled) {
+            require(snapshot.traversalOrder == snapshot.mediaItems.indices.toList()) {
+                "An unshuffled snapshot must use the underlying queue order"
+            }
+        }
 
         standby.pause()
         standby.stop()
