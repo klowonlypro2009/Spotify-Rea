@@ -57,6 +57,9 @@ import dev.spotifyrea.core.playback.QueueSummary
 import dev.spotifyrea.core.playback.PlaybackSpeedPolicy
 import dev.spotifyrea.core.playback.EqualizerBands
 import dev.spotifyrea.core.playback.EqualizerPreset
+import dev.spotifyrea.core.lyrics.LrcParser
+import dev.spotifyrea.core.lyrics.LyricTimeline
+import dev.spotifyrea.core.lyrics.ParsedLyrics
 import java.util.Locale
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
@@ -155,6 +158,16 @@ class MainActivity : Activity() {
     private var userSeeking = false
     private var metadataRequestId = 0L
     private lateinit var libraryStore: LocalLibraryStore
+    private val localLyricsStore by lazy { LocalLyricsStore(applicationContext) }
+    private lateinit var lyricsImportButton: Button
+    private lateinit var lyricsStatusText: TextView
+    private lateinit var lyricsLinesContainer: LinearLayout
+    private var currentLyrics: ParsedLyrics? = null
+    private var currentLyricsTrackUri: String? = null
+    private var renderedLyricsIndex: Int = Int.MIN_VALUE
+    private val lyricsExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "local-lyrics").apply { isDaemon = true }
+    }
     private val mainExecutor = Executor { command -> runOnUiThread(command) }
     private val artworkExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "track-metadata").apply { isDaemon = true }
@@ -174,7 +187,10 @@ class MainActivity : Activity() {
 
     private val progressUpdater = object : Runnable {
         override fun run() {
-            mediaController?.let(::updateProgress)
+            mediaController?.let { player ->
+                updateProgress(player)
+                updateLyricsPosition(player)
+            }
             progressHandler.postDelayed(this, 1000L)
         }
     }
@@ -263,6 +279,7 @@ class MainActivity : Activity() {
         catalogMatchExecutor.shutdownNow()
         metadataIndexExecutor.shutdownNow()
         artworkExecutor.shutdownNow()
+        lyricsExecutor.shutdownNow()
         pendingMetadataUris.clear()
         super.onDestroy()
     }
@@ -965,6 +982,25 @@ class MainActivity : Activity() {
                 marginStart = dp(6)
             })
         }
+        lyricsImportButton = Button(this).apply {
+            text = "Import synced lyrics (.lrc)"
+            isAllCaps = false
+            isEnabled = false
+            setOnClickListener { openLyricsPicker() }
+        }
+        lyricsStatusText = TextView(this).apply {
+            text = "Import an .lrc file to show lyrics in time with playback."
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(165, 165, 165))
+            setPadding(dp(8), dp(8), dp(8), dp(5))
+        }
+        lyricsLinesContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(8), dp(4), dp(8), dp(8))
+        }
+
         nowPlayingPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -1004,6 +1040,15 @@ class MainActivity : Activity() {
             addView(statusText, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(5) })
+            addView(lyricsImportButton, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
+            ).apply { topMargin = dp(8) })
+            addView(lyricsStatusText, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+            addView(lyricsLinesContainer, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
         }
 
         val queueHeader = LinearLayout(this).apply {
@@ -2831,6 +2876,90 @@ class MainActivity : Activity() {
         startActivityForResult(intent, requestCode)
     }
 
+    private fun openLyricsPicker() {
+        val trackUri = mediaController?.currentMediaItem?.localConfiguration?.uri
+        if (trackUri == null) {
+            Toast.makeText(this, "Choose a local track first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            )
+        }
+        @Suppress("DEPRECATION")
+        startActivityForResult(intent, REQUEST_IMPORT_LYRICS)
+    }
+
+    private fun importLyrics(uri: Uri) {
+        val trackUri = mediaController?.currentMediaItem?.localConfiguration?.uri?.toString()
+        if (trackUri.isNullOrBlank()) {
+            Toast.makeText(this, "Choose a local track before importing lyrics", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val fileName = runCatching { displayName(uri) }.getOrDefault(uri.lastPathSegment.orEmpty())
+        if (!fileName.endsWith(".lrc", ignoreCase = true)) {
+            Toast.makeText(this, "Choose an .lrc lyrics file", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (_: SecurityException) {
+            // The imported text is copied into private storage, so a temporary grant is enough.
+        }
+
+        lyricsStatusText.text = "Importing synced lyrics…"
+        lyricsExecutor.execute {
+            val result = runCatching {
+                val source = contentResolver.openInputStream(uri)?.use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8_192)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        require(output.size() + count <= LocalLyricsStore.MAX_FILE_BYTES) {
+                            "The lyrics file is larger than 256 KB."
+                        }
+                        output.write(buffer, 0, count)
+                    }
+                    String(output.toByteArray(), Charsets.UTF_8).removePrefix("\uFEFF")
+                } ?: throw IllegalArgumentException("Could not open the selected lyrics file.")
+                val parsed = LrcParser.parse(source)
+                check(localLyricsStore.save(trackUri, source)) {
+                    "Could not save lyrics in the app's private storage."
+                }
+                parsed
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed ||
+                    mediaController?.currentMediaItem?.localConfiguration?.uri?.toString() != trackUri
+                ) return@runOnUiThread
+
+                result.onSuccess { parsed ->
+                    currentLyricsTrackUri = trackUri
+                    currentLyrics = parsed
+                    renderedLyricsIndex = Int.MIN_VALUE
+                    lyricsStatusText.text = "Synced lyrics • ${parsed.lines.size} lines"
+                    mediaController?.let(::updateLyricsPosition)
+                    Toast.makeText(this, "Lyrics saved for this track", Toast.LENGTH_SHORT).show()
+                }.onFailure { error ->
+                    lyricsStatusText.text = "Could not import this lyrics file."
+                    Toast.makeText(
+                        this,
+                        error.message ?: "Could not import lyrics",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
     @Deprecated("Using the platform document picker keeps the initial scaffold dependency-light.")
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -2843,6 +2972,14 @@ class MainActivity : Activity() {
                     searchInput.setText(spoken)
                     searchInput.setSelection(searchInput.text.length)
                 }
+            }
+            return
+        }
+        if (requestCode == REQUEST_IMPORT_LYRICS) {
+            if (resultCode == RESULT_OK) {
+                val uri = data?.data
+                if (uri != null) importLyrics(uri)
+                else Toast.makeText(this, "No lyrics file was selected", Toast.LENGTH_SHORT).show()
             }
             return
         }
@@ -4123,6 +4260,9 @@ class MainActivity : Activity() {
         previousButton.isEnabled = hasMedia && player.hasPreviousMediaItem()
         nextButton.isEnabled = hasMedia && player.hasNextMediaItem()
         addQueueButton.isEnabled = true
+        if (::lyricsImportButton.isInitialized) {
+            lyricsImportButton.isEnabled = player.currentMediaItem?.localConfiguration?.uri != null
+        }
         shuffleButton.isEnabled = hasMedia
         repeatButton.isEnabled = hasMedia
         shuffleButton.text = if (player.shuffleModeEnabled) "Smart shuffle on" else "Smart shuffle off"
@@ -4199,6 +4339,12 @@ class MainActivity : Activity() {
      * bounded artwork bytes. The Activity only renders that session metadata.
      */
     private fun loadTrackPresentation(mediaItem: MediaItem?) {
+        if (::lyricsLinesContainer.isInitialized &&
+            ::lyricsStatusText.isInitialized &&
+            ::lyricsImportButton.isInitialized
+        ) {
+            loadLocalLyrics(mediaItem)
+        }
         val uri = mediaItem?.localConfiguration?.uri
         if (mediaItem == null || uri == null) {
             metadataRequestId++
@@ -4263,6 +4409,87 @@ class MainActivity : Activity() {
                     artworkView.setImageResource(android.R.drawable.ic_media_play)
                 }
             }
+        }
+    }
+
+    private fun loadLocalLyrics(mediaItem: MediaItem?) {
+        val trackUri = mediaItem?.localConfiguration?.uri?.toString()
+        if (currentLyricsTrackUri == trackUri) return
+
+        currentLyricsTrackUri = trackUri
+        currentLyrics = null
+        renderedLyricsIndex = Int.MIN_VALUE
+        lyricsLinesContainer.removeAllViews()
+        lyricsStatusText.text = if (trackUri == null) {
+            "Choose a local track to import synced lyrics."
+        } else {
+            "Checking for saved lyrics…"
+        }
+        lyricsImportButton.isEnabled = !trackUri.isNullOrBlank()
+        if (trackUri == null) return
+
+        lyricsExecutor.execute {
+            val source = localLyricsStore.read(trackUri)
+            val parsed = source?.let { text ->
+                runCatching { LrcParser.parse(text) }.getOrNull()
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed || currentLyricsTrackUri != trackUri) return@runOnUiThread
+                if (parsed == null) {
+                    lyricsStatusText.text = if (source == null) {
+                        "No synced lyrics saved for this track."
+                    } else {
+                        "Saved lyrics could not be parsed. Import a valid .lrc file."
+                    }
+                    lyricsLinesContainer.removeAllViews()
+                    return@runOnUiThread
+                }
+                currentLyrics = parsed
+                lyricsStatusText.text = "Synced lyrics • ${parsed.lines.size} lines"
+                mediaController?.let(::updateLyricsPosition)
+            }
+        }
+    }
+
+    private fun updateLyricsPosition(player: Player) {
+        val parsed = currentLyrics ?: return
+        val index = LyricTimeline.currentIndex(
+            parsed.lines,
+            player.currentPosition.coerceAtLeast(0L)
+        )
+        if (index == renderedLyricsIndex) return
+        renderedLyricsIndex = index
+        renderLyricsWindow(parsed, index)
+    }
+
+    private fun renderLyricsWindow(parsed: ParsedLyrics, currentIndex: Int) {
+        lyricsLinesContainer.removeAllViews()
+        if (parsed.lines.isEmpty()) return
+
+        val center = currentIndex.coerceAtLeast(0)
+        val first = (center - 2).coerceAtLeast(0)
+        val last = (center + 2).coerceAtMost(parsed.lines.lastIndex)
+        for (index in first..last) {
+            val line = parsed.lines[index]
+            lyricsLinesContainer.addView(TextView(this).apply {
+                text = line.text.ifBlank { "♪" }
+                textSize = if (index == currentIndex) 17f else 13f
+                typeface = if (index == currentIndex) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                gravity = Gravity.CENTER
+                setTextColor(
+                    if (index == currentIndex) Color.rgb(30, 215, 96)
+                    else Color.rgb(170, 170, 170)
+                )
+                setPadding(dp(8), dp(7), dp(8), dp(7))
+                contentDescription = if (index == currentIndex) {
+                    "Current lyric: ${line.text}"
+                } else {
+                    line.text
+                }
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
         }
     }
 
@@ -4604,6 +4831,7 @@ class MainActivity : Activity() {
         const val REQUEST_ADD_TO_QUEUE = 4102
         const val REQUEST_IMPORT_LIBRARY = 4103
         const val REQUEST_VOICE_SEARCH = 4104
+        const val REQUEST_IMPORT_LYRICS = 4105
         const val STATS_REFRESH_INTERVAL_MS = 1_000L
         const val MAX_ARTWORK_BYTES = 512 * 1024
         const val MAX_ARTWORK_DIMENSION = 512
