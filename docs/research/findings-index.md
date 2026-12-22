@@ -79,6 +79,10 @@ The modified Spotify APK contains separate crossfade preference/settings routes,
 The APK's dedicated fullscreen lyrics page and timed legacy/V3 response structures are described in spotify-apk-9.2.8.2987-analysis.md under section 5.7. Spotify REA's existing inline, user-imported LRC implementation and limits are documented in ../architecture/lyrics.md.
 
 
+## Sleep timer and queue command analysis
+
+The APK's timer command/state bridge, three independent restriction flags, nudge bottom-sheet component and Remote Config page gate, plus separate queue command shapes are documented in section 5.9 of [spotify-apk-9.2.8.2987-analysis.md](spotify-apk-9.2.8.2987-analysis.md). Timer expiration/fade/stop ownership remains unresolved; resource evidence only establishes a nudge surface, not the full picker UI.
+
 ## Remote output and device-control analysis
 
 The APK's media-route service, Cast configuration, Connect device/group state schemas and Android Auto service component are analyzed in section 5.10 of the main APK report. REA's supported-provider boundary and current non-implementation are recorded in ../architecture/device-output.md.
