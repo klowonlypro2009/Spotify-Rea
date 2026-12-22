@@ -1,0 +1,82 @@
+# Local playback crossfade — design spike
+
+**Status:** design research only. No crossfade engine, second player, audio mixer, or UI setting has been implemented.
+
+**Research checked:** 2026-12-22. Media3 is pinned to 1.11.1 in this repository.
+
+## Goal and constraints
+
+Add an optional, user-configurable overlap between consecutive local queue entries without replacing Spotify REA's service-owned MediaSession architecture or regressing the existing equalizer, playback speed, skip-silence, Smart Shuffle, queue editing, sleep timer, audio-focus, or playback-resumption behavior.
+
+Crossfade is not merely a fade on the current player's volume. A true crossfade requires two independently decoded audio sources to contribute to the output during the same interval. A one-player fade-out/fade-in is a separate, simpler feature and must not be labelled crossfade.
+
+## Media3 research
+
+- The Media3 repository's fade/crossfade request remains open as of this review: https://github.com/androidx/media/issues/2
+- A Media3 contributor explained that buffering audio in an `AudioProcessor` can delay a normal end-of-stream fade, but cannot reliably react to immediate pause/skip because the relevant audio may already have passed through the processor. The same discussion describes an experiment with two ExoPlayer instances inside a `ForwardingPlayer`; it is a community experiment, not a supported crossfade API or a production recipe. See https://github.com/androidx/media/issues/2#issuecomment-2284933551 and the issue activity.
+- A separate Media3 discussion about smooth switching describes multiple players as a possible workaround, while noting clock alignment and switching complexity: https://github.com/androidx/media/issues/2581
+- Media3's `AudioSink` is the audio-buffer output boundary; Spotify REA currently supplies a custom `DefaultAudioSink` with its ten-band equalizer processor. Replacing or copying the sink would put a core, already-working audio path at risk. API reference: https://developer.android.com/reference/androidx/media3/exoplayer/audio/AudioSink
+
+These sources do not establish that dual-player crossfade will work reliably on all supported Android devices. They justify a prototype, not a production integration.
+
+## Options considered
+
+### 1. Buffer audio in the existing AudioProcessor — reject for true crossfade
+
+This is a single input stream. Delaying several seconds of decoded PCM to shape an end-of-stream fade cannot by itself mix the next track. Contributor testing also identified that already-buffered audio cannot respond promptly to a user pressing Pause or Next. It may be suitable for carefully scoped end-of-stream processing, but not for the required interactive crossfade lifecycle.
+
+### 2. Two ExoPlayer instances with a service-owned logical Player — prototype candidate
+
+Prepare the next local item in a secondary player while the current player remains the audible/foreground item. At the eligible overlap boundary, start the secondary player and apply complementary volume envelopes to the two players. Once the handoff completes, promote the incoming player and recycle/reprepare the outgoing instance for the next queue item.
+
+A logical MediaSession-facing player/controller must hide the implementation detail and present exactly one queue, current item, position, duration, playback state, and metadata. All user, notification, headset, and system-controller actions must be translated by the service to the correct active/preloading instance.
+
+This is the most practical candidate to prototype, but it is not approved for production until clock drift, focus ownership, queue semantics, metadata handoff, and resource use are measured on devices. Do not assume two independent ExoPlayers have perfectly synchronized clocks just because both are started from one handler.
+
+### 3. Custom multi-source renderer/audio mixer — defer
+
+A real mixer could offer tighter sample-level control, but would require ownership of decoding/output timing, format negotiation, buffering, audio focus, and integration with the current EQ/audio sink. This would be a large architectural change and is not justified before the dual-player prototype is evaluated.
+
+## Proposed prototype contract
+
+The prototype must remain behind a disabled-by-default setting and use local test files only.
+
+Eligibility:
+- The current and next queue items both exist and are playable.
+- The current item's duration is known and greater than the selected overlap.
+- The queue traversal determines the next item; do not assume the next playlist index when Smart Shuffle is active.
+- Single-item queues, unknown-duration items, live items, and Repeat One do not crossfade.
+- Repeat Off at the final item ends normally. Repeat All may crossfade from the last traversal item to the first only after that behavior is explicitly implemented and tested.
+- A queue edit, source error, sleep timer, service shutdown, or resumption request invalidates any preloaded item that is no longer the next traversal item.
+
+Initial user setting proposal: Off by default, with 3, 5, 8, and 10 second presets. These are design defaults to validate, not committed UI requirements.
+
+Transition semantics:
+- Pause freezes both audible players at their current positions and gains, then resumes without restarting the overlap.
+- Stop terminates both players and clears pending crossfade work.
+- Manual Next cancels the in-flight overlap and immediately hands off to the requested queue item; it must not play stale preloaded audio.
+- Previous during overlap must have a deterministic rule and tests before implementation (recommended: cancel the overlap and return to the prior logical queue item).
+- Repeat One bypasses crossfade so the same item can repeat without overlapping itself.
+- Sleep Timer's end-of-current-track mode must still mean the logical current track's end. The current service observes media-item transitions to complete this timer; a crossfade handoff that reports the next item early could pause too soon. Preserve the timer's intended end boundary explicitly.
+- The service snapshot and MediaSession metadata must change at one defined logical handoff point. Do not expose the preload player's title/artwork as the current track before that point.
+
+Audio and ownership:
+- Only one component may own/request audio focus. Two independently configured players must not compete for focus or pause/duck one another. Decide whether the players disable built-in focus handling and a service coordinator owns focus, or prove another single-owner scheme.
+- Both player pipelines must apply the configured EQ and playback-speed behavior consistently. Confirm skip-silence and effects do not create discontinuities during overlap.
+- Define the gain curve and check clipping/loudness with correlated and uncorrelated content. Equal-power curves are a candidate, not an automatic guarantee against clipping.
+- Release both players on service destruction and on unrecoverable preparation failure. Keep background playback and notification controls attached to the logical player.
+
+## Required prototype tests / acceptance gates
+
+1. **Deterministic policy tests:** eligible/ineligible queue boundaries, known/unknown duration, repeat modes, Smart Shuffle next-item selection, overlap clamping, and invalidation after insert/remove/reorder.
+2. **Timing tests:** start and end of overlap, pause/resume mid-overlap, seek across the overlap boundary, Next/Previous during overlap, and drift between the two playback positions.
+3. **Service tests:** metadata handoff, queue snapshot, service recreation, Bluetooth/media-button control, notification actions, and one-and-only-one audio-focus owner.
+4. **Existing feature regression:** Equalizer on/off and presets, playback speed, skip silence, both sleep-timer modes, queue drag/drop, Repeat One/All, Smart Shuffle, and local URI permission failures.
+5. **Device matrix:** at least a low-memory Android 8/API 26 device and a recent Android device; speaker, wired/USB where available, and Bluetooth output; mixed sample rates, channel counts, and codecs; app backgrounding and route interruption; memory, CPU, battery and thermal observation.
+6. **Listening checks:** no audible gap, click, abrupt level jump, duplicate/stale track, clipping, or unexpected volume drop across multiple genres and recording levels.
+
+Do not mark Crossfade complete, expose the setting by default, or claim Orpheon parity until these gates pass.
+
+## Decision
+
+Proceed with a small isolated dual-player prototype only after the Smart Shuffle and current playback-service CI state is stable. Keep the existing single-player path as the default and rollback path. If synchronization, focus ownership, or resource usage is unreliable on API 26 hardware, prefer a clear end-of-track fade option rather than shipping a broken crossfade.

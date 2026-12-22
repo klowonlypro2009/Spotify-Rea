@@ -495,3 +495,11 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Queue restoration and MediaSession playback resumption regenerate the order after the queue exists, anchored at the saved current item. The service remains the player owner; no Activity-side queue mirror was introduced.
 - GitHub Actions run #113 (`50988016482`) passed unit tests and debug APK assembly for commit `626a96c770cf46c341f414f20b659fa1984f2813`; the preview-publishing job was skipped. Physical-device validation remains required for full-cycle traversal, appended tracks, queue edits during shuffle, Repeat All behavior, and service recreation.
 - No preview APK was published, no release tag was moved, and no release workflow was dispatched.
+
+
+## Crossfade design spike — 2026-12-22
+
+- Added `docs/architecture/crossfade-design.md` after checking the current Media3 upstream crossfade discussion and relevant audio-output APIs.
+- The upstream crossfade request remains open. Contributor discussion documents why delayed `AudioProcessor` buffering cannot reliably implement user-triggered Pause/Next fades; a dual-ExoPlayer/ForwardingPlayer approach is mentioned as experimentation, not as a supported production recipe.
+- The design recommends an isolated, disabled-by-default dual-player prototype only after defining a single logical MediaSession player, one audio-focus owner, queue/Smart Shuffle integration, sleep-timer semantics, pause/seek/skip cancellation, EQ consistency, and device resource limits.
+- No crossfade code or setting has been added. Crossfade remains unfinished pending an isolated prototype and physical-device acceptance tests.
