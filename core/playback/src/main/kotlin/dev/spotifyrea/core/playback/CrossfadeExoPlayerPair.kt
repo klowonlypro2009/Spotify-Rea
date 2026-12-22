@@ -22,6 +22,7 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
  * The service coordinator must synchronize the standby playlist and playback parameters before
  * starting or promoting it.
  */
+@OptIn(UnstableApi::class)
 @UnstableApi
 class CrossfadeExoPlayerPair(
     context: Context,
