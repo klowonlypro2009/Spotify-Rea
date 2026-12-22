@@ -57,3 +57,8 @@ A separate screenshot-based Orpheon UI analysis is recorded in [orpheon-ui-analy
 ## Spotify APK static analysis
 
 A separate working record covers the modified Spotify Android APK version 9.2.8.2987, including manifest/resource inventories, startup injection calls, third-party updater/dialog code, evidence limits, and clean-room implementation boundaries: [spotify-apk-9.2.8.2987-analysis.md](spotify-apk-9.2.8.2987-analysis.md). This is not a source-code port and is not the final consolidated TXT report.
+
+
+## Spotify APK UI layout analysis
+
+The compiled XML structure and REA feature-gap comparison are recorded separately in [spotify-ui-layout-analysis.md](spotify-ui-layout-analysis.md). These files were decoded from the supplied UI-resource archive; resource IDs remain unresolved and structural evidence is not runtime screen proof.

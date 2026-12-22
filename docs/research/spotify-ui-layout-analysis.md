@@ -1,0 +1,63 @@
+# Spotify 9.2.8.2987 — compiled UI layout analysis
+
+**Status:** structural research record; not a visual recreation specification or final TXT report.  
+**Input:** `Spotify_UI_Resources.zip`, previously supplied by the project owner.  
+**Scope:** compiled Android XML layout files under `package/files/res/layout*/`, inspected as binary AXML.
+
+## 1. Extraction and evidence limits
+
+The archive contains 4,623 entries, including 1,835 XML layout paths across default and qualifier-specific resource directories. The count includes variants such as `layout-v33`, `layout-v31`, `layout-land`, and width/height-qualified layouts; it is not a count of unique screens.
+
+The XML files are Android binary XML, not plain text. This pass decoded the binary string pools and element/attribute records for selected layouts. Resource IDs such as `@0x7f0b...` and `@0x7f070...` remain unresolved because the corresponding resource table was not decoded in this pass. Runtime inflation, dynamically attached children, Compose content, and screenshot appearance are not established solely by these XML records.
+
+## 2. Selected screen structures directly observed
+
+| Layout resource | Decoded structure | What the structure supports |
+|---|---|---|
+| `activity_now_playing.xml` | Root `FrameLayout`; theme installer; two full-size `CoordinatorLayout` children; layered full-size `FrameLayout` children; `TooltipContainer`. | The screen is assembled from multiple coordinated/layered containers rather than one simple vertical form. The actual runtime contents of the containers are not resolved here. |
+| `activity_now_playing_duo.xml` | Root `ConstraintLayout`; a left `View` and right `FrameLayout` each carry `layout_constraintWidth_percent="0.5"`; the right pane contains multiple overlay `FrameLayout` children. | A separate two-pane resource exists with 50% width constraints. This is structural evidence for a wide/duo presentation variant, not proof of the exact breakpoint that selects it. |
+| `now_playing_bar.xml` | Root `MotionLayout`; nested `ConstraintLayout`; artwork `ImageView`; frame placeholder; 16:9 `VideoSurfaceView` initially `gone`; included track-info layout; `CarouselView`; several `ViewStub`/custom view stubs; bottom-constrained `ProgressBar`. | The mini/compact player has motion-layout infrastructure, artwork/video surfaces, a carousel region, deferred control surfaces, and a progress line. Stub contents require further resource/code tracing. |
+| `now_playing_container_bottom_sheet.xml` | Custom rounded `ConstraintLayout` using Material `BottomSheetBehavior`; `hideable=true`, `peekHeight=0`, `skipCollapsed=true`. | The full-player container is configured as a hideable bottom sheet with no collapsed peek state in this resource. |
+| `search_fragment_layout.xml` | Root `ConstraintLayout`; a `ComposeView`; a `Barrier` referencing `filter_compose`; a `RelativeLayout` constrained below the barrier. | The search surface mixes Compose and classic Views, with results/content positioned relative to a filter region. |
+| `funkis_home.xml` | `CoordinatorLayout`; `AppBarLayout`; `CollapsingToolbarLayout`; header `RelativeLayout`; horizontal `LinearLayout` with 48dp minimum height; content `FrameLayout` using a Coordinator behavior. | Home has a coordinated/collapsing header and a distinct content container. |
+| `layout_queue_sheet_content.xml` | Custom `QueueInteractionLayout`; vertical `LinearLayout`; header and constrained control area; `RecyclerView` plus `ComposeView` in the scrolling content region. | Queue presentation is a dedicated interaction sheet rather than only an inline list. |
+| `layout_queue_controls.xml` | Custom `QueueControlsLayout`; shadow container; session-modifier container; edit-mode bar initially `gone`; anchored floating `FrameLayout`. | Queue controls distinguish normal session modifiers from a separate edit-mode surface. |
+| `playlist_root.xml` | Root `FrameLayout` containing another full-size `FrameLayout`. | Playlist content is hosted in a replaceable/container structure; detailed composition is elsewhere. |
+| `playlist_header_layout.xml` | `CoordinatorLayout`; full-screen `ConstraintLayout` with a full-size `ComposeView`; anchored floating `FrameLayout`. | Playlist header uses Compose inside a coordinated page and includes an anchored floating surface. |
+| `playlist_card.xml` | `FrameLayout` containing custom `ArtworkView`. | Playlist cards use a dedicated artwork component. |
+| `track_info_nowplaying_view.xml` | Constraint row with title/subtitle text and queued, enhanced, content-restriction, loading, and speed badge components. | Now Playing track metadata can expose state/restriction badges as well as title and secondary text. |
+| `screen_track_list.xml` | `ConstraintLayout` with `ViewFlipper`, track-list view, loading indicator, artwork-like image and expandable `SeeMoreTextView`. | A track-list surface contains loading and alternate child states. |
+| `settings_page.xml` | `ConstraintLayout` with `RecyclerView` and a full-size overlay `FrameLayout`. | Settings page is list-based with an overlay host. |
+| `fragment_podcast_find.xml` | `ConstraintLayout` with header `FrameLayout`, `RecyclerView`, and initially hidden overlay `FrameLayout`. | Podcast discovery uses a list with a separate overlay/loading/empty-state host. |
+| `main_bottom_sheet_layout.xml` | `CoordinatorLayout`; draggable/hideable Material bottom sheet; drag-handle view; content frame; overlay `ComposeView` and anchored coordinator child. | Shared modal surfaces use a coordinated bottom sheet with Compose overlays. |
+
+## 3. Search result and content families
+
+The resource filename inventory includes dedicated row or complex-row layouts for tracks, albums, artists, playlists, profiles, episodes, shows, audiobooks, concerts, and action-bar search. The album complex-row layout, for example, includes an artwork view, play indicator, multiple one-line text slots, optional action-bar search affordance, and locked/content-restriction badges.
+
+There are also artist collection/header/facts/event resources, episode and podcast settings/discovery resources, and profile-edit/login/browser/checkout surfaces. Their presence indicates UI resource support, but does not by itself establish that a screen is reachable or enabled in the supplied modified APK.
+
+No layout filename containing `lyrics` was found under the inspected `res/layout*/` paths. This is not proof that lyrics are absent: a screen could be built in Compose, created dynamically, or use a differently named resource.
+
+The filename token `radio` appears in 71 layout paths, but this set includes generic Android radio-button and generated radio-row/column templates. That count is not evidence of a live music-radio product feature.
+
+## 4. Spotify REA comparison
+
+Spotify REA's inspected `MainActivity` currently builds its Home, Search, Library, mini-player, full-player, settings, and queue surfaces programmatically with native Android Views. It already has local queue selection, drag reordering, remove, previous/next, playlist management, local-library filtering, MusicBrainz catalog search/details, Now Playing metadata/artwork, and playback controls.
+
+Concrete differences to track:
+
+- **Wide/duo Now Playing:** the APK includes a separate 50/50 width-constrained layout resource. REA's current full player is a single vertical `ScrollView` containing one vertical Now Playing panel followed by queue header and inline queue panel. A responsive two-pane player is a genuine layout gap for sufficiently wide displays; the target breakpoint and device behavior still need validation.
+- **Mini-player composition:** the APK's `MotionLayout` mini-player has deferred controls, carousel region, artwork, optional video surface, and progress line. REA currently has a compact row with artwork, title/artist/album, play/pause, and queue entry. Motion transitions and richer carousel/video surfaces are not implemented in REA.
+- **Queue surface:** the APK's queue XML describes a dedicated interaction sheet with RecyclerView/Compose content, session modifiers, and a distinct edit-mode bar. REA's queue is a functional inline list inside its full-player ScrollView, with track selection, reorder, and remove. A dedicated sheet/edit mode is a meaningful UI candidate, but no functionality should be marked complete from the XML alone.
+- **Search breadth:** APK resources include many media entity row templates (including episodes/shows/audiobooks/events). REA's independent discovery path currently focuses on local music and MusicBrainz music catalog entities. Additional media types require authorized metadata and playable-source providers.
+- **Artist/album/playlist layout composition:** APK uses dedicated artwork/facts/Compose structures. REA already has independent artist/album catalog details and playlist pages, but does not replicate Spotify-specific badges, artwork components, or UI styling.
+
+## 5. Clean-room implementation priorities
+
+1. Consider an adaptive two-pane Now Playing layout only when the available window width justifies it; keep the existing narrow-phone layout as the default.
+2. Evaluate a dedicated queue bottom sheet/edit mode using AndroidX/Material components already present in the project, preserving the service-owned Media3 queue as the single source of truth.
+3. Improve the mini-player's compact/expanded motion and progress affordance independently, without copying Spotify artwork, icons, fonts, or transition resources.
+4. Keep music discovery and any future radio/podcast/episode sources behind documented, authorized provider contracts.
+
+Do not copy Spotify's XML, compiled resources, artwork, fonts, icons, brands, private Compose code, or proprietary components. Use this analysis as behavioral and structural evidence only.

@@ -792,3 +792,10 @@ A fresh pass through the Smali event adapter `p/mxy0` identified structured even
 The native Oboe stream logger's `onOboeStreamOpened` path creates a structured event with Android API level, selected Oboe API label, hardware sample rate/format, output device type/name, and optional USB vendor/product identifiers. These fields are privacy-relevant; schema construction does not prove that a particular event was uploaded.
 
 REA deliberately does not reproduce this telemetry publisher. Its new Media3 underrun snapshot remains in memory and is delivered only to the app's diagnostics panel; no media URL, playback ID, device name, or USB identifier is added to that path.
+
+
+## Spotify APK compiled UI layout analysis — 2026-12-22
+
+The previously supplied `Spotify_UI_Resources.zip` was reopened from the Library and its compiled binary AXML decoded for selected layouts. The new `docs/research/spotify-ui-layout-analysis.md` records the structures and limits. Key confirmed structures: `activity_now_playing_duo.xml` has two 50%-width-constrained panes; `now_playing_bar.xml` is a MotionLayout with artwork, an initially hidden 16:9 video surface, CarouselView, deferred view stubs and progress line; queue sheet/control layouts separate the scrolling queue, session modifiers and hidden edit-mode bar; Search and Home mix traditional Android Views with Compose. The inventory also contains many search entity rows and podcast/episode/profile/login/browser/checkout resources.
+
+REA currently uses programmatic Android Views: its full player is a vertical ScrollView with a vertical Now Playing panel and inline queue list; its mini-player is a compact one-row control with artwork, metadata, play/pause and queue. Candidate UI gaps are an adaptive two-pane player for wide windows, a dedicated queue sheet/edit mode, and richer mini-player transitions. These are recorded as candidates, not implemented claims. Filename counts do not prove feature reachability: 71 filenames containing `radio` include generic radio-button layouts; no `lyrics`-named layout was found, which does not prove lyrics are absent from Compose or dynamic UI.
