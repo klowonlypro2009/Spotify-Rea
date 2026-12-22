@@ -123,6 +123,7 @@ class CrossfadeTransitionMachineTest {
 
         assertEquals(
             listOf(
+                CrossfadeTransitionMachine.Command.SeekIncoming(id, 0L),
                 CrossfadeTransitionMachine.Command.StartIncoming(id),
                 CrossfadeTransitionMachine.Command.SetGains(
                     transitionId = id,
@@ -134,6 +135,58 @@ class CrossfadeTransitionMachineTest {
             machine.onPosition(16_000L, 10L)
         )
         assertEquals(CrossfadeTransitionMachine.Phase.FADING, machine.snapshot.phase)
+    }
+
+
+    @Test
+    fun lateIncomingReadinessSeeksToTheElapsedOverlapOffset() {
+        val machine = CrossfadeTransitionMachine()
+        val prepare = machine.arm(
+            request = request(),
+            queueRevision = 10L,
+            currentMediaId = "current-track",
+            nextMediaId = "next-track"
+        ).single() as CrossfadeTransitionMachine.Command.PrepareIncoming
+        assertTrue(machine.onIncomingPrepared(prepare.transitionId, "next-track", 10L))
+
+        val gains = CrossfadeGainPolicy.at(0.5f)
+        assertEquals(
+            listOf(
+                CrossfadeTransitionMachine.Command.SeekIncoming(prepare.transitionId, 2_000L),
+                CrossfadeTransitionMachine.Command.StartIncoming(prepare.transitionId),
+                CrossfadeTransitionMachine.Command.SetGains(
+                    transitionId = prepare.transitionId,
+                    outgoing = gains.outgoing,
+                    incoming = gains.incoming,
+                    progress = 0.5f
+                )
+            ),
+            machine.onPosition(18_000L, 10L)
+        )
+        assertEquals(0.5f, machine.snapshot.progress)
+    }
+
+    @Test
+    fun incomingSourceReadyAfterWindowEndsIsCancelledNotInstantlyPromoted() {
+        val machine = CrossfadeTransitionMachine()
+        val prepare = machine.arm(
+            request = request(),
+            queueRevision = 10L,
+            currentMediaId = "current-track",
+            nextMediaId = "next-track"
+        ).single() as CrossfadeTransitionMachine.Command.PrepareIncoming
+        assertTrue(machine.onIncomingPrepared(prepare.transitionId, "next-track", 10L))
+
+        assertEquals(
+            listOf(
+                CrossfadeTransitionMachine.Command.CancelIncoming(
+                    prepare.transitionId,
+                    "next-track"
+                )
+            ),
+            machine.onPosition(20_000L, 10L)
+        )
+        assertEquals(CrossfadeTransitionMachine.Phase.IDLE, machine.snapshot.phase)
     }
 
     @Test
