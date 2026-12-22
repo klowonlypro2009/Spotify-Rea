@@ -355,6 +355,18 @@ The inspected player command model defines a typed timer choice:
 - The Esperanto request is a oneof-like `timerType_`/case with fields for clear (3), duration (4), and end-of-track (5). The duration case wraps `google.protobuf.Duration`.
 - A separate player sleep-timer state model has `None`, `Timestamp(timestamp: long)`, and `EndOfTrack` variants.
 
+### SleepTimerControllerDaemon: separate lifecycle controller
+
+A further dependency-injection trace finds a separately registered daemon named `SleepTimerControllerDaemon` in the application composition path (`p/bdt` -> `p/h5w1.o`). Its factory creates controller `p/cve1` with two lifecycle-observer registries, a Flowable/event bridge, a feature-command dispatcher, and two RxJava schedulers.
+
+The controller:
+- Subscribes to an event Flowable held by its shared event bridge and registers itself with both observer registries.
+- Cancels any previous coroutine job before installing its new subscription.
+- On shutdown, cancels that coroutine job, clears the stored subscription, stops both observer registries, and disposes its tracked RxJava subscriptions.
+- Handles three singleton event variants plus a separate `vwe1` event class. One event path dispatches a `Pause` feature command identified as `SleepTimerController`; the `vwe1` path wraps a feature pause in a 30,000 ms delayed RxJava sequence and updates a timer/scheduler adapter before and after the delay. Another event cancels the tracked disposable group; one event is a no-op.
+
+This is evidence of a real lifecycle-managed controller associated with sleep-timer functionality, separate from the player `SetSleepTimer` command and `PlayerState.sleepTimer` model. However, the event classes are obfuscated and the inspected callsites do not establish their user-facing meanings, so the 30-second sequence must not be described as the actual playback sleep-timer countdown or track-stop mechanism. The server/player timer enforcement path remains unresolved.
+
 This confirms the command/state shapes for clear, duration and end-of-current-track. It does not alone establish the UI presets, enforcement clock, fade-out semantics, or the exact action on expiration.
 
 The request and state paths were traced further in the Smali bridge:
