@@ -189,3 +189,10 @@ A symbol-level cross-check was performed against the extracted native ELF librar
 ### Recovery-path qualification after native ELF inspection
 
 The APK's liborbit native binary includes AudioTrackPlayer diagnostics for current-track restart after errors, next-track advance after errors, timeout/format-negotiation pause, and underrun prebuffer increase plus playback restart. It also contains audio_output_underrun/audio_output_recovered and decode/data/decompressor error telemetry keys. Therefore the Java/Smali PlayerError notification path is not the whole recovery story: native recovery-oriented paths are indicated, but exact predicates/retry behavior and runtime success remain unresolved. Do not claim the APK has no recovery; the native path has not been reconstructed.
+
+
+### Native branch-level transition and recovery confirmation
+
+Native disassembly now confirms the liborbit getAudioTransition logs are in a branch selector that checks per-item flags on current/next tracks and crossfade-setting/track-length-related values, with fade-API crossfade, gapless and configured-crossfade outcomes. A separate native branch checks beatmatchability-related floating-point values and enters a low-beatmatchability fallback-transition path. Another AudioTrackPlayer error handler contains separate timeout/format-negotiation pause branches and a helper-gated choice between restarting the current track and playing the next track. Exact field meanings, helper predicates, retry limits/backoff and runtime branch execution remain unresolved. This supersedes a string-only reading: native control-flow branches are present, but the full algorithm is not reconstructed.
+
+**Latest research/CI checkpoint:** all 15 Smali archives revalidated; the native library cross-check and Automix/error branch audits are recorded in the main report. CI run #363 passed on commit 2900363e90dea9d9f53f0318c110e2469894923b. PR #17 remains open/draft/unmerged. Subsequent documentation updates require their own CI run.
