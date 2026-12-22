@@ -83,3 +83,10 @@ The current branch's Media3PlaybackEngine has a terminal-error latch, not an app
 This is a source-level statement about Spotify REA's current branch. It does not imply Media3 never performs internal load retries: the configured LoadErrorHandlingPolicy and the pinned library's effective defaults still need separate inspection. Endpoint failover, Media3 load retry, engine recovery, and UI/application recovery remain distinct layers.
 
 **Current implementation gap:** transient errors become a stable terminal Failed state until a new media item is selected or Stop is issued. There is no automatic retry or user-facing retry action established by this audit. Keep the current behavior rather than adding speculative retries until error taxonomy, cancellation, stale-session protection, and service/UI ownership are specified and tested.
+
+
+## 9. Qualification from Spotify APK native-binary inspection (2026-12-23)
+
+The modified Spotify APK's liborbit-jni-spotify.so contains native AudioTrackPlayer/AudioRenderer diagnostics for restarting the current track after an error, advancing to the next track after an error, pausing after a timeout or audio-format negotiation failure, and increasing prebuffer/requesting a playback restart after an audio underrun. It also contains audio_output_underrun/audio_output_recovered and audio decode/data/decompressor error telemetry keys.
+
+This means the earlier client-side PlayerError/notification trace must not be read as proof that the overall Spotify player has no recovery behavior. The Java/Smali paths establish error reporting, classification and selected feature handling; the native binary indicates additional recovery-oriented branches. Exact native predicates, retry counts, delays, source reload semantics, queue advancement conditions and successful runtime behavior remain unverified. The correct conclusion is **native recovery mechanisms are indicated but not reconstructed**, not “no recovery exists.” This APK observation is separate from Spotify REA's current Media3 engine behavior.
