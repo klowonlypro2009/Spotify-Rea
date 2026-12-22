@@ -753,6 +753,8 @@ The module is included in Gradle settings and Android CI. Do not claim online st
 
 Static Smali inspection of the supplied Spotify 9.2.8.2987 specimen identified a Java AudioTrack output path, an Oboe renderer path, track/session listeners, underrun bookkeeping, and an AudioEffectsListener that opens/closes Android external audio-effect control sessions as playback starts/pauses and when an opened track is destroyed.
 
+The listener registration path is now traced through the supplied archives: the provider code constructs AudioEffectsListener, and the playback coordinator registers it with AudioRenderer. Both AudioTrackAdapterImpl and OboeRenderer implement the shared AudioTrackAdapter interface. The native driver also exposes a 512-frame normal start gate, Android underrun counter handling, 200 ms/1000 ms volume ducking ramps toward a 0.25 floor in 50 ms steps, and explicit flush/destroy callbacks. These are static observations, not device-performance measurements.
+
 A clean-room equivalent Android integration was added to the existing feature branch:
 
 - Added `AudioEffectSessionPolicy` in `:core:playback`. It emits OPEN/CLOSE actions only for a positive session ID while playback is active, closes the old session before replacing it, ignores duplicate events, and closes idempotently during teardown.
