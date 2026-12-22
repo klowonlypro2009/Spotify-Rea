@@ -706,3 +706,5 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Added a Robolectric regression test that confirms delegate promotion emits exactly one logical `onMediaItemTransition` for the incoming media ID. Existing PlaybackService metadata/Sleep Timer listeners can remain on the logical session player; coordinator must not duplicate the callback. End-to-end service timer behavior still needs integration testing.
 
 - Queue command interception uses a re-entrancy guard because Media3 implements Replace Media Items using add/remove hooks. One public replacement now emits one queue invalidation callback; a Robolectric regression test verifies it.
+
+- Fallback detail: `CrossfadeExoPlayerPair` installs its own logical-volume setter so MediaSession volume commands update master volume even before the optional command interceptor is attached. Once attached, interceptor `onVolumeRequested` takes precedence. Both paths keep physical volumes at master × source gain and logical volume equal to the user's master setting.
