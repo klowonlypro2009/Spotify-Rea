@@ -237,82 +237,99 @@ class MainActivity : Activity() {
             addView(homeContent)
         }
 
-        val homeHeader = LinearLayout(this).apply {
+        // Orpheon-inspired compact top strip: app mark, category filters and one overflow action.
+        val homeTopScroller = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        val homeTopStrip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(10))
+            setPadding(0, 0, 0, dp(8))
         }
         val brandMark = TextView(this).apply {
             text = "♫"
-            textSize = 22f
+            textSize = 21f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(Color.rgb(30, 215, 96), Color.rgb(8, 100, 66))
             ).apply { shape = GradientDrawable.OVAL }
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
             contentDescription = "Spotify REA"
         }
-        homeHeader.addView(brandMark)
-        homeHeader.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        homeHeader.addView(smallIconButton("+", "Import or add music") {
-            AlertDialog.Builder(this@MainActivity)
-                .setItems(arrayOf("Add to queue", "Import to library", "Create playlist")) { _, which ->
-                    when (which) {
-                        0 -> openAudioPicker(REQUEST_OPEN_AUDIO)
-                        1 -> openAudioPicker(REQUEST_IMPORT_LIBRARY)
-                        2 -> showCreatePlaylistDialog()
-                    }
-                }.show()
+        homeTopStrip.addView(brandMark, LinearLayout.LayoutParams(dp(40), dp(40)))
+        homeTopStrip.addView(View(this).apply {
+            setBackgroundColor(Color.rgb(75, 75, 75))
+        }, LinearLayout.LayoutParams(dp(1), dp(22)).apply {
+            marginStart = dp(8)
+            marginEnd = dp(8)
         })
-        homeHeader.addView(smallIconButton("⋮", "More options") {
-            AlertDialog.Builder(this@MainActivity)
-                .setItems(arrayOf("Import music", "Create playlist", "Save current queue", "Settings")) { _, which ->
-                    when (which) {
-                        0 -> openAudioPicker(REQUEST_IMPORT_LIBRARY)
-                        1 -> showCreatePlaylistDialog()
-                        2 -> saveCurrentQueueToPlaylist()
-                        3 -> Toast.makeText(this@MainActivity, "Settings are coming next", Toast.LENGTH_SHORT).show()
-                    }
-                }.show()
-        })
-        homeContent.addView(homeHeader)
 
-        val categoryScroller = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-        }
-        val categories = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        listOf("All", "Music", "Playlists").forEachIndexed { index, label ->
+        var selectedHomeCategory = "All"
+        val homeCategoryChips = mutableListOf<TextView>()
+        fun addHomeCategoryChip(label: String, action: () -> Unit) {
             val chip = TextView(this).apply {
                 text = label
-                textSize = 13f
+                textSize = 12f
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
-                setTextColor(if (index == 0) Color.BLACK else Color.WHITE)
-                background = roundedBackground(
-                    if (index == 0) Color.rgb(30, 215, 96) else Color.rgb(42, 42, 42),
-                    dp(22)
-                )
-                setPadding(dp(17), dp(9), dp(17), dp(9))
+                setPadding(dp(12), dp(8), dp(12), dp(8))
                 setOnClickListener {
-                    when (label) {
-                        "Playlists" -> openLibraryMode("Playlists")
-                        "Music" -> openLibraryMode("By me")
-                        else -> showPage("home")
+                    selectedHomeCategory = label
+                    homeCategoryChips.forEach { item ->
+                        val selected = item.text == selectedHomeCategory
+                        item.setTextColor(if (selected) Color.BLACK else Color.WHITE)
+                        item.background = roundedBackground(
+                            if (selected) Color.rgb(30, 215, 96) else Color.rgb(42, 42, 42),
+                            dp(22)
+                        )
                     }
+                    action()
                 }
             }
-            val params = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, dp(38)
-            ).apply { marginEnd = dp(8) }
-            categories.addView(chip, params)
+            homeCategoryChips.add(chip)
+            val selected = label == selectedHomeCategory
+            chip.setTextColor(if (selected) Color.BLACK else Color.WHITE)
+            chip.background = roundedBackground(
+                if (selected) Color.rgb(30, 215, 96) else Color.rgb(42, 42, 42),
+                dp(22)
+            )
+            homeTopStrip.addView(chip, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(36)
+            ).apply { marginEnd = dp(6) })
         }
-        categoryScroller.addView(categories)
-        homeContent.addView(categoryScroller)
+        addHomeCategoryChip("All") { showPage("home") }
+        addHomeCategoryChip("Music") { openLibraryMode("By me") }
+        addHomeCategoryChip("Playlists") { openLibraryMode("Playlists") }
+
+        val homeOverflow = TextView(this).apply {
+            text = "⋮"
+            textSize = 23f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            contentDescription = "Home options"
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setItems(arrayOf(
+                        "Add to queue",
+                        "Import to library",
+                        "Create playlist",
+                        "Save current queue"
+                    )) { _, which ->
+                        when (which) {
+                            0 -> openAudioPicker(REQUEST_OPEN_AUDIO)
+                            1 -> openAudioPicker(REQUEST_IMPORT_LIBRARY)
+                            2 -> showCreatePlaylistDialog()
+                            3 -> saveCurrentQueueToPlaylist()
+                        }
+                    }.show()
+            }
+        }
+        homeTopStrip.addView(homeOverflow, LinearLayout.LayoutParams(dp(32), dp(40)))
+        homeTopScroller.addView(homeTopStrip)
+        homeContent.addView(homeTopScroller)
+
 
         homeRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         homeContent.addView(homeRows)

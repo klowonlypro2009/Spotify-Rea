@@ -244,3 +244,6 @@ The user supplied current Spotify REA screenshots of Home, Search and Library pl
 Read `docs/research/orpheon-ui-analysis.md` before the next UI iteration. Its screenshots-based review records the visual anatomy of Home, Search, Library, the system-bar safe-area defect, remaining differences, and the implementation order. Keep visual observation separate from the playback reverse-engineering findings in `docs/research/findings-index.md`.
 
 The latest capture showed the Home brand mark behind the status bar. The app targets API 36; the root view now applies status/navigation/display-cutout insets. This should move the content into the safe area and keep bottom navigation above the gesture-navigation handle. Re-check on the physical device; an automated APK build cannot verify runtime insets on the user's OEM skin.
+
+
+The latest screenshot correction also consolidates the Home brand mark and All/Music/Playlists categories into one horizontal top strip. Add/import/playlist/queue actions are in the strip's overflow menu. This follows the visual hierarchy documented in `docs/research/orpheon-ui-analysis.md` and saves one full row of vertical space.

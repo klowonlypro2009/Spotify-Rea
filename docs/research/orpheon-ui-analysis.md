@@ -60,8 +60,8 @@ Other remaining visual differences:
 
 ## Implementation order
 
-1. Apply system-bar and display-cutout insets to the root content so Home, Search, Library, and the bottom navigation stay inside the usable viewport.
-2. Rework Home's top strip so brand/avatar and category filters share one horizontal scroller without overlapping the status bar.
+1. [x] Apply system-bar and display-cutout insets to the root content so Home, Search, Library, and bottom navigation stay inside the usable viewport.
+2. [x] Rework Home's top strip so brand/avatar and category filters share one horizontal scroller, with add/import actions in one overflow menu.
 3. Keep Home's shelf height and typography compact; replace verbose empty cards with one concise action state per shelf.
 4. Keep Search browse cards and Library controls on their own independently scrollable pages.
 5. Validate screenshots on the user's phone in portrait and landscape before claiming pixel-level matching.
@@ -69,3 +69,11 @@ Other remaining visual differences:
 ## Independence
 
 Use these screenshots as visual references only. Implement original layouts and artwork; do not copy Orpheon proprietary source, resources, or media assets.
+
+
+## Follow-up implementation record
+
+- Root content now applies status-bar, navigation-bar and display-cutout insets. The Home brand mark should no longer sit under the status clock.
+- Home's brand mark and All/Music/Playlists filters now share one compact horizontal strip. The former separate toolbar/action row and category row have been consolidated.
+- Add-to-queue, import, create-playlist and save-queue actions remain available from the top-strip overflow menu.
+- This layout still needs a physical-device screenshot check, particularly on devices with gesture navigation and nonstandard status-bar heights.
