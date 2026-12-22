@@ -81,6 +81,29 @@ The earlier module inventory identifies an embedded LSPatch payload and a SpotXe
 
 Those strings indicate intended modification scope only. They do not prove that any individual hook is installed successfully or that the feature works at runtime. This report intentionally does not document or reproduce subscription, advertising, integrity, signature, or DRM bypass logic.
 
+
+### 5.5 Native playback and external audio-effect sessions
+
+The Smali export contains a native playback package with both an Android `AudioTrack` path and an Oboe renderer path. The evidence below is static; it does not establish which renderer is selected on every device or prove audible/runtime behavior.
+
+Observed in `com.spotify.playbacknative.AudioDriver` and related classes:
+
+- `AudioDriver` owns playback-driver state for sample rate, channel configuration, sample format, frame/byte sizing, buffer sizing, an audio-session ID, playback flags, and underrun tracking.
+- The Java output path constructs/uses Android `AudioTrack` and reads its audio-session ID. It dispatches track-created and track-destroyed events through `AudioRenderer`.
+- The driver tracks underruns, including Android's `AudioTrack.getUnderrunCount()`, and has explicit underrun-state handling/callbacks. This shows diagnostic handling exists; it does not demonstrate a measured underrun rate or prove that interruptions are eliminated.
+- `AudioTrackAdapterImpl` wraps the platform track and exposes its session ID and routed output-device information. It also registers/removes route-change observation.
+- `AudioRenderer` maintains listener dispatch for track-created/track-destroyed events and an atomic session-ID value.
+- `OboeRenderer` maintains its own session ID, playback state, routed-device information, and track-created state. Its Smali also dispatches create/destroy events and handles session-ID changes. Therefore the inspected code contains more than one output implementation; do not assume every device uses the Java AudioTrack route.
+
+Observed in `com.spotify.playbacknative.AudioEffectsListener`:
+
+- A concurrent map tracks positive session IDs. Track creation records a session as not yet published.
+- The listener receives pause-state callbacks. A transition into active/unpaused playback sends Android's `OPEN_AUDIO_EFFECT_CONTROL_SESSION` broadcast; a pause sends `CLOSE_AUDIO_EFFECT_CONTROL_SESSION`. The per-session state is updated to avoid duplicate transitions.
+- The open broadcast includes package name, music content type, and audio-session ID. The close broadcast includes package name and audio-session ID.
+- Track destruction removes the session entry and sends close only when that session had previously been opened.
+
+These call paths establish intent to notify compatible Android audio-effect controllers about the active playback session. They do not establish that a compatible effect app is installed, receives the broadcast, changes audio, or is safe. They also do not prove that the app's own equalizer is implemented by this listener.
+
 ## 6. Security and provenance cautions
 
 - The APK is a modified third-party package, not a clean official Spotify build.
@@ -91,7 +114,7 @@ Those strings indicate intended modification scope only. They do not prove that 
 
 ## 7. Clean-room implementation mapping for Spotify REA
 
-Spotify REA remains an independent local Android music player. The current project already has a service-owned Media3 player, queue and session restoration, a local library, playlists, search, artist/album catalog pages, Now Playing, sleep timer, playback speed, skip-silence, equalizer, playback diagnostics, and optional next-item preloading.
+Spotify REA remains an independent local Android music player. The current project already has a service-owned Media3 player, queue and session restoration, a local library, playlists, search, artist/album catalog pages, Now Playing, sleep timer, playback speed, skip-silence, equalizer, playback diagnostics, and optional next-item preloading. It now also has a clean-room Android audio-effect session lifecycle policy wired to Media3's audio-session-ID and active-playback callbacks; the service publishes standard open/close control-session broadcasts, while its own PCM equalizer remains a separate in-process path.
 
 The APK resource and class inventory can guide further **behavioral research** and UI completeness checks. It does not supply reusable Spotify implementation code. Any new capability must be designed independently with Android/Media3 APIs and legal, authorized media sources.
 
@@ -106,7 +129,8 @@ No feature should be marked complete from a resource name, DEX string, or decomp
 
 ## 8. Remaining investigation
 
-- Trace selected playback/audio classes in the supplied DEX/Smali archives and record exact evidence without exporting proprietary implementation code.
+- Continue tracing selected playback/audio classes in the supplied DEX/Smali archives and record exact evidence without exporting proprietary implementation code.
+- Validate the new external audio-effect lifecycle on physical Android devices and complete Android Gradle CI before treating the service integration as verified.
 - Reconcile native-library inventory scope (12 versus 13 entries).
 - Identify which screen families are materially missing from Spotify REA before proposing UI changes.
 - Keep static observations separate from runtime validation.
