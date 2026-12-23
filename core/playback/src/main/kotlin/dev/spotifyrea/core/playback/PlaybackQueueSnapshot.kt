@@ -30,7 +30,7 @@ class PlaybackQueueSnapshot(
     items: List<QueueItemSnapshot>,
     val currentIndex: Int
 ) {
-    val items: List<QueueItemSnapshot> = items.toList()
+    val items: List<QueueItemSnapshot> = java.util.Collections.unmodifiableList(ArrayList(items))
 
     init {
         require(this.items.indices.all { this.items[it].index == it }) {
