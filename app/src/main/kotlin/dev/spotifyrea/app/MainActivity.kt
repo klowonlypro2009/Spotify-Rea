@@ -1899,9 +1899,11 @@ class MainActivity : Activity() {
             .create()
         dialog.setOnShowListener {
             if (result.type == AppleMusicEntityType.ALBUM) {
-                dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener { button ->
-                    button.isEnabled = false
-                    button.text = "Loading…"
+                val tracklistButton = dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
+                    ?: return@setOnShowListener
+                tracklistButton.setOnClickListener {
+                    tracklistButton.isEnabled = false
+                    tracklistButton.text = "Loading…"
                     val requestId = ++catalogDetailRequestId
                     catalogExecutor.execute {
                         val loaded = runCatching {
@@ -1944,8 +1946,8 @@ class MainActivity : Activity() {
                                         (error.message ?: "Could not load the album tracklist.")
                                 )
                             }
-                            button.isEnabled = true
-                            button.text = "Reload tracklist"
+                            tracklistButton.isEnabled = true
+                            tracklistButton.text = "Reload tracklist"
                         }
                     }
                 }
