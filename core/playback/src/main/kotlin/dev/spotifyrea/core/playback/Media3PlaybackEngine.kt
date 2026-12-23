@@ -170,6 +170,74 @@ class Media3PlaybackEngine(
         publishPlayerState()
     }
 
+    /**
+     * Replaces the playback queue and optionally starts at [startIndex].
+     * The Media3 player remains the single source of truth for queue state.
+     */
+    fun setQueue(
+        mediaItems: List<MediaItem>,
+        startIndex: Int = 0,
+        startPositionMs: Long = 0L,
+        autoPlay: Boolean = true
+    ) {
+        checkActive()
+        require(startPositionMs >= 0L) { "startPositionMs must not be negative" }
+        require(
+            if (mediaItems.isEmpty()) startIndex == 0
+            else startIndex in mediaItems.indices
+        ) { "startIndex must identify an item in the queue, or be zero for an empty queue" }
+
+        terminalFailure = null
+        if (mediaItems.isEmpty()) {
+            player.stop()
+            player.clearMediaItems()
+            publish(PlaybackState.Idle)
+            return
+        }
+
+        player.setMediaItems(mediaItems, startIndex, startPositionMs)
+        player.playWhenReady = autoPlay
+        player.prepare()
+        publishPlayerState()
+    }
+
+    /** Appends one or more items without replacing the current queue. */
+    fun addToQueue(mediaItems: List<MediaItem>) {
+        checkActive()
+        if (mediaItems.isEmpty()) return
+        player.addMediaItems(mediaItems)
+    }
+
+    /** Removes an item by its current queue index. */
+    fun removeQueueItem(index: Int) {
+        checkActive()
+        require(QueueEditPolicy.canRemove(index, player.mediaItemCount)) {
+            "Queue index $index is outside the current queue"
+        }
+        player.removeMediaItem(index)
+    }
+
+    /** Moves an item to another existing queue index; invalid/no-op moves return false. */
+    fun moveQueueItem(fromIndex: Int, targetIndex: Int): Boolean {
+        checkActive()
+        val destination = QueueEditPolicy.dropTarget(
+            fromIndex = fromIndex,
+            targetIndex = targetIndex,
+            itemCount = player.mediaItemCount
+        ) ?: return false
+        player.moveMediaItem(fromIndex, destination)
+        return true
+    }
+
+    /** Returns a display-safe snapshot of the current queue size and playhead index. */
+    fun queueSummary(): QueueSummary {
+        checkActive()
+        return QueueSummary.fromPlayerState(
+            itemCount = player.mediaItemCount,
+            currentIndex = player.currentMediaItemIndex
+        )
+    }
+
     fun play() {
         checkActive()
         player.play()
