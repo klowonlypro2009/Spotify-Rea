@@ -108,6 +108,16 @@ The playback module now has an explicit, opt-in feature host:
 
 This is lifecycle plumbing only; it does not imply that any optional capability is implemented or enabled by default. Feature factories and their resources remain first-party Spotify REA code.
 
+The engine also exposes an app-facing queue API backed directly by Media3:
+
+- `setQueue` replaces the queue, validates the requested start index and position, and supports an explicit empty-queue reset.
+- `addToQueue` appends items without disturbing the current queue.
+- `removeQueueItem` validates the requested index before removal.
+- `moveQueueItem` uses `QueueEditPolicy` to reject invalid and no-op moves.
+- `queueSummary` returns a display-safe item count and current index through `QueueSummary`.
+
+Queue edits are applied to the player rather than mirrored in a second mutable list, avoiding divergence between UI state and Media3's timeline.
+
 ## 8. Open questions
 
 - Exact sequencing and concurrency guarantees for all task types need a targeted re-check before implementation.
