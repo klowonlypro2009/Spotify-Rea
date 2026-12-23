@@ -100,7 +100,7 @@ class FeatureRegistry {
             }
         } catch (failure: Throwable) {
             val rollbackTargets = synchronized(lock) {
-                initializedFeatures.asReversed().also {
+                initializedFeatures.asReversed().toList().also {
                     initializedFeatures.clear()
                 }
             }
@@ -126,7 +126,7 @@ class FeatureRegistry {
                 "Cannot shut down registry from state $state"
             }
             state = State.STOPPING
-            initializedFeatures.asReversed().also {
+            initializedFeatures.asReversed().toList().also {
                 initializedFeatures.clear()
             }
         }
