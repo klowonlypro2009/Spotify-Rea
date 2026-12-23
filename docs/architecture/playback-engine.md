@@ -121,6 +121,16 @@ The engine also exposes an app-facing queue API backed directly by Media3:
 
 Queue edits are applied to the player rather than mirrored in a second mutable list, avoiding divergence between UI state and Media3's timeline.
 
+### MediaSession ownership and UI synchronization
+
+- `PlaybackService` owns the `Media3PlaybackEngine` and supplies its `sessionPlayer` to `MediaSession`; the Activity connects through a `MediaController` and never owns a second player.
+- The service's player event listener persists queue URI order, current index, position, repeat mode, play intent, and the Smart Shuffle traversal. Snapshot writes are also performed periodically and during service teardown.
+- Playback resumption remaps saved queue indexes after unavailable document URIs are filtered, preserving the current position and valid shuffle traversal when possible.
+- The Activity now renders player chrome and queue controls from the consolidated Media3 `onEvents` callback. Track presentation remains tied to item-transition and metadata callbacks, so system media controls and app-side queue edits converge on the same controller state.
+- Queue snapshots defensively copy their input and expose an unmodifiable list. This prevents both mutation through the original list and mutation through a cast of the exposed read-only Kotlin list.
+- The queue UI continues to use MediaController's live playlist as its source of truth; drag, move, remove, and select operations are issued to that controller and reflected back through Media3 events.
+
+
 ## 8. Open questions
 
 - Exact sequencing and concurrency guarantees for all task types need a targeted re-check before implementation.
