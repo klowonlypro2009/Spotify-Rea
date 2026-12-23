@@ -28,20 +28,11 @@ import androidx.media3.exoplayer.source.ShuffleOrder
 class Media3PlaybackEngine(context: Context) : AutoCloseable {
 
     @OptIn(UnstableApi::class)
-    private val player: ExoPlayer =
-        ExoPlayer.Builder(
-            context.applicationContext,
-            EqualizerRenderersFactory(context.applicationContext)
-        )
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .build(),
-                true
-            )
-            .setHandleAudioBecomingNoisy(true)
-            .build()
+    val crossfadePair: CrossfadeExoPlayerPair = CrossfadeExoPlayerPair(context.applicationContext)
+
+    /** Current concrete foreground player; it changes when the pair promotes its incoming source. */
+    private val player: ExoPlayer
+        get() = crossfadePair.activePlayer
 
     /**
      * Player interface used by MediaSession. The service remains the owner
@@ -50,7 +41,7 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
     val sessionPlayer: Player
         get() {
             checkActive()
-            return player
+            return crossfadePair.sessionPlayer
         }
 
     @UnstableApi
@@ -155,8 +146,9 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
     }
 
     init {
-        player.addListener(playerListener)
-        player.addAnalyticsListener(analyticsListener)
+        crossfadePair.sessionPlayer.addListener(playerListener)
+        crossfadePair.activePlayer.addAnalyticsListener(analyticsListener)
+        crossfadePair.standbyPlayer.addAnalyticsListener(analyticsListener)
     }
 
     fun setListener(newListener: PlaybackStateListener?) {
@@ -309,9 +301,10 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
         if (released) return
 
         released = true
-        player.removeListener(playerListener)
-        player.removeAnalyticsListener(analyticsListener)
-        player.release()
+        crossfadePair.sessionPlayer.removeListener(playerListener)
+        crossfadePair.activePlayer.removeAnalyticsListener(analyticsListener)
+        crossfadePair.standbyPlayer.removeAnalyticsListener(analyticsListener)
+        crossfadePair.close()
         listener = null
         state = PlaybackState.Idle
     }
