@@ -15,6 +15,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.ShuffleOrder
+import dev.spotifyrea.core.playback.spotxero.PlaybackFeatureHost
 
 /**
  * Small Media3 adapter for the first playback-core milestone.
@@ -24,7 +25,10 @@ import androidx.media3.exoplayer.source.ShuffleOrder
  * main looper by default). PlaybackService owns this engine and exposes the
  * Player interface to MediaSession for background playback.
  */
-class Media3PlaybackEngine(context: Context) : AutoCloseable {
+class Media3PlaybackEngine(
+    context: Context,
+    private val featureHost: PlaybackFeatureHost? = null
+) : AutoCloseable {
 
     @OptIn(UnstableApi::class)
     private val player: ExoPlayer =
@@ -66,6 +70,18 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
                 .build()
         }
     }
+
+    private val diagnosticsFeature =
+        dev.spotifyrea.core.playback.spotxero.PlaybackDiagnosticsFeature(player)
+    private val activeFeatureHost = featureHost ?: dev.spotifyrea.core.playback.spotxero.PlaybackFeatureHost(
+        dev.spotifyrea.core.playback.spotxero.PlaybackFeatureResolver().apply {
+            register(diagnosticsFeature.id) { diagnosticsFeature }
+        },
+        listOf(diagnosticsFeature.id)
+    )
+
+    /** Returns process-local counters without retaining track metadata or URIs. */
+    fun diagnosticsSnapshot() = diagnosticsFeature.snapshot()
 
     private var listener: PlaybackStateListener? = null
     private var terminalFailure: PlaybackState.Failed? = null
@@ -137,6 +153,18 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
 
     init {
         player.addListener(playerListener)
+        try {
+            activeFeatureHost.start()
+        } catch (failure: Throwable) {
+            player.removeListener(playerListener)
+            try {
+                player.release()
+            } catch (releaseFailure: Throwable) {
+                failure.addSuppressed(releaseFailure)
+            }
+            released = true
+            throw failure
+        }
     }
 
     fun setListener(newListener: PlaybackStateListener?) {
@@ -152,6 +180,115 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
         player.playWhenReady = autoPlay
         player.prepare()
         publishPlayerState()
+    }
+
+    /**
+     * Replaces the playback queue and optionally starts at [startIndex].
+     * The Media3 player remains the single source of truth for queue state.
+     */
+    fun setQueue(
+        mediaItems: List<MediaItem>,
+        startIndex: Int = 0,
+        startPositionMs: Long = 0L,
+        autoPlay: Boolean = true
+    ) {
+        checkActive()
+        require(startPositionMs >= 0L) { "startPositionMs must not be negative" }
+        require(
+            if (mediaItems.isEmpty()) startIndex == 0
+            else startIndex in mediaItems.indices
+        ) { "startIndex must identify an item in the queue, or be zero for an empty queue" }
+
+        terminalFailure = null
+        if (mediaItems.isEmpty()) {
+            player.stop()
+            player.clearMediaItems()
+            publish(PlaybackState.Idle)
+            return
+        }
+
+        player.setMediaItems(mediaItems, startIndex, startPositionMs)
+        player.playWhenReady = autoPlay
+        player.prepare()
+        publishPlayerState()
+    }
+
+    /** Appends one or more items without replacing the current queue. */
+    fun addToQueue(mediaItems: List<MediaItem>) {
+        checkActive()
+        if (mediaItems.isEmpty()) return
+        player.addMediaItems(mediaItems)
+    }
+
+    /** Removes an item by its current queue index. */
+    fun removeQueueItem(index: Int) {
+        checkActive()
+        require(QueueEditPolicy.canRemove(index, player.mediaItemCount)) {
+            "Queue index $index is outside the current queue"
+        }
+        player.removeMediaItem(index)
+    }
+
+    /** Moves an item to another existing queue index; invalid/no-op moves return false. */
+    fun moveQueueItem(fromIndex: Int, targetIndex: Int): Boolean {
+        checkActive()
+        val destination = QueueEditPolicy.dropTarget(
+            fromIndex = fromIndex,
+            targetIndex = targetIndex,
+            itemCount = player.mediaItemCount
+        ) ?: return false
+        player.moveMediaItem(fromIndex, destination)
+        return true
+    }
+
+    /** Returns a display-safe snapshot of the current queue size and playhead index. */
+    fun queueSummary(): QueueSummary {
+        checkActive()
+        return QueueSummary.fromPlayerState(
+            itemCount = player.mediaItemCount,
+            currentIndex = player.currentMediaItemIndex
+        )
+    }
+
+    /**
+     * Captures queue metadata without leaking mutable MediaItem instances.
+     * The returned list and entries are immutable snapshots of this instant.
+     */
+    fun queueSnapshot(): PlaybackQueueSnapshot {
+        checkActive()
+        val currentIndex = player.currentMediaItemIndex
+            .takeIf { it in 0 until player.mediaItemCount }
+            ?: QueueSummary.INDEX_UNSET
+        val items = (0 until player.mediaItemCount).map { index ->
+            val item = player.getMediaItemAt(index)
+            val metadata = item.mediaMetadata
+            QueueItemSnapshot(
+                index = index,
+                mediaId = item.mediaId.ifBlank { "queue-item-$index" },
+                title = metadata.title?.toString(),
+                artist = metadata.artist?.toString(),
+                artworkUri = metadata.artworkUri?.toString(),
+                isCurrent = index == currentIndex
+            )
+        }
+        return if (items.isEmpty()) PlaybackQueueSnapshot.EMPTY
+        else PlaybackQueueSnapshot(items = items, currentIndex = currentIndex)
+    }
+
+    /** Moves an item one position toward the start of the queue. */
+    fun moveQueueItemUp(index: Int): Boolean {
+        checkActive()
+        if (!QueueEditPolicy.canMoveUp(index, player.mediaItemCount)) return false
+        player.moveMediaItem(index, index - 1)
+        return true
+    }
+
+    /** Moves an item one position toward the end of the queue. */
+    fun moveQueueItemDown(index: Int): Boolean {
+        checkActive()
+        if (!QueueEditPolicy.canMoveDown(index, player.mediaItemCount)) return false
+        player.moveMediaItem(index, index + 1)
+        return true
     }
 
     fun play() {
@@ -283,10 +420,30 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
         if (released) return
 
         released = true
+        var firstFailure: Throwable? = null
+
+        try {
+            // Feature resources are stopped before the underlying player is released.
+            activeFeatureHost.close()
+        } catch (failure: Throwable) {
+            firstFailure = failure
+        }
+
         player.removeListener(playerListener)
-        player.release()
+        try {
+            player.release()
+        } catch (releaseFailure: Throwable) {
+            val existing = firstFailure
+            if (existing == null) {
+                firstFailure = releaseFailure
+            } else {
+                existing.addSuppressed(releaseFailure)
+            }
+        }
+
         listener = null
         state = PlaybackState.Idle
+        firstFailure?.let { throw it }
     }
 
     private fun publishPlayerState() {

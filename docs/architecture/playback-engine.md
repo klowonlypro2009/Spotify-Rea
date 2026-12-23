@@ -96,7 +96,43 @@ For Spotify REA, keep the following concepts separate:
 
 Do not reproduce the analyzed class names, obfuscated identifiers, or implementation structure mechanically. Use idiomatic Kotlin interfaces and lifecycle-aware components.
 
-## 7. Open questions
+## 7. First-party feature lifecycle integration
+
+The playback module now has an explicit, opt-in feature host:
+
+- `PlaybackFeatureResolver` maps stable capability IDs to factories registered by this app. It does not scan classes, inspect bytecode, or hook another process.
+- `PlaybackFeatureHost` resolves the enabled capability list, fails fast if an enabled capability is unavailable, and initializes features in configured order.
+- The host shuts features down in reverse order. Initialization failure rolls back attempted features; shutdown attempts all feature cleanup callbacks.
+- `PlaybackDiagnosticsFeature` is registered by default when no custom host is supplied. It observes app-owned Media3 state changes, item transitions, and player errors; counters are process-local, thread-safe, and retain no track metadata or URIs. Its listener is detached before the player is released.
+- `Media3PlaybackEngine` accepts an optional host. It starts the host during engine construction and closes it before releasing ExoPlayer. If feature startup fails, the player is released before the construction failure is rethrown.
+- The default engine constructor remains unchanged for callers that do not opt into feature modules.
+
+This is lifecycle plumbing only; it does not imply that any optional capability is implemented or enabled by default. Feature factories and their resources remain first-party Spotify REA code.
+
+The engine also exposes an app-facing queue API backed directly by Media3:
+
+- `setQueue` replaces the queue, validates the requested start index and position, and supports an explicit empty-queue reset.
+- `addToQueue` appends items without disturbing the current queue.
+- `removeQueueItem` validates the requested index before removal.
+- `moveQueueItem` uses `QueueEditPolicy` to reject invalid and no-op moves.
+- `queueSummary` returns a display-safe item count and current index through `QueueSummary`.
+- `queueSnapshot` returns immutable, ordered `QueueItemSnapshot` values with stable media IDs, display metadata, artwork URI strings, and a current-item flag; it does not expose mutable `MediaItem` instances.
+- `moveQueueItemUp` and `moveQueueItemDown` provide boundary-checked one-step reorder controls through `QueueEditPolicy`.
+- `PlaybackQueueSnapshot` enforces contiguous indexes and consistent current-item metadata, with a canonical empty snapshot.
+
+Queue edits are applied to the player rather than mirrored in a second mutable list, avoiding divergence between UI state and Media3's timeline.
+
+### MediaSession ownership and UI synchronization
+
+- `PlaybackService` owns the `Media3PlaybackEngine` and supplies its `sessionPlayer` to `MediaSession`; the Activity connects through a `MediaController` and never owns a second player.
+- The service's player event listener persists queue URI order, current index, position, repeat mode, play intent, and the Smart Shuffle traversal. Snapshot writes are also performed periodically and during service teardown.
+- Playback resumption remaps saved queue indexes after unavailable document URIs are filtered, preserving the current position and valid shuffle traversal when possible.
+- The Activity now renders player chrome and queue controls from the consolidated Media3 `onEvents` callback. Track presentation remains tied to item-transition and metadata callbacks, so system media controls and app-side queue edits converge on the same controller state.
+- Queue snapshots defensively copy their input and expose an unmodifiable list. This prevents both mutation through the original list and mutation through a cast of the exposed read-only Kotlin list.
+- The queue UI continues to use MediaController's live playlist as its source of truth; drag, move, remove, and select operations are issued to that controller and reflected back through Media3 events.
+
+
+## 8. Open questions
 
 - Exact sequencing and concurrency guarantees for all task types need a targeted re-check before implementation.
 - The complete semantics of the event-suppression counter need confirmation under overlapping loads.
