@@ -269,6 +269,7 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
     fun setSkipSilenceEnabled(enabled: Boolean) {
         checkActive()
         player.setSkipSilenceEnabled(enabled)
+        crossfadePair.standbyPlayer.setSkipSilenceEnabled(enabled)
     }
 
     @OptIn(UnstableApi::class)
