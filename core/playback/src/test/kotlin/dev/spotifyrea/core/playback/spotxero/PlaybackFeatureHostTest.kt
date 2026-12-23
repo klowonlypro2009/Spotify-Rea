@@ -35,6 +35,46 @@ class PlaybackFeatureHostTest {
     }
 
     @Test
+    fun attemptsAllShutdownsAndLeavesHostStoppedWhenCleanupFails() {
+        val events = mutableListOf<String>()
+        val resolver = PlaybackFeatureResolver().apply {
+            register("player.first") {
+                RecordingFeature("player.first", events)
+            }
+            register("player.second") {
+                object : ModuleFeature {
+                    override val id = "player.second"
+                    override fun initialize() {
+                        events += "init:player.second"
+                    }
+                    override fun shutdown() {
+                        events += "stop:player.second"
+                        error("cleanup failed")
+                    }
+                }
+            }
+        }
+        val host = PlaybackFeatureHost(
+            resolver,
+            listOf("player.first", "player.second")
+        )
+        host.start()
+
+        assertThrows(IllegalStateException::class.java) { host.close() }
+        assertEquals(PlaybackFeatureHost.State.STOPPED, host.state)
+        host.close()
+        assertEquals(
+            listOf(
+                "init:player.first",
+                "init:player.second",
+                "stop:player.second",
+                "stop:player.first"
+            ),
+            events
+        )
+    }
+
+    @Test
     fun rejectsAnEnabledCapabilityThatIsNotRegistered() {
         val host = PlaybackFeatureHost(PlaybackFeatureResolver(), listOf("lyrics.sync"))
 
