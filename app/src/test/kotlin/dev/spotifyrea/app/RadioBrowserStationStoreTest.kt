@@ -74,6 +74,19 @@ class RadioBrowserStationStoreTest {
     }
 
     @Test
+    fun radioQueueCanReorderAndRejectsInvalidIndexes() {
+        val store = RadioBrowserStationStore(context)
+        val stations = listOf(station("move-a"), station("move-b"), station("move-c"))
+        stations.forEach { assertTrue(store.addToRadioQueue(it)) }
+
+        assertTrue(store.moveRadioQueueStation(0, 2))
+        assertEquals(listOf("move-b", "move-c", "move-a"), store.radioQueueStations().map { it.id })
+        assertFalse(store.moveRadioQueueStation(-1, 0))
+        assertFalse(store.moveRadioQueueStation(0, 3))
+        assertFalse(store.moveRadioQueueStation(1, 1))
+    }
+
+    @Test
     fun radioQueueIsBoundedAtFiftyStations() {
         val store = RadioBrowserStationStore(context)
         repeat(50) { index -> assertTrue(store.addToRadioQueue(station("radio-queue-$index"))) }

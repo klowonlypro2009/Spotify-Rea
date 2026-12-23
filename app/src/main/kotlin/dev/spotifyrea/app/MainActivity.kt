@@ -1912,7 +1912,7 @@ class MainActivity : Activity() {
             return
         }
         addRadioSearchStatus(if (mode == "Favorites") "Saved favorites" else "Recently played")
-        stations.forEach(::addRadioStationRow)
+        stations.forEach { addRadioStationRow(it) }
     }
 
     private fun renderRadioQueue() {
@@ -1963,7 +1963,7 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun addRadioStationRow(station: RadioBrowserStation) {
+    private fun addRadioStationRow(station: RadioBrowserStation, queueIndex: Int? = null) {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -2029,6 +2029,32 @@ class MainActivity : Activity() {
             marginStart = dp(3)
         })
         if (radioCollectionMode == "Queue") {
+            val up = Button(this).apply {
+                text = "↑"
+                isAllCaps = false
+                isEnabled = (queueIndex ?: 0) > 0
+                contentDescription = "Move ${station.name} up in radio queue"
+                setOnClickListener {
+                    val index = radioStationStore.radioQueueStations().indexOfFirst { it.id == station.id }
+                    if (radioStationStore.moveRadioQueueStation(index, index - 1)) renderRadioQueue()
+                }
+            }
+            row.addView(up, LinearLayout.LayoutParams(dp(36), dp(40)).apply {
+                marginStart = dp(3)
+            })
+            val down = Button(this).apply {
+                text = "↓"
+                isAllCaps = false
+                isEnabled = (queueIndex ?: Int.MAX_VALUE) < radioStationStore.radioQueueStations().lastIndex
+                contentDescription = "Move ${station.name} down in radio queue"
+                setOnClickListener {
+                    val index = radioStationStore.radioQueueStations().indexOfFirst { it.id == station.id }
+                    if (radioStationStore.moveRadioQueueStation(index, index + 1)) renderRadioQueue()
+                }
+            }
+            row.addView(down, LinearLayout.LayoutParams(dp(36), dp(40)).apply {
+                marginStart = dp(2)
+            })
             val remove = Button(this).apply {
                 text = "×"
                 isAllCaps = false

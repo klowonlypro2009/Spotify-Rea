@@ -76,6 +76,22 @@ internal class RadioBrowserStationStore(context: Context) {
         return true
     }
 
+    /** Moves an existing station to a valid destination index. */
+    @Synchronized
+    fun moveRadioQueueStation(fromIndex: Int, toIndex: Int): Boolean {
+        val current = radioQueueStations()
+        if (fromIndex !in current.indices || toIndex !in current.indices || fromIndex == toIndex) {
+            return false
+        }
+        val updated = current.toMutableList().apply {
+            add(toIndex, removeAt(fromIndex))
+        }
+        preferences.edit()
+            .putString(KEY_QUEUE, RadioBrowserStationCodec.encode(updated))
+            .apply()
+        return true
+    }
+
     @Synchronized
     fun clearRadioQueue() {
         preferences.edit().remove(KEY_QUEUE).apply()
