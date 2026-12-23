@@ -12,7 +12,7 @@ Spotify REA is an independent Android project built around a service-owned playe
 
 Do not use the older public preview release to validate the current source. The [installation and troubleshooting guide](docs/INSTALLING.md) explains the current hold and how to protect data in an already-installed test build.
 
-Normal pushes and pull requests run tests, assemble a debug APK, and upload a temporary Actions artifact. Updating the public preview release is a separate manual workflow-dispatch action that requires `publish_preview=true`; that action is intentionally not being triggered during ongoing development.
+Normal pushes and pull requests run unit tests, assemble both debug and release variants, and upload temporary Actions artifacts. The unsigned release APK is a build-validation artifact only; it is not installable as a production release until it is signed with the project's protected release key. Updating the public preview release is a separate manual workflow-dispatch action that requires `publish_preview=true`; that action is intentionally not being triggered during ongoing development.
 
 ## What is implemented
 
@@ -51,7 +51,7 @@ The debug APK is written to:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The [Android CI workflow](.github/workflows/android-ci.yml) runs unit tests and assembles a debug APK on pushes and pull requests. Each successful run uploads a temporary `spotify-rea-debug` Actions artifact. The public preview release is updated only by a separate manual dispatch with `publish_preview=true`, and remains on hold until explicitly approved.
+The [Android CI workflow](.github/workflows/android-ci.yml) runs unit tests and assembles both debug and release variants on pushes and pull requests. Each successful run uploads a temporary `spotify-rea-debug` artifact for device testing and a `spotify-rea-release-unsigned` artifact to verify release-variant compilation and packaging. The unsigned artifact is not a distributable release. Production signing, installation testing of the signed artifact, and owner approval are still required before publication. The public preview release is updated only by a separate manual dispatch with `publish_preview=true`, and remains on hold until explicitly approved.
 
 ## Project documentation
 
