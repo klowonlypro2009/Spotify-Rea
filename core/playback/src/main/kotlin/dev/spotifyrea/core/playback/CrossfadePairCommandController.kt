@@ -24,7 +24,8 @@ import androidx.media3.common.util.UnstableApi
 class CrossfadePairCommandController(
     context: Context,
     private val pair: CrossfadeExoPlayerPair,
-    private val playerHandler: Handler = Handler(pair.activePlayer.applicationLooper)
+    private val playerHandler: Handler = Handler(pair.activePlayer.applicationLooper),
+    private val onStandbyInvalidated: () -> Unit = {}
 ) : CrossfadeSessionCommandInterceptor, AutoCloseable {
 
     private val audioFocusController = CrossfadeAudioFocusController(
@@ -154,6 +155,7 @@ class CrossfadePairCommandController(
         pair.setGains(outgoing = 1f, incoming = 0f)
         pair.setOutgoingPauseAtEnd(false)
         pair.cancelIncoming()
+        onStandbyInvalidated()
     }
 
     private fun checkActiveAndPlayerLooper() {
