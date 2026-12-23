@@ -51,7 +51,7 @@ The debug APK is written to:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The [Android CI workflow](.github/workflows/android-ci.yml) runs unit tests and assembles both debug and release variants on pushes and pull requests. Each successful run uploads a temporary `spotify-rea-debug` artifact for device testing and a `spotify-rea-release-unsigned` artifact to verify release-variant compilation and packaging. The unsigned artifact is not a distributable release. Production signing, installation testing of the signed artifact, and owner approval are still required before publication. The public preview release is updated only by a separate manual dispatch with `publish_preview=true`, and remains on hold until explicitly approved.
+The [Android CI workflow](.github/workflows/android-ci.yml) runs unit tests and assembles both debug and release variants on pushes and pull requests. Each successful run uploads a temporary `spotify-rea-debug` artifact for device testing and a `spotify-rea-release-unsigned` artifact to verify release-variant compilation and packaging. The unsigned artifact is not a distributable release. Gradle supports optional environment-based production signing; see the [release process](docs/RELEASE_PROCESS.md). Installation testing of the signed artifact and owner approval are still required before publication. The public preview release is updated only by a separate manual dispatch with `publish_preview=true`, and remains on hold until explicitly approved.
 
 ## Project documentation
 
