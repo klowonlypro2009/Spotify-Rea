@@ -39,6 +39,6 @@ class AppleMusicQueryPolicyTest {
 
     @Test
     fun albumTrackLookupHasASeparateBoundedPageSize() {
-        assertEquals(100, AppleMusicQueryPolicy.ALBUM_TRACK_LIMIT_FOR_TESTS)
+        assertEquals(100, AppleMusicQueryPolicy.ALBUM_TRACK_LIMIT)
     }
 }
