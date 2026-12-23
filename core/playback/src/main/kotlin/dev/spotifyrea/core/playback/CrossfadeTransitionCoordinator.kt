@@ -179,7 +179,7 @@ class CrossfadeTransitionCoordinator(
             return
         }
         if (active.playbackState == Player.STATE_IDLE || active.playbackState == Player.STATE_ENDED) {
-            clearStandby()
+            if (preparedMediaId != null || pair.standbyPlayer.mediaItemCount > 0) clearStandby()
             return
         }
         val phase = machine.snapshot.phase
