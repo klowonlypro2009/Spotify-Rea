@@ -62,6 +62,7 @@ This roadmap separates research closure from implementation. A phase is complete
 
 - [ ] Define media-source and data-source interfaces.
 - [ ] Add supported remote and local source support.
+- [x] Add Radio Browser station search with validated official HTTPS API endpoints, bounded JSON parsing, HTTPS stream URL filtering, stale-request protection, and direct Media3 playback (CI run `51232158345` passed; device/network playback validation remains).
 - [ ] Add bounded buffering/cache behavior only where justified.
 - [ ] Add endpoint selection/failover only for services and media the project is authorized to access.
 - [ ] Test range reads, cancellation, timeout, and cleanup.

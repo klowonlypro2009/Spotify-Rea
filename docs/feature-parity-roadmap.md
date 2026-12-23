@@ -60,7 +60,7 @@
 ### 4. Live Radio
 
 - [ ] Optional Live Radio feature switch.
-- [ ] Radio Browser station search with HTTPS stream filtering.
+- [x] Radio Browser station search with HTTPS stream filtering, bounded response parsing, duplicate-ID handling, validated station metadata, Search-page UI, retry/error states, and direct Media3 playback (Android CI run `51232158345` passed; physical-device/network validation remains).
 - [ ] Station details and logo attribution.
 - [ ] Favorites and recent stations stored locally.
 - [ ] Radio playback queue model distinct from finite local-file queues.

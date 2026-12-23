@@ -32,7 +32,6 @@ object RadioBrowserStationPolicy {
         require(limit in 1..MAX_LIMIT) { "Station result limit must be between 1 and 50" }
 
         val query = URLEncoder.encode(normalizeQuery(rawQuery), StandardCharsets.UTF_8.name())
-        val separator = if (apiBase.toString().endsWith("/")) "" else "/"
         val base = apiBase.toString().removeSuffix("/")
         return URI.create(
             "$base/json/stations/search?name=$query&limit=$limit&hidebroken=true&order=clickcount&reverse=true"
