@@ -148,7 +148,7 @@ internal class AppleMusicCatalog(
         const val BASE_URL = "https://itunes.apple.com"
         const val DEFAULT_COUNTRY = "ph"
         const val MAX_RESPONSE_BYTES = 1024 * 1024
-        const val ALBUM_TRACK_LIMIT = AppleMusicQueryPolicy.ALBUM_TRACK_LIMIT_FOR_TESTS
+        const val ALBUM_TRACK_LIMIT = AppleMusicQueryPolicy.ALBUM_TRACK_LIMIT
         const val USER_AGENT = "SpotifyREA/0.1.0 (https://github.com/klowonlypro2009/Spotify-Rea)"
         val APPLE_STORE_HOSTS = setOf("itunes.apple.com", "music.apple.com")
         val rateLock = Any()
@@ -181,7 +181,7 @@ internal object AppleMusicQueryPolicy {
     const val MIN_QUERY_LENGTH = 2
     const val MAX_QUERY_LENGTH = 120
     const val RESULT_LIMIT = 25
-    const val ALBUM_TRACK_LIMIT_FOR_TESTS = 100
+    const val ALBUM_TRACK_LIMIT = 100
     const val MIN_REQUEST_INTERVAL_MS = 3_100L
 
     fun normalize(query: String): String? {
