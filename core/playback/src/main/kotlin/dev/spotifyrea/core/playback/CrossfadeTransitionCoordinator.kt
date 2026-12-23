@@ -1,5 +1,6 @@
 package dev.spotifyrea.core.playback
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.Player
@@ -280,7 +281,7 @@ class CrossfadeTransitionCoordinator(
         pendingSeek = null
     }
 
-    override fun close() {
+    private fun detachPlayerListeners() {\n        detachPlayerListeners()\n    }\n\n    override fun close() {
         if (closed) return
         checkLooper()
         handler.removeCallbacks(tick)
