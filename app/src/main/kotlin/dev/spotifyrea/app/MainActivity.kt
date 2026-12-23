@@ -416,6 +416,7 @@ class MainActivity : Activity() {
                 AlertDialog.Builder(this@MainActivity)
                     .setItems(arrayOf(
                         "Add to queue",
+                        "Play stream URL",
                         "Import to library",
                         "Create playlist",
                         "Save current queue",
@@ -428,15 +429,16 @@ class MainActivity : Activity() {
                     )) { _, which ->
                         when (which) {
                             0 -> openAudioPicker(REQUEST_OPEN_AUDIO)
-                            1 -> openAudioPicker(REQUEST_IMPORT_LIBRARY)
-                            2 -> showCreatePlaylistDialog()
-                            3 -> saveCurrentQueueToPlaylist()
-                            4 -> showSleepTimerDialog()
-                            5 -> showPlaybackSpeedDialog()
-                            6 -> showSkipSilenceDialog()
-                            7 -> showEqualizerDialog()
-                            8 -> showPlaybackStatsDialog()
-                            9 -> openSettings()
+                            1 -> showRemoteStreamDialog()
+                            2 -> openAudioPicker(REQUEST_IMPORT_LIBRARY)
+                            3 -> showCreatePlaylistDialog()
+                            4 -> saveCurrentQueueToPlaylist()
+                            5 -> showSleepTimerDialog()
+                            6 -> showPlaybackSpeedDialog()
+                            7 -> showSkipSilenceDialog()
+                            8 -> showEqualizerDialog()
+                            9 -> showPlaybackStatsDialog()
+                            10 -> openSettings()
                         }
                     }.show()
             }
@@ -2081,6 +2083,67 @@ class MainActivity : Activity() {
         radioSearchRows.addView(View(this).apply {
             setBackgroundColor(Color.rgb(42, 42, 42))
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+    }
+
+    private fun showRemoteStreamDialog() {
+        val input = EditText(this).apply {
+            hint = "https://your-server.example/music/track.mp3"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine(true)
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(input, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)
+            ))
+            addView(TextView(this@MainActivity).apply {
+                text = "Enter a direct HTTPS audio URL from a server or music source you are authorized to use."
+                textSize = 12f
+                setTextColor(Color.LTGRAY)
+            })
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Play from server")
+            .setView(container)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Play") { _, _ ->
+                val raw = input.text.toString().trim()
+                val uri = runCatching { Uri.parse(raw) }.getOrNull()
+                val valid = uri != null &&
+                    uri.scheme.equals("https", ignoreCase = true) &&
+                    !uri.host.isNullOrBlank() &&
+                    uri.userInfo == null &&
+                    (uri.port == -1 || uri.port == 443) &&
+                    uri.fragment == null
+                if (!valid) {
+                    Toast.makeText(this, "Use a valid HTTPS audio URL without embedded credentials.", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                val controller = mediaController
+                if (controller == null) {
+                    Toast.makeText(this, "Playback service is connecting. Try again shortly.", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                val title = uri.lastPathSegment?.substringAfterLast('/')?.takeIf(String::isNotBlank)
+                    ?: "Server audio"
+                val item = MediaItem.Builder()
+                    .setMediaId("remote:${uri}")
+                    .setUri(uri)
+                    .setMediaMetadata(
+                        MediaMetadata.Builder()
+                            .setTitle(title)
+                            .setArtist("Remote server")
+                            .build()
+                    )
+                    .build()
+                controller.setMediaItem(item)
+                controller.prepare()
+                controller.play()
+                statusText.text = "Connecting to remote audio…"
+                showPage("home")
+            }
+            .show()
     }
 
     private fun radioMediaItem(station: RadioBrowserStation): MediaItem =

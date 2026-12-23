@@ -643,7 +643,10 @@ class PlaybackService : MediaSessionService() {
         // Radio Browser streams are user-selected network sources, not local library
         // documents. Never serialize them into the local-file playback snapshot; retain
         // the previous local queue snapshot independently when switching to live radio.
-        if ((0 until player.mediaItemCount).any { player.getMediaItemAt(it).mediaId.startsWith("radio:") }) {
+        if ((0 until player.mediaItemCount).any {
+                val mediaId = player.getMediaItemAt(it).mediaId
+                mediaId.startsWith("radio:") || mediaId.startsWith("remote:")
+            }) {
             hasObservedQueue = false
             return
         }

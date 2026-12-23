@@ -124,3 +124,13 @@ See [feature-parity-roadmap.md](feature-parity-roadmap.md) for the complete capa
 
 - [x] First new feature: service-owned Sleep Timer with duration presets, cancel command, persistence across PlaybackService recreation, and pause without queue deletion.
 - [ ] Verify timer expiry and service recreation on a physical device.
+
+
+## Authorized remote audio streaming
+
+- [x] Add an in-app direct HTTPS stream entry point that plays authorized audio URLs through the existing service-owned Media3 player, with URL validation and remote-source metadata.
+- [x] Keep remote stream items out of the local-file playback snapshot so a server URL is not restored as a missing local document.
+- [ ] Add authenticated music-server catalog browsing (for example, a user-configured Subsonic-compatible/Navidrome server), credential storage, search, album/artist browsing, and server playlists.
+- [ ] Validate supported formats, redirects, seeking, buffering, reconnect behavior, and background playback against a real authorized server on physical devices.
+
+The APK reverse-engineering report is used as an architectural reference for service-owned playback, queue transitions, player state, and error handling. It does not provide a verified Spotify private audio-delivery protocol or reusable credentials.
