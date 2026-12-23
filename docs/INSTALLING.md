@@ -6,7 +6,7 @@ Spotify REA is still under active development. **There is no current APK release
 
 The repository's existing public `preview` tag points to commit `1ddb2e4c7cf2cd413496c6c6fe7b83c247d10357`, while current `main` is at `e5f1ee0d62ac8777bd5540d3959eed4d08ac0f67`. The old preview APK therefore does not contain the current UI, playback, and catalog changes. Do not treat that file as the current build.
 
-Normal GitHub Actions runs test the source, assemble a debug APK, and upload a temporary Actions artifact. They do not replace the public preview release. Publishing a replacement requires a manual workflow dispatch with `publish_preview=true`; that step is being held until the project owner explicitly approves a release.
+Normal GitHub Actions runs unit tests, assemble both debug and release variants, and upload temporary Actions artifacts: `spotify-rea-debug` for device installation and `spotify-rea-release-unsigned` for release-variant packaging validation. The unsigned artifact is not distributable. Gradle can sign a release build only when all four protected signing environment variables described in [the release process](RELEASE_PROCESS.md) are supplied. These CI runs do not replace the public preview release. Publishing a replacement requires a manual workflow dispatch with `publish_preview=true`; that step is being held until the project owner explicitly approves a release.
 
 ## Existing test installations
 
