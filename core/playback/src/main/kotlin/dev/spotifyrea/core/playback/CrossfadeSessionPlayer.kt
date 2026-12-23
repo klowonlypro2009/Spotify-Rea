@@ -36,7 +36,7 @@ interface CrossfadeSessionCommandInterceptor {
 }
 
 /**
- * MediaSession-facing logical player for a future service-owned dual-player crossfade runtime.
+ * MediaSession-facing logical player for the service-owned dual-player crossfade runtime.
  *
  * The player delegates all visible state and commands to the current active [Player]. Promotion
  * swaps that delegate through Media3's listener-aware [ForwardingSimpleBasePlayer.setPlayer].
