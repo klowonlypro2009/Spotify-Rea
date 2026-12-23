@@ -306,7 +306,15 @@ class CrossfadeTransitionCoordinator(
                 is CrossfadeTransitionMachine.Command.PrepareIncoming -> Unit
                 is CrossfadeTransitionMachine.Command.SeekIncoming -> {
                     pendingSeek = command
-                    pair.standbyPlayer.seekTo(command.positionMs)
+                    val incoming = pair.standbyPlayer
+                    if (incoming.currentPosition.coerceAtLeast(0L) == command.positionMs) {
+                        // A seek to the already-current position may not emit a discontinuity
+                        // callback. Complete it directly so a fade beginning at offset zero
+                        // cannot remain stuck in SEEKING.
+                        completePendingSeek(command)
+                    } else {
+                        incoming.seekTo(command.positionMs)
+                    }
                 }
                 is CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd ->
                     pair.setOutgoingPauseAtEnd(command.enabled)
