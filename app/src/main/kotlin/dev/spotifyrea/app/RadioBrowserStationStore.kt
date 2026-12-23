@@ -50,12 +50,45 @@ internal class RadioBrowserStationStore(context: Context) {
             .apply()
     }
 
+    @Synchronized
+    fun radioQueueStations(): List<RadioBrowserStation> =
+        RadioBrowserStationCodec.decode(preferences.getString(KEY_QUEUE, null), MAX_QUEUE)
+
+    /** Returns false when the station is already queued or the bounded queue is full. */
+    @Synchronized
+    fun addToRadioQueue(station: RadioBrowserStation): Boolean {
+        val current = radioQueueStations()
+        if (current.any { it.id == station.id } || current.size >= MAX_QUEUE) return false
+        preferences.edit()
+            .putString(KEY_QUEUE, RadioBrowserStationCodec.encode(current + station))
+            .apply()
+        return true
+    }
+
+    @Synchronized
+    fun removeFromRadioQueue(stationId: String): Boolean {
+        val current = radioQueueStations()
+        val updated = current.filterNot { it.id == stationId }
+        if (updated.size == current.size) return false
+        preferences.edit()
+            .putString(KEY_QUEUE, RadioBrowserStationCodec.encode(updated))
+            .apply()
+        return true
+    }
+
+    @Synchronized
+    fun clearRadioQueue() {
+        preferences.edit().remove(KEY_QUEUE).apply()
+    }
+
     private companion object {
         const val PREFERENCES_NAME = "spotify_rea_radio_browser"
         const val KEY_FAVORITES = "favorites_v1"
         const val KEY_RECENTS = "recent_v1"
+        const val KEY_QUEUE = "radio_queue_v1"
         const val MAX_FAVORITES = 500
         const val MAX_RECENTS = 25
+        const val MAX_QUEUE = 50
     }
 }
 

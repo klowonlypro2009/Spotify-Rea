@@ -56,6 +56,32 @@ class RadioBrowserStationStoreTest {
     }
 
     @Test
+    fun radioQueuePersistsInOrderAndRejectsDuplicates() {
+        val store = RadioBrowserStationStore(context)
+        val first = station("queue-one")
+        val second = station("queue-two")
+
+        assertTrue(store.addToRadioQueue(first))
+        assertTrue(store.addToRadioQueue(second))
+        assertFalse(store.addToRadioQueue(first))
+
+        val reloaded = RadioBrowserStationStore(context)
+        assertEquals(listOf(first.id, second.id), reloaded.radioQueueStations().map { it.id })
+        assertTrue(reloaded.removeFromRadioQueue(first.id))
+        assertEquals(listOf(second.id), reloaded.radioQueueStations().map { it.id })
+        reloaded.clearRadioQueue()
+        assertTrue(reloaded.radioQueueStations().isEmpty())
+    }
+
+    @Test
+    fun radioQueueIsBoundedAtFiftyStations() {
+        val store = RadioBrowserStationStore(context)
+        repeat(50) { index -> assertTrue(store.addToRadioQueue(station("radio-queue-$index"))) }
+        assertFalse(store.addToRadioQueue(station("radio-queue-overflow")))
+        assertEquals(50, store.radioQueueStations().size)
+    }
+
+    @Test
     fun codecRoundTripsMetadataAndRejectsUnsafeStreams() {
         val original = station("codec-safe")
         val decoded = RadioBrowserStationCodec.decode(

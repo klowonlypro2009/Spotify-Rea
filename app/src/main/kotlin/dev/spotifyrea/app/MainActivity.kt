@@ -649,7 +649,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(8), 0, dp(4))
         }
-        listOf("Search", "Favorites", "Recent").forEach { mode ->
+        listOf("Search", "Favorites", "Recent", "Queue").forEach { mode ->
             val tab = Button(this).apply {
                 text = mode
                 textSize = 11f
@@ -673,6 +673,8 @@ class MainActivity : Activity() {
                     if (mode == "Search") {
                         radioSearchRows.removeAllViews()
                         addRadioSearchStatus("Search for a station to browse Radio Browser.")
+                    } else if (mode == "Queue") {
+                        renderRadioQueue()
                     } else {
                         renderSavedRadioStations(mode)
                     }
@@ -1913,6 +1915,42 @@ class MainActivity : Activity() {
         stations.forEach(::addRadioStationRow)
     }
 
+    private fun renderRadioQueue() {
+        if (!::radioSearchRows.isInitialized) return
+        radioSearchRows.removeAllViews()
+        val stations = radioStationStore.radioQueueStations()
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val playAll = Button(this).apply {
+            text = "Play radio queue"
+            isAllCaps = false
+            isEnabled = stations.isNotEmpty()
+            setOnClickListener { playRadioQueue() }
+        }
+        actions.addView(playAll, LinearLayout.LayoutParams(0, dp(42), 1f))
+        val clear = Button(this).apply {
+            text = "Clear"
+            isAllCaps = false
+            isEnabled = stations.isNotEmpty()
+            setOnClickListener {
+                radioStationStore.clearRadioQueue()
+                renderRadioQueue()
+            }
+        }
+        actions.addView(clear, LinearLayout.LayoutParams(dp(78), dp(42)).apply {
+            marginStart = dp(6)
+        })
+        radioSearchRows.addView(actions)
+        if (stations.isEmpty()) {
+            addRadioSearchStatus("Your radio queue is empty. Add stations from Search or Favorites.")
+            return
+        }
+        addRadioSearchStatus("${stations.size} stations queued · maximum 50")
+        stations.forEach(::addRadioStationRow)
+    }
+
     private fun LinearLayout.childrenSequence(): Sequence<View> =
         (0 until childCount).asSequence().map(::getChildAt)
 
@@ -1972,6 +2010,38 @@ class MainActivity : Activity() {
         row.addView(favorite, LinearLayout.LayoutParams(dp(42), dp(40)).apply {
             marginStart = dp(4)
         })
+        val queue = Button(this).apply {
+            text = "+"
+            textSize = 17f
+            isAllCaps = false
+            contentDescription = "Add ${station.name} to radio queue"
+            setOnClickListener {
+                val added = radioStationStore.addToRadioQueue(station)
+                Toast.makeText(
+                    this@MainActivity,
+                    if (added) "Added to radio queue" else "Already queued or queue is full",
+                    Toast.LENGTH_SHORT
+                ).show()
+                if (radioCollectionMode == "Queue") renderRadioQueue()
+            }
+        }
+        row.addView(queue, LinearLayout.LayoutParams(dp(40), dp(40)).apply {
+            marginStart = dp(3)
+        })
+        if (radioCollectionMode == "Queue") {
+            val remove = Button(this).apply {
+                text = "×"
+                isAllCaps = false
+                contentDescription = "Remove ${station.name} from radio queue"
+                setOnClickListener {
+                    radioStationStore.removeFromRadioQueue(station.id)
+                    renderRadioQueue()
+                }
+            }
+            row.addView(remove, LinearLayout.LayoutParams(dp(40), dp(40)).apply {
+                marginStart = dp(3)
+            })
+        }
         val play = Button(this).apply {
             text = "Play"
             textSize = 11f
@@ -1987,14 +2057,8 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
     }
 
-    private fun playRadioStation(station: RadioBrowserStation) {
-        val controller = mediaController
-        if (controller == null) {
-            Toast.makeText(this, "Playback service is connecting. Try again shortly.", Toast.LENGTH_SHORT).show()
-            return
-        }
-        radioStationStore.recordRecent(station)
-        val item = MediaItem.Builder()
+    private fun radioMediaItem(station: RadioBrowserStation): MediaItem =
+        MediaItem.Builder()
             .setMediaId("radio:${station.id}")
             .setUri(Uri.parse(station.streamUrl))
             .setMediaMetadata(
@@ -2004,10 +2068,37 @@ class MainActivity : Activity() {
                     .build()
             )
             .build()
-        controller.setMediaItem(item)
+
+    private fun playRadioStation(station: RadioBrowserStation) {
+        val controller = mediaController
+        if (controller == null) {
+            Toast.makeText(this, "Playback service is connecting. Try again shortly.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        radioStationStore.recordRecent(station)
+        controller.setMediaItem(radioMediaItem(station))
         controller.prepare()
         controller.play()
         statusText.text = "Connecting to ${station.name}…"
+        showPage("home")
+    }
+
+    private fun playRadioQueue() {
+        val controller = mediaController
+        if (controller == null) {
+            Toast.makeText(this, "Playback service is connecting. Try again shortly.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val stations = radioStationStore.radioQueueStations()
+        if (stations.isEmpty()) {
+            Toast.makeText(this, "Your radio queue is empty.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        stations.forEach(radioStationStore::recordRecent)
+        controller.setMediaItems(stations.map(::radioMediaItem), 0, 0L)
+        controller.prepare()
+        controller.play()
+        statusText.text = "Playing radio queue · ${stations.size} stations"
         showPage("home")
     }
 
