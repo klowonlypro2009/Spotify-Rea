@@ -1876,7 +1876,7 @@ class MainActivity : Activity() {
             add("")
             add("Catalog information only. Audio is not streamed or downloaded by this result.")
         }.joinToString("\n")
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(result.title)
             .setMessage(metadata)
             .setPositiveButton("Open Apple Music") { _, _ ->
@@ -1891,7 +1891,67 @@ class MainActivity : Activity() {
                 }
             }
             .setNegativeButton("Close", null)
-            .show()
+            .apply {
+                if (result.type == AppleMusicEntityType.ALBUM) {
+                    setNeutralButton("Load tracklist", null)
+                }
+            }
+            .create()
+        dialog.setOnShowListener {
+            if (result.type == AppleMusicEntityType.ALBUM) {
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener { button ->
+                    button.isEnabled = false
+                    button.text = "Loading…"
+                    val requestId = ++catalogDetailRequestId
+                    catalogExecutor.execute {
+                        val loaded = runCatching {
+                            appleMusicCatalog.lookupAlbumTracks(result.id)
+                        }
+                        mainExecutor.execute {
+                            if (isFinishing || isDestroyed || requestId != catalogDetailRequestId ||
+                                !dialog.isShowing
+                            ) return@execute
+                            loaded.onSuccess { tracks ->
+                                val trackText = if (tracks.isEmpty()) {
+                                    "No track listing was returned by Apple."
+                                } else {
+                                    val visibleTracks = tracks.take(MAX_APPLE_ALBUM_TRACKS_IN_DETAILS)
+                                    buildString {
+                                        append("Tracklist (")
+                                        append(tracks.size)
+                                        append(" tracks):\n")
+                                        visibleTracks.forEachIndexed { index, track ->
+                                            append(index + 1)
+                                            append(". ")
+                                            append(track.title)
+                                            track.durationMs?.let {
+                                                append("  ·  ")
+                                                append(formatTime(it))
+                                            }
+                                            append('\n')
+                                        }
+                                        if (tracks.size > visibleTracks.size) {
+                                            append("…and ")
+                                            append(tracks.size - visibleTracks.size)
+                                            append(" more")
+                                        }
+                                    }.trimEnd()
+                                }
+                                dialog.setMessage(metadata + "\n\n" + trackText)
+                            }.onFailure { error ->
+                                dialog.setMessage(
+                                    metadata + "\n\n" +
+                                        (error.message ?: "Could not load the album tracklist.")
+                                )
+                            }
+                            button.isEnabled = true
+                            button.text = "Reload tracklist"
+                        }
+                    }
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun showAppleLocalMatches(result: AppleMusicResult) {
@@ -5524,5 +5584,6 @@ class MainActivity : Activity() {
         const val STATS_REFRESH_INTERVAL_MS = 1_000L
         const val MAX_ARTWORK_BYTES = 512 * 1024
         const val MAX_ARTWORK_DIMENSION = 512
+        const val MAX_APPLE_ALBUM_TRACKS_IN_DETAILS = 40
     }
 }
