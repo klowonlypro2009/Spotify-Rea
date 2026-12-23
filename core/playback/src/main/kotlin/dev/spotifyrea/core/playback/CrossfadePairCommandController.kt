@@ -14,7 +14,7 @@ import androidx.media3.common.util.UnstableApi
  * The owner must create [CrossfadeExoPlayerPair] first, construct this controller on the pair's
  * application looper, and attach [CrossfadeExoPlayerPair.sessionPlayer] to MediaSession. Queue
  * preparation, standby mirroring, transition scheduling and promotion remain separate coordinator
- * responsibilities; until those are installed, this class never starts the standby player.
+ * responsibilities. This controller never starts the standby player itself.
  *
  * Closing this controller detaches its interceptor and abandons focus, but does not release [pair].
  * The service remains the single owner responsible for closing the pair after releasing MediaSession.
@@ -37,7 +37,7 @@ class CrossfadePairCommandController(
     private var closed = false
     private var queueRevision = 0L
 
-    /** Monotonic generation for queue/traversal invalidation, owned by the future service coordinator. */
+    /** Monotonic generation for queue/traversal invalidation, owned by the service coordinator. */
     val currentQueueRevision: Long
         get() {
             checkPlayerLooper()
