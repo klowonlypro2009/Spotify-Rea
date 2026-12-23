@@ -1,7 +1,7 @@
 package dev.spotifyrea.core.playback
 
 /**
- * Deterministic orchestration state for a future two-player crossfade coordinator.
+ * Deterministic orchestration state used by the service-owned two-player crossfade coordinator.
  *
  * The machine emits commands but never touches Android, Media3, a clock, or a Player.
  * A service-owned coordinator is responsible for executing commands on the players'
