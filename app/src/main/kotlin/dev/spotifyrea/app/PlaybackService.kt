@@ -290,7 +290,10 @@ class PlaybackService : MediaSessionService() {
         crossfadeCoordinator = CrossfadeTransitionCoordinator(
             context = applicationContext,
             pair = engine.crossfadePair,
-            enabled = { playbackPreferences.getBoolean(KEY_CROSSFADE_ENABLED, false) },
+            enabled = {
+                playbackPreferences.getBoolean(KEY_CROSSFADE_ENABLED, false) &&
+                    sleepTimerEndTrackMediaId == null
+            },
             configuredDurationMs = {
                 playbackPreferences.getLong(KEY_CROSSFADE_DURATION_MS, DEFAULT_CROSSFADE_DURATION_MS)
             }
@@ -509,6 +512,7 @@ class PlaybackService : MediaSessionService() {
             .putString(KEY_SLEEP_TIMER_END_TRACK_ID, mediaId)
             .apply()
         scheduleSleepTimerEndTrackCheck()
+        crossfadeCoordinator?.onQueueChanged()
         return true
     }
 
@@ -521,6 +525,7 @@ class PlaybackService : MediaSessionService() {
             .remove(KEY_SLEEP_TIMER_DEADLINE)
             .remove(KEY_SLEEP_TIMER_END_TRACK_ID)
             .apply()
+        crossfadeCoordinator?.onQueueChanged()
     }
 
     private fun restoreSleepTimer() {
