@@ -238,6 +238,47 @@ class Media3PlaybackEngine(
         )
     }
 
+    /**
+     * Captures queue metadata without leaking mutable MediaItem instances.
+     * The returned list and entries are immutable snapshots of this instant.
+     */
+    fun queueSnapshot(): PlaybackQueueSnapshot {
+        checkActive()
+        val currentIndex = player.currentMediaItemIndex
+            .takeIf { it in 0 until player.mediaItemCount }
+            ?: QueueSummary.INDEX_UNSET
+        val items = (0 until player.mediaItemCount).map { index ->
+            val item = player.getMediaItemAt(index)
+            val metadata = item.mediaMetadata
+            QueueItemSnapshot(
+                index = index,
+                mediaId = item.mediaId.ifBlank { "queue-item-$index" },
+                title = metadata.title?.toString(),
+                artist = metadata.artist?.toString(),
+                artworkUri = metadata.artworkUri?.toString(),
+                isCurrent = index == currentIndex
+            )
+        }
+        return if (items.isEmpty()) PlaybackQueueSnapshot.EMPTY
+        else PlaybackQueueSnapshot(items = items, currentIndex = currentIndex)
+    }
+
+    /** Moves an item one position toward the start of the queue. */
+    fun moveQueueItemUp(index: Int): Boolean {
+        checkActive()
+        if (!QueueEditPolicy.canMoveUp(index, player.mediaItemCount)) return false
+        player.moveMediaItem(index, index - 1)
+        return true
+    }
+
+    /** Moves an item one position toward the end of the queue. */
+    fun moveQueueItemDown(index: Int): Boolean {
+        checkActive()
+        if (!QueueEditPolicy.canMoveDown(index, player.mediaItemCount)) return false
+        player.moveMediaItem(index, index + 1)
+        return true
+    }
+
     fun play() {
         checkActive()
         player.play()
