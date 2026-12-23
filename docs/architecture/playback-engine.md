@@ -103,6 +103,7 @@ The playback module now has an explicit, opt-in feature host:
 - `PlaybackFeatureResolver` maps stable capability IDs to factories registered by this app. It does not scan classes, inspect bytecode, or hook another process.
 - `PlaybackFeatureHost` resolves the enabled capability list, fails fast if an enabled capability is unavailable, and initializes features in configured order.
 - The host shuts features down in reverse order. Initialization failure rolls back attempted features; shutdown attempts all feature cleanup callbacks.
+- `PlaybackDiagnosticsFeature` is registered by default when no custom host is supplied. It observes app-owned Media3 state changes, item transitions, and player errors; counters are process-local, thread-safe, and retain no track metadata or URIs. Its listener is detached before the player is released.
 - `Media3PlaybackEngine` accepts an optional host. It starts the host during engine construction and closes it before releasing ExoPlayer. If feature startup fails, the player is released before the construction failure is rethrown.
 - The default engine constructor remains unchanged for callers that do not opt into feature modules.
 
