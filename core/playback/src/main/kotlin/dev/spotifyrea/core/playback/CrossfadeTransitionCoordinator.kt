@@ -5,18 +5,17 @@ import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
 
 /**
- * Executes the deterministic crossfade state machine against a service-owned player pair.
+ * Executes the crossfade state machine against a service-owned two-player pair.
  *
- * The owner must call start/close and all player-facing methods on the pair's application looper.
  * This coordinator owns transition scheduling and standby preparation, but not the pair or the
- * MediaSession. A service must attach [CrossfadeExoPlayerPair.sessionPlayer] to its session and
- * keep its own metadata, audio-effect, sleep-timer and snapshot listeners attached to that facade.
+ * MediaSession. The service must attach pair.sessionPlayer to its session and keep metadata,
+ * audio-effect, sleep-timer and snapshot listeners attached to that logical player.
  */
 @UnstableApi
 class CrossfadeTransitionCoordinator(
+    context: Context,
     private val pair: CrossfadeExoPlayerPair,
     private val enabled: () -> Boolean,
     private val configuredDurationMs: () -> Long,
@@ -45,14 +44,10 @@ class CrossfadeTransitionCoordinator(
     init {
         require(tickIntervalMs in MIN_TICK_INTERVAL_MS..MAX_TICK_INTERVAL_MS)
         checkLooper()
-        commandController = CrossfadePairCommandController(
-            pair.activePlayer.applicationContext,
-            pair
-        )
+        commandController = CrossfadePairCommandController(context.applicationContext, pair)
         attachPlayerListeners()
     }
 
-    /** Begins periodic observation. Calling it more than once is harmless. */
     fun start() {
         checkActive()
         handler.removeCallbacks(tick)
@@ -60,17 +55,17 @@ class CrossfadeTransitionCoordinator(
         refreshStandby()
     }
 
-    /** Invalidates all prepared state after app-owned queue or traversal changes. */
+    /** Call after app-owned queue or traversal changes. */
     fun onQueueChanged() {
         checkActive()
         invalidate()
         refreshStandby()
     }
 
-    /** Cancels an overlap before an app-owned seek or manual track navigation. */
+    /** Call before app-owned seek or manual track navigation. */
     fun onUserSeekOrNavigation() {
         checkActive()
-        execute(machine.cancel())
+        invalidate()
         refreshStandby()
     }
 
@@ -79,15 +74,26 @@ class CrossfadeTransitionCoordinator(
         val activeEvents = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
                 if (closed) return
-                commandController?.onLogicalMediaItemChanged()
                 invalidate()
                 refreshStandby()
+            }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int
+            ) {
+                if (closed) return
+                if (reason != Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
+                    invalidate()
+                    refreshStandby()
+                }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (closed) return
                 if (playbackState == Player.STATE_ENDED) {
-                    execute(machine.cancel())
+                    invalidate()
                 } else if (playbackState == Player.STATE_READY) {
                     refreshStandby()
                 }
@@ -100,7 +106,6 @@ class CrossfadeTransitionCoordinator(
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 if (closed) return
-                execute(machine.cancel())
                 clearStandby()
             }
         }
@@ -110,14 +115,11 @@ class CrossfadeTransitionCoordinator(
         val standby = pair.standbyPlayer
         val standbyEvents = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (closed || playbackState != Player.STATE_READY) return
-                armPreparedTransition()
+                if (!closed && playbackState == Player.STATE_READY) armPreparedTransition()
             }
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                if (closed) return
-                execute(machine.cancel())
-                clearStandby()
+                if (!closed) clearStandby()
             }
         }
         standbyListener = standbyEvents
@@ -127,14 +129,15 @@ class CrossfadeTransitionCoordinator(
     private fun refreshStandby() {
         checkActive()
         val active = pair.activePlayer
-        if (!enabled() || !active.isCommandAvailable(Player.COMMAND_GET_TIMELINE) ||
-            active.playbackState == Player.STATE_IDLE || active.playbackState == Player.STATE_ENDED
+        if (!enabled() || active.playbackState == Player.STATE_IDLE ||
+            active.playbackState == Player.STATE_ENDED
         ) {
             clearStandby()
             return
         }
-        if (machine.snapshot.phase != CrossfadeTransitionMachine.Phase.IDLE &&
-            machine.snapshot.phase != CrossfadeTransitionMachine.Phase.COMPLETED
+        val phase = machine.snapshot.phase
+        if (phase != CrossfadeTransitionMachine.Phase.IDLE &&
+            phase != CrossfadeTransitionMachine.Phase.COMPLETED
         ) return
 
         val snapshot = CrossfadeQueueSynchronizer.synchronize(
@@ -157,12 +160,15 @@ class CrossfadeTransitionCoordinator(
         val active = pair.activePlayer
         val standby = pair.standbyPlayer
         val expectedId = preparedMediaId ?: return
-        if (standby.currentMediaItem?.mediaId != expectedId) return
-        if (standby.playbackState != Player.STATE_READY) return
-        if (machine.snapshot.phase != CrossfadeTransitionMachine.Phase.IDLE &&
-            machine.snapshot.phase != CrossfadeTransitionMachine.Phase.COMPLETED
+        if (standby.currentMediaItem?.mediaId != expectedId ||
+            standby.playbackState != Player.STATE_READY
+        ) return
+        val phase = machine.snapshot.phase
+        if (phase != CrossfadeTransitionMachine.Phase.IDLE &&
+            phase != CrossfadeTransitionMachine.Phase.COMPLETED
         ) return
 
+        val currentId = active.currentMediaItem?.mediaId ?: return
         val request = CrossfadePolicy.Request(
             enabled = enabled(),
             configuredDurationMs = configuredDurationMs(),
@@ -174,21 +180,13 @@ class CrossfadeTransitionCoordinator(
             currentIsLive = active.isCurrentMediaItemLive,
             nextIsLive = standby.isCurrentMediaItemLive
         )
-        val id = machine.armPrepared(
+        val transitionId = machine.armPrepared(
             request = request,
             queueRevision = queueRevision,
-            currentMediaId = active.currentMediaItem?.mediaId ?: return,
+            currentMediaId = currentId,
             nextMediaId = expectedId
-        ) ?: run {
-            clearStandby()
-            return
-        }
-        // READY is now owned by the state machine. The first tick inside the overlap will seek
-        // the incoming source to the exact elapsed overlap offset before making it audible.
-        if (id <= 0L) {
-            execute(machine.cancel())
-            clearStandby()
-        }
+        )
+        if (transitionId == null) clearStandby()
     }
 
     private fun observePosition() {
@@ -200,6 +198,7 @@ class CrossfadeTransitionCoordinator(
             phase == CrossfadeTransitionMachine.Phase.COMPLETED
         ) {
             refreshStandby()
+            if (pair.standbyPlayer.playbackState == Player.STATE_READY) armPreparedTransition()
             return
         }
         execute(machine.onPosition(active.currentPosition.coerceAtLeast(0L), queueRevision, currentId))
@@ -209,9 +208,7 @@ class CrossfadeTransitionCoordinator(
         for (command in commands) {
             if (closed) return
             when (command) {
-                is CrossfadeTransitionMachine.Command.PrepareIncoming -> {
-                    // armPrepared is used after standby readiness, so this command is not expected.
-                }
+                is CrossfadeTransitionMachine.Command.PrepareIncoming -> Unit
                 is CrossfadeTransitionMachine.Command.SeekIncoming -> {
                     pendingSeek = command
                     pair.standbyPlayer.seekTo(command.positionMs)
@@ -220,39 +217,38 @@ class CrossfadeTransitionCoordinator(
                         val active = pair.activePlayer
                         val incoming = pair.standbyPlayer
                         val activeId = active.currentMediaItem?.mediaId ?: return@post
-                        val commandsAfterSeek = machine.onIncomingSeekCompleted(
+                        val incomingId = incoming.currentMediaItem?.mediaId ?: return@post
+                        val followUp = machine.onIncomingSeekCompleted(
                             transitionId = command.transitionId,
                             seekRequestId = command.seekRequestId,
-                            mediaId = incoming.currentMediaItem?.mediaId ?: return@post,
+                            mediaId = incomingId,
                             queueRevision = queueRevision,
                             currentMediaId = activeId,
                             incomingPositionMs = incoming.currentPosition.coerceAtLeast(0L),
                             activePositionMs = active.currentPosition.coerceAtLeast(0L)
                         )
                         pendingSeek = null
-                        execute(commandsAfterSeek)
+                        execute(followUp)
                     }
                 }
                 is CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd ->
                     pair.setOutgoingPauseAtEnd(command.enabled)
                 is CrossfadeTransitionMachine.Command.StartIncoming -> {
-                    val id = pair.standbyPlayer.currentMediaItem?.mediaId ?: continue
-                    pair.startIncoming(id)
+                    val mediaId = pair.standbyPlayer.currentMediaItem?.mediaId ?: continue
+                    pair.startIncoming(mediaId)
                 }
                 is CrossfadeTransitionMachine.Command.SetGains ->
                     pair.setGains(command.outgoing, command.incoming)
                 is CrossfadeTransitionMachine.Command.PromoteIncoming -> {
+                    detachPlayerListeners()
                     pair.promoteIncoming(command.mediaId)
                     pair.prepareOutgoingForReuse()
                     preparingRevision = null
                     preparedMediaId = null
                     pendingSeek = null
+                    attachPlayerListeners()
                 }
-                is CrossfadeTransitionMachine.Command.ReleaseOutgoing -> {
-                    // The outgoing player has already been cleared and retained as standby by
-                    // prepareOutgoingForReuse(); it is reused rather than released.
-                    refreshStandby()
-                }
+                is CrossfadeTransitionMachine.Command.ReleaseOutgoing -> refreshStandby()
                 is CrossfadeTransitionMachine.Command.CancelIncoming -> {
                     pendingSeek = null
                     pair.cancelIncoming()
@@ -281,15 +277,19 @@ class CrossfadeTransitionCoordinator(
         pendingSeek = null
     }
 
-    private fun detachPlayerListeners() {\n        detachPlayerListeners()\n    }\n\n    override fun close() {
-        if (closed) return
-        checkLooper()
-        handler.removeCallbacks(tick)
-        execute(machine.cancel())
+    private fun detachPlayerListeners() {
         activeListener?.let { pair.activePlayer.removeListener(it) }
         standbyListener?.let { pair.standbyPlayer.removeListener(it) }
         activeListener = null
         standbyListener = null
+    }
+
+    override fun close() {
+        if (closed) return
+        checkLooper()
+        handler.removeCallbacks(tick)
+        execute(machine.cancel())
+        detachPlayerListeners()
         commandController?.close()
         commandController = null
         pair.cancelIncoming()
