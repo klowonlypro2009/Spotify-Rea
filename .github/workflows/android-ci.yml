@@ -55,13 +55,21 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Run unit tests and assemble debug APK
-        run: ./gradlew :core:playback:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug --stacktrace
+        run: ./gradlew :core:playback:testDebugUnitTest :core:streaming:testDebugUnitTest :core:lyrics:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease --stacktrace
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: spotify-rea-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload unsigned release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: spotify-rea-release-unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 30
 

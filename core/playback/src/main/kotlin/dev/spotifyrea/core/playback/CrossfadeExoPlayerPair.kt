@@ -206,14 +206,18 @@ class CrossfadeExoPlayerPair(
         require(standby.currentMediaItem?.mediaId == expectedMediaId) {
             "Standby player is not positioned on the expected incoming item"
         }
-        sessionPlayer.promoteTo(standby)
+        // Publish the new concrete active reference before the logical facade migrates its
+        // listeners. Synchronous state callbacks from setPlayer() must observe the promoted
+        // player through activePlayer, not the outgoing player that is becoming standby.
         val oldActive = active
-        active = standby
+        val newActive = standby
+        active = newActive
         standby = oldActive
         outgoingGain = 1f
         incomingGain = 0f
         applyPlayerVolumes()
         incomingStarted = false
+        sessionPlayer.promoteTo(newActive)
     }
 
     /**

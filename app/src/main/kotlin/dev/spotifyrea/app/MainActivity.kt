@@ -33,10 +33,12 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.Button
+import android.widget.BaseAdapter
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.SeekBar
 import android.widget.ScrollView
 import android.widget.TextView
@@ -57,6 +59,11 @@ import dev.spotifyrea.core.playback.QueueSummary
 import dev.spotifyrea.core.playback.PlaybackSpeedPolicy
 import dev.spotifyrea.core.playback.EqualizerBands
 import dev.spotifyrea.core.playback.EqualizerPreset
+import dev.spotifyrea.core.lyrics.LrcParser
+import dev.spotifyrea.core.lyrics.LyricTimeline
+import dev.spotifyrea.core.lyrics.LyricsOffsetPolicy
+import dev.spotifyrea.core.lyrics.ParsedLyrics
+import dev.spotifyrea.core.streaming.RadioBrowserStationPolicy
 import java.util.Locale
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
@@ -122,8 +129,15 @@ class MainActivity : Activity() {
     private lateinit var browseGridPanel: LinearLayout
     private lateinit var catalogSearchPanel: LinearLayout
     private lateinit var catalogSearchRows: LinearLayout
+    private lateinit var radioSearchPanel: LinearLayout
+    private lateinit var radioSearchButton: Button
+    private lateinit var radioSearchRows: LinearLayout
+    private var radioRequestId = 0L
+    private var radioCollectionMode: String = "Search"
+    private val radioStationStore by lazy { RadioBrowserStationStore(applicationContext) }
     private lateinit var catalogTypeButton: TextView
     private lateinit var catalogSearchButton: Button
+    private lateinit var appleCatalogSearchButton: Button
     private var selectedCatalogType: MusicBrainzEntityType = MusicBrainzEntityType.RECORDING
     private var catalogRequestId = 0L
     private var catalogSearchQuery: String? = null
@@ -155,6 +169,29 @@ class MainActivity : Activity() {
     private var userSeeking = false
     private var metadataRequestId = 0L
     private lateinit var libraryStore: LocalLibraryStore
+    private val localLyricsStore by lazy { LocalLyricsStore(applicationContext) }
+    private lateinit var lyricsImportButton: Button
+    private lateinit var lyricsStatusText: TextView
+    private lateinit var lyricsOffsetRow: LinearLayout
+    private lateinit var lyricsOffsetText: TextView
+    private lateinit var lyricsOffsetMinusButton: Button
+    private lateinit var lyricsOffsetPlusButton: Button
+    private lateinit var lyricsOffsetResetButton: Button
+    private lateinit var lyricsFullscreenButton: Button
+    private lateinit var lyricsLinesContainer: LinearLayout
+    private var lyricsFullscreenDialog: AlertDialog? = null
+    private var lyricsFullscreenListView: ListView? = null
+    private var lyricsFullscreenAdapter: BaseAdapter? = null
+    private var currentLyricsSource: ParsedLyrics? = null
+    private var currentLyrics: ParsedLyrics? = null
+    private var currentLyricsManualOffsetMs: Long = 0L
+    private var currentLyricsTrackUri: String? = null
+    private var renderedLyricsIndex: Int = Int.MIN_VALUE
+    private var lyricsRequestId: Long = 0L
+    private var pendingLyricsTrackUri: String? = null
+    private val lyricsExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "local-lyrics").apply { isDaemon = true }
+    }
     private val mainExecutor = Executor { command -> runOnUiThread(command) }
     private val artworkExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "track-metadata").apply { isDaemon = true }
@@ -169,12 +206,17 @@ class MainActivity : Activity() {
         Thread(runnable, "catalog-local-match").apply { isDaemon = true }
     }
     private val musicBrainzCatalog by lazy { MusicBrainzCatalog() }
+    private val appleMusicCatalog by lazy { AppleMusicCatalog() }
+    private val radioBrowserClient by lazy { RadioBrowserStationClient() }
     private val metadataResolver by lazy { LocalTrackMetadataResolver(applicationContext) }
     private val progressHandler = Handler(Looper.getMainLooper())
 
     private val progressUpdater = object : Runnable {
         override fun run() {
-            mediaController?.let(::updateProgress)
+            mediaController?.let { player ->
+                updateProgress(player)
+                updateLyricsPosition(player)
+            }
             progressHandler.postDelayed(this, 1000L)
         }
     }
@@ -263,6 +305,11 @@ class MainActivity : Activity() {
         catalogMatchExecutor.shutdownNow()
         metadataIndexExecutor.shutdownNow()
         artworkExecutor.shutdownNow()
+        lyricsExecutor.shutdownNow()
+        lyricsFullscreenDialog?.dismiss()
+        lyricsFullscreenDialog = null
+        lyricsFullscreenListView = null
+        lyricsFullscreenAdapter = null
         pendingMetadataUris.clear()
         super.onDestroy()
     }
@@ -369,6 +416,7 @@ class MainActivity : Activity() {
                 AlertDialog.Builder(this@MainActivity)
                     .setItems(arrayOf(
                         "Add to queue",
+                        "Play stream URL",
                         "Import to library",
                         "Create playlist",
                         "Save current queue",
@@ -381,15 +429,16 @@ class MainActivity : Activity() {
                     )) { _, which ->
                         when (which) {
                             0 -> openAudioPicker(REQUEST_OPEN_AUDIO)
-                            1 -> openAudioPicker(REQUEST_IMPORT_LIBRARY)
-                            2 -> showCreatePlaylistDialog()
-                            3 -> saveCurrentQueueToPlaylist()
-                            4 -> showSleepTimerDialog()
-                            5 -> showPlaybackSpeedDialog()
-                            6 -> showSkipSilenceDialog()
-                            7 -> showEqualizerDialog()
-                            8 -> showPlaybackStatsDialog()
-                            9 -> openSettings()
+                            1 -> showRemoteStreamDialog()
+                            2 -> openAudioPicker(REQUEST_IMPORT_LIBRARY)
+                            3 -> showCreatePlaylistDialog()
+                            4 -> saveCurrentQueueToPlaylist()
+                            5 -> showSleepTimerDialog()
+                            6 -> showPlaybackSpeedDialog()
+                            7 -> showSkipSilenceDialog()
+                            8 -> showEqualizerDialog()
+                            9 -> showPlaybackStatsDialog()
+                            10 -> openSettings()
                         }
                     }.show()
             }
@@ -443,10 +492,16 @@ class MainActivity : Activity() {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                     catalogRequestId++
+                    radioRequestId++
                     resetCatalogPaginationState()
                     catalogSearchRows.removeAllViews()
                     catalogSearchButton.isEnabled = true
                     catalogSearchButton.text = "Search public catalog"
+                    appleCatalogSearchButton.isEnabled = true
+                    appleCatalogSearchButton.text = "Search Apple Music catalog"
+                    radioSearchRows.removeAllViews()
+                    radioSearchButton.isEnabled = true
+                    radioSearchButton.text = "Search radio stations"
                     renderSearchResults()
                 }
                 override fun afterTextChanged(s: Editable?) = Unit
@@ -545,8 +600,19 @@ class MainActivity : Activity() {
             marginStart = dp(8)
         })
         catalogSearchPanel.addView(catalogActions)
+        appleCatalogSearchButton = Button(this).apply {
+            text = "Search Apple Music catalog"
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = roundedBackground(Color.rgb(48, 48, 48), dp(20))
+            setOnClickListener { searchAppleCatalog() }
+        }
+        catalogSearchPanel.addView(appleCatalogSearchButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(42)
+        ).apply { topMargin = dp(6) })
         catalogSearchPanel.addView(TextView(this).apply {
-            text = "MusicBrainz metadata only. Catalog results are not playable audio."
+            text = "MusicBrainz and Apple Music provide metadata only. Apple results open their store page; catalog results are not playable audio."
             textSize = 11f
             setTextColor(Color.rgb(145, 145, 145))
             setPadding(0, dp(7), 0, dp(4))
@@ -554,6 +620,77 @@ class MainActivity : Activity() {
         catalogSearchRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         catalogSearchPanel.addView(catalogSearchRows)
         searchPageContent.addView(catalogSearchPanel)
+
+        radioSearchPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(0, dp(12), 0, dp(12))
+        }
+        radioSearchPanel.addView(sectionHeading("Radio stations").apply {
+            textSize = 19f
+            setPadding(0, dp(4), 0, dp(6))
+        })
+        radioSearchPanel.addView(TextView(this).apply {
+            text = "Search public Radio Browser listings. Only HTTPS stream links are accepted; station availability depends on the provider."
+            textSize = 11f
+            setTextColor(Color.rgb(145, 145, 145))
+            setPadding(0, 0, 0, dp(6))
+        })
+        radioSearchButton = Button(this).apply {
+            text = "Search radio stations"
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = roundedBackground(Color.rgb(48, 48, 48), dp(20))
+            setOnClickListener { searchRadioBrowser() }
+        }
+        radioSearchPanel.addView(radioSearchButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(42)
+        ))
+        val radioCollectionTabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(8), 0, dp(4))
+        }
+        listOf("Search", "Favorites", "Recent", "Queue").forEach { mode ->
+            val tab = Button(this).apply {
+                text = mode
+                textSize = 11f
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                background = roundedBackground(
+                    if (radioCollectionMode == mode) Color.rgb(30, 110, 70) else Color.rgb(48, 48, 48),
+                    dp(18)
+                )
+                setOnClickListener {
+                    radioCollectionMode = mode
+                    radioCollectionTabs.childrenSequence().forEach { child ->
+                        (child as? Button)?.let {
+                            val selected = it.text.toString() == mode
+                            it.background = roundedBackground(
+                                if (selected) Color.rgb(30, 110, 70) else Color.rgb(48, 48, 48),
+                                dp(18)
+                            )
+                        }
+                    }
+                    if (mode == "Search") {
+                        radioSearchRows.removeAllViews()
+                        addRadioSearchStatus("Search for a station to browse Radio Browser.")
+                    } else if (mode == "Queue") {
+                        renderRadioQueue()
+                    } else {
+                        renderSavedRadioStations(mode)
+                    }
+                }
+            }
+            radioCollectionTabs.addView(tab, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+                marginEnd = dp(5)
+            })
+        }
+        radioSearchPanel.addView(radioCollectionTabs)
+        radioSearchRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        radioSearchPanel.addView(radioSearchRows)
+        searchPageContent.addView(radioSearchPanel)
+
         searchPage = ScrollView(this).apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
@@ -610,6 +747,10 @@ class MainActivity : Activity() {
         addSettingsRow(settingsContent, "Preload next track",
             "Prepare the next queue item to reduce start delay. This is not crossfade.") {
             showNextItemPreloadingDialog()
+        }
+        addSettingsRow(settingsContent, "Crossfade",
+            "Blend the end of one track into the beginning of the next.") {
+            showCrossfadeDialog()
         }
         addSettingsRow(settingsContent, "Equalizer",
             "Adjust ten frequency bands, preamp and sound presets.") {
@@ -965,6 +1106,73 @@ class MainActivity : Activity() {
                 marginStart = dp(6)
             })
         }
+        lyricsImportButton = Button(this).apply {
+            text = "Import synced lyrics (.lrc)"
+            isAllCaps = false
+            isEnabled = false
+            setOnClickListener { openLyricsPicker() }
+        }
+        lyricsStatusText = TextView(this).apply {
+            text = "Import an .lrc file to show lyrics in time with playback."
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(165, 165, 165))
+            setPadding(dp(8), dp(8), dp(8), dp(5))
+        }
+        lyricsOffsetText = TextView(this).apply {
+            text = "Offset: 0 ms"
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(190, 190, 190))
+            contentDescription = "Manual lyric timing offset"
+        }
+        lyricsOffsetMinusButton = Button(this).apply {
+            text = "−250 ms"
+            textSize = 11f
+            isAllCaps = false
+            isEnabled = false
+            setOnClickListener {
+                adjustLyricsOffset(-LyricsOffsetPolicy.STEP_MS)
+            }
+        }
+        lyricsOffsetPlusButton = Button(this).apply {
+            text = "+250 ms"
+            textSize = 11f
+            isAllCaps = false
+            isEnabled = false
+            setOnClickListener {
+                adjustLyricsOffset(LyricsOffsetPolicy.STEP_MS)
+            }
+        }
+        lyricsOffsetResetButton = Button(this).apply {
+            text = "Reset"
+            textSize = 11f
+            isAllCaps = false
+            isEnabled = false
+            setOnClickListener { setLyricsOffset(0L) }
+        }
+        lyricsOffsetRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            addView(lyricsOffsetMinusButton, LinearLayout.LayoutParams(0, dp(42), 1f))
+            addView(lyricsOffsetText, LinearLayout.LayoutParams(0, dp(42), 1.5f))
+            addView(lyricsOffsetPlusButton, LinearLayout.LayoutParams(0, dp(42), 1f))
+            addView(lyricsOffsetResetButton, LinearLayout.LayoutParams(0, dp(42), 0.8f))
+        }
+        lyricsFullscreenButton = Button(this).apply {
+            text = "Open fullscreen lyrics"
+            isAllCaps = false
+            isEnabled = false
+            visibility = View.GONE
+            setOnClickListener { openLyricsFullscreen() }
+        }
+        lyricsLinesContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(8), dp(4), dp(8), dp(8))
+        }
+
         nowPlayingPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -1004,6 +1212,21 @@ class MainActivity : Activity() {
             addView(statusText, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(5) })
+            addView(lyricsImportButton, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
+            ).apply { topMargin = dp(8) })
+            addView(lyricsStatusText, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+            addView(lyricsOffsetRow, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
+            ).apply { topMargin = dp(2) })
+            addView(lyricsFullscreenButton, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(42)
+            ).apply { topMargin = dp(2) })
+            addView(lyricsLinesContainer, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
         }
 
         val queueHeader = LinearLayout(this).apply {
@@ -1467,12 +1690,15 @@ class MainActivity : Activity() {
         browseGridPanel.visibility = if (query.isBlank()) View.VISIBLE else View.GONE
         searchResultsRows.visibility = if (query.isBlank()) View.GONE else View.VISIBLE
         catalogSearchPanel.visibility = if (query.isBlank()) View.GONE else View.VISIBLE
+        radioSearchPanel.visibility = if (query.isBlank()) View.GONE else View.VISIBLE
         if (query.isBlank()) {
             selectedLocalSearchFilter = LocalSearchFilter.ALL
             localSearchFilterRow.visibility = View.GONE
             localSearchFilterRow.removeAllViews()
             catalogRequestId++
+            radioRequestId++
             catalogSearchRows.removeAllViews()
+            radioSearchRows.removeAllViews()
             return
         }
 
@@ -1583,6 +1809,665 @@ class MainActivity : Activity() {
         catalogNextOffset = 0
         catalogTotalCount = 0
         loadCatalogPage(offset = 0, clearResults = true)
+    }
+
+    private fun searchAppleCatalog() {
+        val query = AppleMusicQueryPolicy.normalize(searchInput.text?.toString().orEmpty())
+        if (query == null) {
+            Toast.makeText(this, "Enter at least 2 characters (maximum 120)", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val type = when (selectedCatalogType) {
+            MusicBrainzEntityType.RECORDING -> AppleMusicEntityType.SONG
+            MusicBrainzEntityType.RELEASE_GROUP -> AppleMusicEntityType.ALBUM
+            MusicBrainzEntityType.ARTIST -> AppleMusicEntityType.ARTIST
+        }
+        val requestId = ++catalogRequestId
+        catalogPageRequestInFlight = true
+        catalogSearchButton.isEnabled = false
+        appleCatalogSearchButton.isEnabled = false
+        appleCatalogSearchButton.text = "Searching Apple Music…"
+        catalogSearchRows.removeAllViews()
+
+        catalogExecutor.execute {
+            val result = runCatching { appleMusicCatalog.search(query, type) }
+            mainExecutor.execute {
+                if (isFinishing || isDestroyed || requestId != catalogRequestId) return@execute
+                catalogPageRequestInFlight = false
+                catalogSearchButton.isEnabled = true
+                appleCatalogSearchButton.isEnabled = true
+                appleCatalogSearchButton.text = "Search Apple Music catalog"
+                catalogSearchRows.removeAllViews()
+                result.onSuccess { page ->
+                    if (page.results.isEmpty()) {
+                        addCatalogPageStatus("No Apple Music matches found.", Color.rgb(160, 160, 160))
+                    } else {
+                        addCatalogPageStatus(
+                            "Showing ${page.results.size} of ${page.totalCount} Apple Music matches",
+                            Color.rgb(145, 145, 145)
+                        )
+                        page.results.forEach(::addAppleCatalogResultRow)
+                    }
+                }.onFailure { error ->
+                    addCatalogPageStatus(
+                        error.message ?: "Apple Music catalog search failed. Try again.",
+                        Color.rgb(220, 145, 145)
+                    )
+                    addAppleCatalogRetryButton()
+                }
+            }
+        }
+    }
+
+    private fun searchRadioBrowser() {
+        val query = runCatching {
+            RadioBrowserStationPolicy.normalizeQuery(searchInput.text?.toString().orEmpty())
+        }.getOrElse {
+            Toast.makeText(this, "Enter at least 2 characters (maximum 80)", Toast.LENGTH_SHORT).show()
+            return
+        }
+        radioCollectionMode = "Search"
+        val requestId = ++radioRequestId
+        radioSearchButton.isEnabled = false
+        radioSearchButton.text = "Searching stations…"
+        radioSearchRows.removeAllViews()
+        catalogExecutor.execute {
+            val result = runCatching { radioBrowserClient.search(query) }
+            mainExecutor.execute {
+                if (isFinishing || isDestroyed || requestId != radioRequestId) return@execute
+                radioSearchButton.isEnabled = true
+                radioSearchButton.text = "Search radio stations"
+                radioSearchRows.removeAllViews()
+                result.onSuccess { stations ->
+                    if (stations.isEmpty()) {
+                        addRadioSearchStatus("No HTTPS stations found. Try another search.")
+                    } else {
+                        addRadioSearchStatus("Found ${stations.size} stations")
+                        stations.forEach(::addRadioStationRow)
+                    }
+                }.onFailure { error ->
+                    addRadioSearchStatus(error.message ?: "Radio station search failed.")
+                    val retry = Button(this@MainActivity).apply {
+                        text = "Retry radio search"
+                        isAllCaps = false
+                        setOnClickListener { searchRadioBrowser() }
+                    }
+                    radioSearchRows.addView(retry)
+                }
+            }
+        }
+    }
+
+    private fun renderSavedRadioStations(mode: String) {
+        if (!::radioSearchRows.isInitialized) return
+        radioSearchRows.removeAllViews()
+        val stations = if (mode == "Favorites") {
+            radioStationStore.favoriteStations()
+        } else {
+            radioStationStore.recentStations()
+        }
+        if (stations.isEmpty()) {
+            addRadioSearchStatus(
+                if (mode == "Favorites") "No favorite stations yet. Tap ☆ on a station to save it."
+                else "No recently played radio stations yet."
+            )
+            return
+        }
+        addRadioSearchStatus(if (mode == "Favorites") "Saved favorites" else "Recently played")
+        stations.forEach { addRadioStationRow(it) }
+    }
+
+    private fun renderRadioQueue() {
+        if (!::radioSearchRows.isInitialized) return
+        radioSearchRows.removeAllViews()
+        val stations = radioStationStore.radioQueueStations()
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val playAll = Button(this).apply {
+            text = "Play radio queue"
+            isAllCaps = false
+            isEnabled = stations.isNotEmpty()
+            setOnClickListener { playRadioQueue() }
+        }
+        actions.addView(playAll, LinearLayout.LayoutParams(0, dp(42), 1f))
+        val clear = Button(this).apply {
+            text = "Clear"
+            isAllCaps = false
+            isEnabled = stations.isNotEmpty()
+            setOnClickListener {
+                radioStationStore.clearRadioQueue()
+                renderRadioQueue()
+            }
+        }
+        actions.addView(clear, LinearLayout.LayoutParams(dp(78), dp(42)).apply {
+            marginStart = dp(6)
+        })
+        radioSearchRows.addView(actions)
+        if (stations.isEmpty()) {
+            addRadioSearchStatus("Your radio queue is empty. Add stations from Search or Favorites.")
+            return
+        }
+        addRadioSearchStatus("${stations.size} stations queued · maximum 50")
+        stations.forEach(::addRadioStationRow)
+    }
+
+    private fun LinearLayout.childrenSequence(): Sequence<View> =
+        (0 until childCount).asSequence().map(::getChildAt)
+
+    private fun addRadioSearchStatus(message: String) {
+        radioSearchRows.addView(TextView(this).apply {
+            text = message
+            textSize = 12f
+            setTextColor(Color.rgb(155, 155, 155))
+            setPadding(0, dp(8), 0, dp(6))
+        })
+    }
+
+    private fun addRadioStationRow(station: RadioBrowserStation, queueIndex: Int? = null) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(9), 0, dp(9))
+        }
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        details.addView(TextView(this).apply {
+            text = station.name
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            maxLines = 2
+        })
+        val metadata = listOfNotNull(
+            station.country,
+            station.codec,
+            station.bitrateKbps?.let { "$it kbps" }
+        ).joinToString(" · ").ifBlank { station.tags.orEmpty() }
+        details.addView(TextView(this).apply {
+            text = metadata.ifBlank { "Radio Browser station" }
+            textSize = 11f
+            setTextColor(Color.rgb(150, 150, 150))
+            maxLines = 2
+        })
+        row.addView(details, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val favorite = Button(this).apply {
+            text = if (radioStationStore.isFavorite(station.id)) "★" else "☆"
+            textSize = 17f
+            isAllCaps = false
+            minWidth = dp(40)
+            setOnClickListener {
+                val saved = radioStationStore.toggleFavorite(station)
+                text = if (saved) "★" else "☆"
+                Toast.makeText(
+                    this@MainActivity,
+                    if (saved) "Added to radio favorites" else "Removed from radio favorites",
+                    Toast.LENGTH_SHORT
+                ).show()
+                if (radioCollectionMode == "Favorites") renderSavedRadioStations("Favorites")
+            }
+        }
+        row.addView(favorite, LinearLayout.LayoutParams(dp(42), dp(40)).apply {
+            marginStart = dp(4)
+        })
+        val queue = Button(this).apply {
+            text = "+"
+            textSize = 17f
+            isAllCaps = false
+            contentDescription = "Add ${station.name} to radio queue"
+            setOnClickListener {
+                val added = radioStationStore.addToRadioQueue(station)
+                Toast.makeText(
+                    this@MainActivity,
+                    if (added) "Added to radio queue" else "Already queued or queue is full",
+                    Toast.LENGTH_SHORT
+                ).show()
+                if (radioCollectionMode == "Queue") renderRadioQueue()
+            }
+        }
+        row.addView(queue, LinearLayout.LayoutParams(dp(40), dp(40)).apply {
+            marginStart = dp(3)
+        })
+        if (radioCollectionMode == "Queue") {
+            val up = Button(this).apply {
+                text = "↑"
+                isAllCaps = false
+                isEnabled = (queueIndex ?: 0) > 0
+                contentDescription = "Move ${station.name} up in radio queue"
+                setOnClickListener {
+                    val index = radioStationStore.radioQueueStations().indexOfFirst { it.id == station.id }
+                    if (radioStationStore.moveRadioQueueStation(index, index - 1)) renderRadioQueue()
+                }
+            }
+            row.addView(up, LinearLayout.LayoutParams(dp(36), dp(40)).apply {
+                marginStart = dp(3)
+            })
+            val down = Button(this).apply {
+                text = "↓"
+                isAllCaps = false
+                isEnabled = (queueIndex ?: Int.MAX_VALUE) < radioStationStore.radioQueueStations().lastIndex
+                contentDescription = "Move ${station.name} down in radio queue"
+                setOnClickListener {
+                    val index = radioStationStore.radioQueueStations().indexOfFirst { it.id == station.id }
+                    if (radioStationStore.moveRadioQueueStation(index, index + 1)) renderRadioQueue()
+                }
+            }
+            row.addView(down, LinearLayout.LayoutParams(dp(36), dp(40)).apply {
+                marginStart = dp(2)
+            })
+            val remove = Button(this).apply {
+                text = "×"
+                isAllCaps = false
+                contentDescription = "Remove ${station.name} from radio queue"
+                setOnClickListener {
+                    radioStationStore.removeFromRadioQueue(station.id)
+                    renderRadioQueue()
+                }
+            }
+            row.addView(remove, LinearLayout.LayoutParams(dp(40), dp(40)).apply {
+                marginStart = dp(3)
+            })
+        }
+        val play = Button(this).apply {
+            text = "Play"
+            textSize = 11f
+            isAllCaps = false
+            setOnClickListener { playRadioStation(station) }
+        }
+        row.addView(play, LinearLayout.LayoutParams(dp(68), dp(40)).apply {
+            marginStart = dp(4)
+        })
+        radioSearchRows.addView(row)
+        radioSearchRows.addView(View(this).apply {
+            setBackgroundColor(Color.rgb(42, 42, 42))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+    }
+
+    private fun showRemoteStreamDialog() {
+        val input = EditText(this).apply {
+            hint = "https://your-server.example/music/track.mp3"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine(true)
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(input, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)
+            ))
+            addView(TextView(this@MainActivity).apply {
+                text = "Enter a direct HTTPS audio URL from a server or music source you are authorized to use."
+                textSize = 12f
+                setTextColor(Color.LTGRAY)
+            })
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Play from server")
+            .setView(container)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Play") { _, _ ->
+                val raw = input.text.toString().trim()
+                val uri = runCatching { Uri.parse(raw) }.getOrNull()
+                val valid = uri != null &&
+                    uri.scheme.equals("https", ignoreCase = true) &&
+                    !uri.host.isNullOrBlank() &&
+                    uri.userInfo == null &&
+                    (uri.port == -1 || uri.port == 443) &&
+                    uri.fragment == null
+                if (!valid) {
+                    Toast.makeText(this, "Use a valid HTTPS audio URL without embedded credentials.", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                val controller = mediaController
+                if (controller == null) {
+                    Toast.makeText(this, "Playback service is connecting. Try again shortly.", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                val title = uri.lastPathSegment?.substringAfterLast('/')?.takeIf(String::isNotBlank)
+                    ?: "Server audio"
+                val item = MediaItem.Builder()
+                    .setMediaId("remote:${uri}")
+                    .setUri(uri)
+                    .setMediaMetadata(
+                        MediaMetadata.Builder()
+                            .setTitle(title)
+                            .setArtist("Remote server")
+                            .build()
+                    )
+                    .build()
+                controller.setMediaItem(item)
+                controller.prepare()
+                controller.play()
+                statusText.text = "Connecting to remote audio…"
+                showPage("home")
+            }
+            .show()
+    }
+
+    private fun radioMediaItem(station: RadioBrowserStation): MediaItem =
+        MediaItem.Builder()
+            .setMediaId("radio:${station.id}")
+            .setUri(Uri.parse(station.streamUrl))
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(station.name)
+                    .setArtist("Radio Browser")
+                    .build()
+            )
+            .build()
+
+    private fun playRadioStation(station: RadioBrowserStation) {
+        val controller = mediaController
+        if (controller == null) {
+            Toast.makeText(this, "Playback service is connecting. Try again shortly.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        radioStationStore.recordRecent(station)
+        controller.setMediaItem(radioMediaItem(station))
+        controller.prepare()
+        controller.play()
+        statusText.text = "Connecting to ${station.name}…"
+        showPage("home")
+    }
+
+    private fun playRadioQueue() {
+        val controller = mediaController
+        if (controller == null) {
+            Toast.makeText(this, "Playback service is connecting. Try again shortly.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val stations = radioStationStore.radioQueueStations()
+        if (stations.isEmpty()) {
+            Toast.makeText(this, "Your radio queue is empty.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        stations.forEach(radioStationStore::recordRecent)
+        controller.setMediaItems(stations.map(::radioMediaItem), 0, 0L)
+        controller.prepare()
+        controller.play()
+        statusText.text = "Playing radio queue · ${stations.size} stations"
+        showPage("home")
+    }
+
+    private fun addAppleCatalogRetryButton() {
+        val button = Button(this).apply {
+            text = "Retry Apple Music search"
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = roundedBackground(Color.rgb(48, 48, 48), dp(20))
+            setOnClickListener { searchAppleCatalog() }
+        }
+        catalogSearchRows.addView(button, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(44)
+        ).apply { topMargin = dp(6) })
+    }
+
+    private fun addAppleCatalogResultRow(result: AppleMusicResult) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, dp(8))
+            contentDescription = "View Apple Music details for ${result.title}"
+            setOnClickListener { showAppleCatalogDetails(result) }
+        }
+        row.addView(TextView(this).apply {
+            text = when (result.type) {
+                AppleMusicEntityType.SONG -> "♫"
+                AppleMusicEntityType.ALBUM -> "▣"
+                AppleMusicEntityType.ARTIST -> "♙"
+            }
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(30, 215, 96))
+        }, LinearLayout.LayoutParams(dp(42), dp(48)))
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        details.addView(TextView(this).apply {
+            text = result.title
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        val subtitle = listOfNotNull(
+            result.artist,
+            result.album?.takeIf { result.type == AppleMusicEntityType.SONG }
+        ).distinct().joinToString(" · ")
+        if (subtitle.isNotBlank()) {
+            details.addView(TextView(this).apply {
+                text = subtitle
+                textSize = 11f
+                setTextColor(Color.rgb(175, 175, 175))
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+        }
+        val duration = result.durationMs?.let(::formatTime)
+        if (duration != null) {
+            details.addView(TextView(this).apply {
+                text = duration
+                textSize = 10f
+                setTextColor(Color.rgb(140, 140, 140))
+            })
+        }
+        if (result.type == AppleMusicEntityType.SONG) {
+            details.addView(TextView(this).apply {
+                text = "Find possible local match"
+                textSize = 11f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(80, 220, 130))
+                setPadding(0, dp(5), 0, 0)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { showAppleLocalMatches(result) }
+            })
+        }
+        row.addView(details, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(TextView(this).apply {
+            text = "↗"
+            textSize = 18f
+            setTextColor(Color.rgb(150, 150, 150))
+            contentDescription = "Open store page"
+        }, LinearLayout.LayoutParams(dp(30), dp(40)))
+        catalogSearchRows.addView(row)
+        catalogSearchRows.addView(View(this).apply {
+            setBackgroundColor(Color.rgb(40, 40, 40))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+    }
+
+    private fun showAppleCatalogDetails(result: AppleMusicResult) {
+        val kind = when (result.type) {
+            AppleMusicEntityType.SONG -> "Song"
+            AppleMusicEntityType.ALBUM -> "Album"
+            AppleMusicEntityType.ARTIST -> "Artist"
+        }
+        val metadata = buildList {
+            add(kind)
+            result.artist?.let { add("Artist: $it") }
+            result.album?.takeIf { result.type == AppleMusicEntityType.SONG }?.let { add("Album: $it") }
+            result.durationMs?.let { add("Duration: ${formatTime(it)}") }
+            add("Apple catalog ID: ${result.id}")
+            add("")
+            add("Catalog information only. Audio is not streamed or downloaded by this result.")
+        }.joinToString("\n")
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(result.title)
+            .setMessage(metadata)
+            .setPositiveButton("Open Apple Music") { _, _ ->
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(result.storeUrl)))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(
+                        this,
+                        "No browser or store app can open this Apple Music link.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            .setNegativeButton("Close", null)
+            .apply {
+                if (result.type == AppleMusicEntityType.ALBUM) {
+                    setNeutralButton("Load tracklist", null)
+                }
+            }
+            .create()
+        dialog.setOnShowListener {
+            if (result.type == AppleMusicEntityType.ALBUM) {
+                val tracklistButton = dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
+                    ?: return@setOnShowListener
+                tracklistButton.setOnClickListener {
+                    tracklistButton.isEnabled = false
+                    tracklistButton.text = "Loading…"
+                    val requestId = ++catalogDetailRequestId
+                    catalogExecutor.execute {
+                        val loaded = runCatching {
+                            appleMusicCatalog.lookupAlbumTracks(result.id)
+                        }
+                        mainExecutor.execute {
+                            if (isFinishing || isDestroyed || requestId != catalogDetailRequestId ||
+                                !dialog.isShowing
+                            ) return@execute
+                            loaded.onSuccess { tracks ->
+                                val trackText = if (tracks.isEmpty()) {
+                                    "No track listing was returned by Apple."
+                                } else {
+                                    val visibleTracks = tracks.take(MAX_APPLE_ALBUM_TRACKS_IN_DETAILS)
+                                    buildString {
+                                        append("Tracklist (")
+                                        append(tracks.size)
+                                        append(" tracks):\n")
+                                        visibleTracks.forEachIndexed { index, track ->
+                                            append(index + 1)
+                                            append(". ")
+                                            append(track.title)
+                                            track.durationMs?.let {
+                                                append("  ·  ")
+                                                append(formatTime(it))
+                                            }
+                                            append('\n')
+                                        }
+                                        if (tracks.size > visibleTracks.size) {
+                                            append("…and ")
+                                            append(tracks.size - visibleTracks.size)
+                                            append(" more")
+                                        }
+                                    }.trimEnd()
+                                }
+                                dialog.setMessage(metadata + "\n\n" + trackText)
+                            }.onFailure { error ->
+                                dialog.setMessage(
+                                    metadata + "\n\n" +
+                                        (error.message ?: "Could not load the album tracklist.")
+                                )
+                            }
+                            tracklistButton.isEnabled = true
+                            tracklistButton.text = "Reload tracklist"
+                        }
+                    }
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showAppleLocalMatches(result: AppleMusicResult) {
+        val matchRows = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        val scroll = ScrollView(this).apply { addView(matchRows) }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Possible local matches")
+            .setView(scroll)
+            .setNegativeButton("Close", null)
+            .create()
+        matchRows.addView(TextView(this).apply {
+            text = "Comparing title, artist and album. Suggestions are estimates and never modify your files."
+            textSize = 12f
+            setTextColor(Color.rgb(160, 160, 160))
+            setPadding(0, 0, 0, dp(10))
+        })
+        val progress = TextView(this).apply {
+            text = "Checking your local library…"
+            textSize = 12f
+            setTextColor(Color.rgb(180, 180, 180))
+        }
+        matchRows.addView(progress)
+        dialog.show()
+
+        catalogMatchExecutor.execute {
+            val loaded = runCatching {
+                val tracks = libraryStore.snapshot().tracks
+                tracks to AppleMusicLocalMatchPolicy.rank(tracks, result)
+            }
+            mainExecutor.execute {
+                if (isFinishing || isDestroyed || !dialog.isShowing) return@execute
+                matchRows.removeAllViews()
+                loaded.onSuccess { (tracks, matches) ->
+                    when {
+                        tracks.isEmpty() -> addCatalogLocalMatchMessage(
+                            matchRows,
+                            "Import local audio to see possible matches here."
+                        )
+                        matches.isEmpty() -> addCatalogLocalMatchMessage(
+                            matchRows,
+                            "No likely local matches were found. Your files have not been changed."
+                        )
+                        else -> matches.forEach { match ->
+                            val item = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(dp(4), dp(9), dp(4), dp(9))
+                                isClickable = true
+                                isFocusable = true
+                                contentDescription = "Possible match: ${match.track.displayTitle}, estimated score ${match.score} percent"
+                                setOnClickListener {
+                                    AlertDialog.Builder(this@MainActivity)
+                                        .setTitle(match.track.displayTitle)
+                                        .setMessage(
+                                            "Estimated match: ${match.score}/100 · ${match.confidence.label}. " +
+                                                "This is only a suggestion and does not change the file."
+                                        )
+                                        .setPositiveButton("Play local file") { _, _ ->
+                                            startQueue(listOf(Uri.parse(match.track.uri)))
+                                        }
+                                        .setNegativeButton("Cancel", null)
+                                        .show()
+                                }
+                            }
+                            item.addView(TextView(this).apply {
+                                text = match.track.displayTitle
+                                textSize = 13f
+                                typeface = Typeface.DEFAULT_BOLD
+                                setTextColor(Color.WHITE)
+                            })
+                            item.addView(TextView(this).apply {
+                                text = "${match.score}/100 · ${match.confidence.label}"
+                                textSize = 11f
+                                setTextColor(Color.rgb(80, 220, 130))
+                            })
+                            matchRows.addView(item)
+                            matchRows.addView(View(this).apply {
+                                setBackgroundColor(Color.rgb(42, 42, 42))
+                            }, LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.MATCH_PARENT, dp(1)
+                            ))
+                        }
+                    }
+                }.onFailure {
+                    addCatalogLocalMatchMessage(
+                        matchRows,
+                        "Local files could not be checked. Your library has not been changed.",
+                        Color.rgb(215, 145, 145)
+                    )
+                }
+            }
+        }
     }
 
     private fun resetCatalogPaginationState() {
@@ -2831,6 +3716,88 @@ class MainActivity : Activity() {
         startActivityForResult(intent, requestCode)
     }
 
+    private fun openLyricsPicker() {
+        val trackUri = mediaController?.currentMediaItem?.localConfiguration?.uri?.toString()
+        if (trackUri.isNullOrBlank()) {
+            Toast.makeText(this, "Choose a local track first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        pendingLyricsTrackUri = trackUri
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        @Suppress("DEPRECATION")
+        startActivityForResult(intent, REQUEST_IMPORT_LYRICS)
+    }
+
+    private fun importLyrics(uri: Uri) {
+        val trackUri = pendingLyricsTrackUri
+        pendingLyricsTrackUri = null
+        if (trackUri.isNullOrBlank()) {
+            Toast.makeText(this, "The selected track is no longer available", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val requestId = ++lyricsRequestId
+        lyricsStatusText.text = "Importing synced lyrics…"
+        lyricsExecutor.execute {
+            val result = runCatching {
+                val fileName = runCatching { displayName(uri) }
+                    .getOrDefault(uri.lastPathSegment.orEmpty())
+                require(fileName.endsWith(".lrc", ignoreCase = true)) {
+                    "Choose an .lrc lyrics file."
+                }
+                val source = contentResolver.openInputStream(uri)?.use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8_192)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        require(output.size() + count <= LocalLyricsStore.MAX_FILE_BYTES) {
+                            "The lyrics file is larger than 256 KB."
+                        }
+                        output.write(buffer, 0, count)
+                    }
+                    String(output.toByteArray(), Charsets.UTF_8).removePrefix("\uFEFF")
+                } ?: throw IllegalArgumentException("Could not open the selected lyrics file.")
+                val parsed = LrcParser.parse(source)
+                check(localLyricsStore.save(trackUri, source)) {
+                    "Could not save lyrics in the app's private storage."
+                }
+                parsed to localLyricsStore.readOffset(trackUri)
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed || lyricsRequestId != requestId ||
+                    mediaController?.currentMediaItem?.localConfiguration?.uri?.toString() != trackUri
+                ) return@runOnUiThread
+
+                result.onSuccess { (sourceLyrics, manualOffsetMs) ->
+                    currentLyricsTrackUri = trackUri
+                    currentLyricsSource = sourceLyrics
+                    currentLyricsManualOffsetMs = manualOffsetMs
+                    currentLyrics = LyricsOffsetPolicy.applyManualOffset(
+                        sourceLyrics,
+                        manualOffsetMs
+                    )
+                    renderedLyricsIndex = Int.MIN_VALUE
+                    lyricsOffsetRow.visibility = View.VISIBLE
+                    updateLyricsOffsetControls()
+                    lyricsStatusText.text = "Synced lyrics • ${sourceLyrics.lines.size} lines • tap a line to seek"
+                    mediaController?.let(::updateLyricsPosition)
+                    Toast.makeText(this, "Lyrics saved for this track", Toast.LENGTH_SHORT).show()
+                }.onFailure { error ->
+                    lyricsStatusText.text = "Could not import this lyrics file."
+                    Toast.makeText(
+                        this,
+                        error.message ?: "Could not import lyrics",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
     @Deprecated("Using the platform document picker keeps the initial scaffold dependency-light.")
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -2843,6 +3810,16 @@ class MainActivity : Activity() {
                     searchInput.setText(spoken)
                     searchInput.setSelection(searchInput.text.length)
                 }
+            }
+            return
+        }
+        if (requestCode == REQUEST_IMPORT_LYRICS) {
+            if (resultCode == RESULT_OK) {
+                val uri = data?.data
+                if (uri != null) importLyrics(uri)
+                else pendingLyricsTrackUri = null
+            } else {
+                pendingLyricsTrackUri = null
             }
             return
         }
@@ -3485,7 +4462,25 @@ class MainActivity : Activity() {
                 "Equalizer" to if (bundle.getBoolean("stats_equalizer_enabled")) "On" else "Off"
             ))
 
+            val outputHealthRows = mutableListOf<Pair<String, String>>()
+            if (bundle.containsKey("stats_audio_underrun_count")) {
+                outputHealthRows += "Underrun events" to bundle.getLong("stats_audio_underrun_count").toString()
+            }
+            if (bundle.containsKey("stats_audio_underrun_buffer_bytes")) {
+                outputHealthRows += "Last output buffer" to bundle.getInt("stats_audio_underrun_buffer_bytes").toString() + " bytes"
+            }
+            if (bundle.containsKey("stats_audio_underrun_buffer_ms")) {
+                outputHealthRows += "Last buffer duration" to bundle.getLong("stats_audio_underrun_buffer_ms").toString() + " ms"
+            }
+            if (bundle.containsKey("stats_audio_underrun_since_feed_ms")) {
+                outputHealthRows += "Last time since feed" to bundle.getLong("stats_audio_underrun_since_feed_ms").toString() + " ms"
+            }
+            addSection("Audio output health", outputHealthRows)
+
             val outputRows = mutableListOf<Pair<String, String>>()
+            if (bundle.containsKey("stats_audio_session_id")) {
+                outputRows += "Audio session ID" to bundle.getInt("stats_audio_session_id").toString()
+            }
             bundle.getString("stats_connected_outputs")?.let { outputRows += "Connected outputs*" to it }
             if (bundle.containsKey("stats_mixer_sample_rate_hz")) outputRows += "Android mixer rate" to formatRate(bundle.getInt("stats_mixer_sample_rate_hz"))
             addSection("Android audio system", outputRows)
@@ -3801,6 +4796,53 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun showCrossfadeDialog() {
+        val controller = mediaController
+        if (controller == null) {
+            Toast.makeText(this, "Playback service is not connected yet", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val preferences = getSharedPreferences("playback_preferences", MODE_PRIVATE)
+        val enabled = preferences.getBoolean("crossfade_enabled", false)
+        val durationMs = preferences.getLong("crossfade_duration_ms", 5_000L)
+        val options = arrayOf("Off", "3 seconds", "5 seconds", "8 seconds", "10 seconds")
+        val durations = longArrayOf(0L, 3_000L, 5_000L, 8_000L, 10_000L)
+        val selected = if (!enabled) 0 else durations.indices.minByOrNull {
+            kotlin.math.abs(durations[it] - durationMs)
+        } ?: 2
+
+        AlertDialog.Builder(this)
+            .setTitle("Crossfade")
+            .setMessage("Overlaps consecutive local tracks with a smooth volume transition. It is skipped when track duration or queue traversal cannot be verified.")
+            .setSingleChoiceItems(options, selected) { dialog, which ->
+                val nextDuration = durations[which].takeIf { it > 0L } ?: 5_000L
+                val nextEnabled = which != 0
+                val command = SessionCommand(PlaybackService.ACTION_SET_CROSSFADE, Bundle.EMPTY)
+                val args = Bundle().apply {
+                    putBoolean(PlaybackService.EXTRA_CROSSFADE_ENABLED, nextEnabled)
+                    putLong(PlaybackService.EXTRA_CROSSFADE_DURATION_MS, nextDuration)
+                }
+                val future = controller.sendCustomCommand(command, args)
+                future.addListener({
+                    val success = runCatching {
+                        future.get().resultCode == androidx.media3.session.SessionResult.RESULT_SUCCESS
+                    }.getOrDefault(false)
+                    runOnUiThread {
+                        val message = when {
+                            !success -> "Could not change crossfade"
+                            !nextEnabled -> "Crossfade disabled"
+                            else -> "Crossfade enabled — ${nextDuration / 1_000L}s"
+                        }
+                        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+                    }
+                }, Executor { runnable -> runnable.run() })
+                dialog.dismiss()
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
     private fun showPlaybackSpeedDialog() {
         val controller = mediaController
         if (controller == null) {
@@ -4105,6 +5147,9 @@ class MainActivity : Activity() {
         previousButton.isEnabled = hasMedia && player.hasPreviousMediaItem()
         nextButton.isEnabled = hasMedia && player.hasNextMediaItem()
         addQueueButton.isEnabled = true
+        if (::lyricsImportButton.isInitialized) {
+            lyricsImportButton.isEnabled = player.currentMediaItem?.localConfiguration?.uri != null
+        }
         shuffleButton.isEnabled = hasMedia
         repeatButton.isEnabled = hasMedia
         shuffleButton.text = if (player.shuffleModeEnabled) "Smart shuffle on" else "Smart shuffle off"
@@ -4181,6 +5226,12 @@ class MainActivity : Activity() {
      * bounded artwork bytes. The Activity only renders that session metadata.
      */
     private fun loadTrackPresentation(mediaItem: MediaItem?) {
+        if (::lyricsLinesContainer.isInitialized &&
+            ::lyricsStatusText.isInitialized &&
+            ::lyricsImportButton.isInitialized
+        ) {
+            loadLocalLyrics(mediaItem)
+        }
         val uri = mediaItem?.localConfiguration?.uri
         if (mediaItem == null || uri == null) {
             metadataRequestId++
@@ -4248,6 +5299,300 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun loadLocalLyrics(mediaItem: MediaItem?) {
+        val trackUri = mediaItem?.localConfiguration?.uri?.toString()
+        if (currentLyricsTrackUri == trackUri) return
+
+        lyricsFullscreenDialog?.dismiss()
+        currentLyricsTrackUri = trackUri
+        val requestId = ++lyricsRequestId
+        currentLyricsSource = null
+        currentLyrics = null
+        currentLyricsManualOffsetMs = 0L
+        renderedLyricsIndex = Int.MIN_VALUE
+        lyricsLinesContainer.removeAllViews()
+        lyricsOffsetRow.visibility = View.GONE
+        updateLyricsOffsetControls()
+        lyricsStatusText.text = if (trackUri == null) {
+            "Choose a local track to import synced lyrics."
+        } else {
+            "Checking for saved lyrics…"
+        }
+        lyricsImportButton.isEnabled = !trackUri.isNullOrBlank()
+        if (trackUri == null) return
+
+        lyricsExecutor.execute {
+            val source = localLyricsStore.read(trackUri)
+            val parsed = source?.let { text ->
+                runCatching { LrcParser.parse(text) }.getOrNull()
+            }
+            val manualOffsetMs = localLyricsStore.readOffset(trackUri)
+            runOnUiThread {
+                if (isFinishing || isDestroyed ||
+                    lyricsRequestId != requestId ||
+                    currentLyricsTrackUri != trackUri
+                ) return@runOnUiThread
+                if (parsed == null) {
+                    lyricsStatusText.text = if (source == null) {
+                        "No synced lyrics saved for this track."
+                    } else {
+                        "Saved lyrics could not be parsed. Import a valid .lrc file."
+                    }
+                    lyricsLinesContainer.removeAllViews()
+                    lyricsOffsetRow.visibility = View.GONE
+                    updateLyricsOffsetControls()
+                    return@runOnUiThread
+                }
+                currentLyricsSource = parsed
+                currentLyricsManualOffsetMs = manualOffsetMs
+                currentLyrics = LyricsOffsetPolicy.applyManualOffset(parsed, manualOffsetMs)
+                lyricsOffsetRow.visibility = View.VISIBLE
+                updateLyricsOffsetControls()
+                lyricsStatusText.text = "Synced lyrics • ${parsed.lines.size} lines • tap a line to seek"
+                mediaController?.let(::updateLyricsPosition)
+            }
+        }
+    }
+
+    private fun updateLyricsOffsetControls() {
+        if (!::lyricsOffsetRow.isInitialized) return
+        val hasLyrics = currentLyricsSource != null && !currentLyricsTrackUri.isNullOrBlank()
+        lyricsOffsetRow.visibility = if (hasLyrics) View.VISIBLE else View.GONE
+        val offset = currentLyricsManualOffsetMs
+        lyricsOffsetText.text = when {
+            offset > 0L -> " ${offset} ms later"
+            offset < 0L -> " ${-offset} ms earlier"
+            else -> "Default timing"
+        }
+        lyricsOffsetMinusButton.isEnabled = hasLyrics &&
+            offset > -LyricsOffsetPolicy.MAX_MANUAL_OFFSET_MS
+        lyricsOffsetPlusButton.isEnabled = hasLyrics &&
+            offset < LyricsOffsetPolicy.MAX_MANUAL_OFFSET_MS
+        lyricsOffsetResetButton.isEnabled = hasLyrics && offset != 0L
+        lyricsFullscreenButton.isEnabled = hasLyrics
+        lyricsFullscreenButton.visibility = if (hasLyrics) View.VISIBLE else View.GONE
+    }
+
+    private fun adjustLyricsOffset(deltaMs: Long) {
+        setLyricsOffset(LyricsOffsetPolicy.adjustOffset(currentLyricsManualOffsetMs, deltaMs))
+    }
+
+    private fun setLyricsOffset(offsetMs: Long) {
+        val trackUri = currentLyricsTrackUri ?: return
+        val sourceLyrics = currentLyricsSource ?: return
+        val adjustedOffset = LyricsOffsetPolicy.clampOffset(offsetMs)
+        currentLyricsManualOffsetMs = adjustedOffset
+        localLyricsStore.saveOffset(trackUri, adjustedOffset)
+        currentLyrics = LyricsOffsetPolicy.applyManualOffset(sourceLyrics, adjustedOffset)
+        renderedLyricsIndex = Int.MIN_VALUE
+        updateLyricsOffsetControls()
+        mediaController?.let(::updateLyricsPosition)
+    }
+
+    private fun updateLyricsPosition(player: Player) {
+        val parsed = currentLyrics ?: return
+        val index = LyricTimeline.currentIndex(
+            parsed.lines,
+            player.currentPosition.coerceAtLeast(0L)
+        )
+        if (index == renderedLyricsIndex) return
+        renderedLyricsIndex = index
+        renderLyricsWindow(parsed, index)
+        lyricsFullscreenAdapter?.notifyDataSetChanged()
+        if (index >= 0) {
+            lyricsFullscreenListView?.post {
+                if (lyricsFullscreenDialog?.isShowing == true) {
+                    lyricsFullscreenListView?.smoothScrollToPosition(index)
+                }
+            }
+        }
+    }
+
+    private fun renderLyricsWindow(parsed: ParsedLyrics, currentIndex: Int) {
+        lyricsLinesContainer.removeAllViews()
+        if (parsed.lines.isEmpty()) return
+
+        val center = currentIndex.coerceAtLeast(0)
+        val first = (center - 2).coerceAtLeast(0)
+        val last = (center + 2).coerceAtMost(parsed.lines.lastIndex)
+        for (index in first..last) {
+            val line = parsed.lines[index]
+            lyricsLinesContainer.addView(TextView(this).apply {
+                text = line.text.ifBlank { "♪" }
+                textSize = if (index == currentIndex) 17f else 13f
+                typeface = if (index == currentIndex) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                gravity = Gravity.CENTER
+                setTextColor(
+                    if (index == currentIndex) Color.rgb(30, 215, 96)
+                    else Color.rgb(170, 170, 170)
+                )
+                setPadding(dp(8), dp(7), dp(8), dp(7))
+                isClickable = true
+                isFocusable = true
+                contentDescription = "Seek to ${formatTime(line.timestampMs)}: ${line.text}"
+                setOnClickListener {
+                    val active = mediaController ?: return@setOnClickListener
+                    if (active.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) {
+                        active.seekTo(line.timestampMs)
+                    }
+                }
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+        }
+    }
+
+    private fun openLyricsFullscreen() {
+        val parsed = currentLyrics ?: return
+        if (parsed.lines.isEmpty()) return
+
+        val metadata = mediaController?.mediaMetadata
+        val trackTitle = metadata?.title?.toString()?.takeIf { it.isNotBlank() }
+            ?: "Synced lyrics"
+        val artist = metadata?.artist?.toString()?.takeIf { it.isNotBlank() }.orEmpty()
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(12, 16, 14))
+            setPadding(dp(16), dp(14), dp(16), dp(8))
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val titleColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        titleColumn.addView(TextView(this).apply {
+            text = trackTitle
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        if (artist.isNotBlank()) {
+            titleColumn.addView(TextView(this).apply {
+                text = artist
+                textSize = 13f
+                setTextColor(Color.rgb(175, 185, 179))
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+        }
+        val closeButton = Button(this).apply {
+            text = "Close"
+            isAllCaps = false
+            contentDescription = "Close fullscreen lyrics"
+        }
+        header.addView(titleColumn, LinearLayout.LayoutParams(0, dp(56), 1f))
+        header.addView(closeButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            dp(48)
+        ))
+        root.addView(header, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(60)
+        ))
+
+        val offsetSummary = TextView(this).apply {
+            text = when {
+                currentLyricsManualOffsetMs > 0L ->
+                    "Timing adjusted ${currentLyricsManualOffsetMs} ms later"
+                currentLyricsManualOffsetMs < 0L ->
+                    "Timing adjusted ${-currentLyricsManualOffsetMs} ms earlier"
+                else -> "Using LRC timing"
+            }
+            textSize = 12f
+            setTextColor(Color.rgb(145, 160, 151))
+            setPadding(0, dp(2), 0, dp(8))
+        }
+        root.addView(offsetSummary)
+
+        val listView = ListView(this).apply {
+            dividerHeight = 0
+            setBackgroundColor(Color.TRANSPARENT)
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            adapter = FullscreenLyricsAdapter()
+            setOnItemClickListener { _, _, position, _ ->
+                val line = currentLyrics?.lines?.getOrNull(position) ?: return@setOnItemClickListener
+                val active = mediaController ?: return@setOnItemClickListener
+                if (active.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) {
+                    active.seekTo(line.timestampMs)
+                }
+            }
+        }
+        root.addView(listView, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            0,
+            1f
+        ))
+
+        val dialog = AlertDialog.Builder(
+            this,
+            android.R.style.Theme_Material_NoActionBar_Fullscreen
+        ).setView(root).create()
+        closeButton.setOnClickListener { dialog.dismiss() }
+        dialog.setOnDismissListener {
+            if (lyricsFullscreenDialog === dialog) {
+                lyricsFullscreenDialog = null
+                lyricsFullscreenListView = null
+                lyricsFullscreenAdapter = null
+            }
+        }
+        lyricsFullscreenDialog = dialog
+        lyricsFullscreenListView = listView
+        lyricsFullscreenAdapter = listView.adapter as? BaseAdapter
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(
+            GradientDrawable().apply { setColor(Color.rgb(12, 16, 14)) }
+        )
+        dialog.window?.setLayout(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        val currentIndex = renderedLyricsIndex
+        if (currentIndex >= 0) {
+            listView.post { listView.setSelection(currentIndex) }
+        }
+    }
+
+    private inner class FullscreenLyricsAdapter : BaseAdapter() {
+        override fun getCount(): Int = currentLyrics?.lines?.size ?: 0
+
+        override fun getItem(position: Int): Any? =
+            currentLyrics?.lines?.getOrNull(position)
+
+        override fun getItemId(position: Int): Long = position.toLong()
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val row = (convertView as? TextView) ?: TextView(this@MainActivity)
+            val line = currentLyrics?.lines?.getOrNull(position)
+            row.text = line?.text?.ifBlank { "♪" }.orEmpty()
+            row.textSize = if (position == renderedLyricsIndex) 21f else 17f
+            row.typeface = if (position == renderedLyricsIndex) {
+                Typeface.DEFAULT_BOLD
+            } else {
+                Typeface.DEFAULT
+            }
+            row.gravity = Gravity.CENTER
+            row.setTextColor(
+                if (position == renderedLyricsIndex) Color.rgb(30, 215, 96)
+                else Color.rgb(215, 220, 216)
+            )
+            row.setPadding(dp(16), dp(18), dp(16), dp(18))
+            row.contentDescription = if (position == renderedLyricsIndex) {
+                "Current lyric: ${line?.text.orEmpty()}"
+            } else {
+                "Seek to ${line?.let { formatTime(it.timestampMs) }.orEmpty()}: ${line?.text.orEmpty()}"
+            }
+            return row
+        }
+    }
+
     private fun decodeArtwork(bytes: ByteArray): Bitmap? = runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
@@ -4293,7 +5638,7 @@ class MainActivity : Activity() {
         queueHintText.text = if (player.shuffleModeEnabled) {
             "Smart shuffle is on. Turn it off to reorder the playlist; play and remove still work."
         } else {
-            "Tap a track to play. Long-press the grip to drag, or use the arrows to reorder."
+            "Tap a track to play. Use ↥ to play next, long-press the grip to drag, or use arrows to reorder."
         }
 
         if (itemCount == 0) {
@@ -4337,12 +5682,19 @@ class MainActivity : Activity() {
                     if (
                         active == null ||
                         !active.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) ||
-                        active.shuffleModeEnabled ||
-                        index !in 0 until active.mediaItemCount
+                        active.shuffleModeEnabled
                     ) {
                         return@setOnLongClickListener false
                     }
-                    val clip = ClipData.newPlainText("spotify-rea-queue-index", index.toString())
+                    val liveQueueIds = (0 until active.mediaItemCount)
+                        .map { active.getMediaItemAt(it).mediaId }
+                    val liveIndex = QueueEditPolicy.resolveIndex(
+                        liveQueueIds,
+                        mediaItem.mediaId,
+                        index
+                    ) ?: return@setOnLongClickListener false
+                    val clip = ClipData.newPlainText("spotify-rea-queue-index", liveIndex.toString())
+                    clip.addItem(ClipData.Item(mediaItem.mediaId))
                     itemRow.startDragAndDrop(clip, View.DragShadowBuilder(itemRow), null, 0)
                 }
             }
@@ -4364,16 +5716,38 @@ class MainActivity : Activity() {
                         true
                     }
                     android.view.DragEvent.ACTION_DROP -> {
-                        val from = event.clipData?.getItemAt(0)?.text?.toString()?.toIntOrNull()
+                        val clip = event.clipData
+                        val from = clip?.getItemAt(0)?.text?.toString()?.toIntOrNull()
+                        val draggedMediaId = clip?.takeIf { it.itemCount > 1 }
+                            ?.getItemAt(1)?.text?.toString()
                         val active = mediaController
                         if (
                             from != null &&
+                            !draggedMediaId.isNullOrBlank() &&
                             active != null &&
                             active.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) &&
                             !active.shuffleModeEnabled
                         ) {
-                            QueueEditPolicy.dropTarget(from, index, active.mediaItemCount)?.let { target ->
-                                active.moveMediaItem(from, target)
+                            val liveQueueIds = (0 until active.mediaItemCount)
+                                .map { active.getMediaItemAt(it).mediaId }
+                            val liveFrom = QueueEditPolicy.resolveIndex(
+                                liveQueueIds,
+                                draggedMediaId,
+                                from
+                            )
+                            val liveTarget = QueueEditPolicy.resolveIndex(
+                                liveQueueIds,
+                                mediaItem.mediaId,
+                                index
+                            )
+                            if (liveFrom != null && liveTarget != null) {
+                                QueueEditPolicy.dropTarget(
+                                    liveFrom,
+                                    liveTarget,
+                                    active.mediaItemCount
+                                )?.let { target ->
+                                    active.moveMediaItem(liveFrom, target)
+                                }
                             }
                         }
                         true
@@ -4409,17 +5783,59 @@ class MainActivity : Activity() {
                     val active = mediaController
                     if (
                         active != null &&
-                        active.isCommandAvailable(Player.COMMAND_SEEK_TO_MEDIA_ITEM) &&
-                        index in 0 until active.mediaItemCount
+                        active.isCommandAvailable(Player.COMMAND_SEEK_TO_MEDIA_ITEM)
                     ) {
-                        active.seekTo(index, 0L)
-                        active.play()
+                        val liveQueueIds = (0 until active.mediaItemCount)
+                            .map { active.getMediaItemAt(it).mediaId }
+                        val liveIndex = QueueEditPolicy.resolveIndex(
+                            liveQueueIds,
+                            mediaItem.mediaId,
+                            index
+                        )
+                        if (liveIndex != null) {
+                            active.seekTo(liveIndex, 0L)
+                            active.play()
+                        }
                     }
                 }
             }
             itemRow.addView(
                 titleView,
                 LinearLayout.LayoutParams(0, dp(50), 1f)
+            )
+
+            itemRow.addView(
+                createQueueActionButton(
+                    label = "↥",
+                    description = "Play " + title + " next",
+                    enabled = canReorder && QueueEditPolicy.playNextTarget(
+                        index = index,
+                        currentIndex = player.currentMediaItemIndex,
+                        itemCount = itemCount
+                    ) != null
+                ) {
+                    val active = mediaController
+                    if (
+                        active != null &&
+                        active.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) &&
+                        !active.shuffleModeEnabled
+                    ) {
+                        val liveIndex = QueueEditPolicy.resolveIndex(
+                            (0 until active.mediaItemCount).map { active.getMediaItemAt(it).mediaId },
+                            mediaItem.mediaId,
+                            index
+                        )
+                        if (liveIndex != null) {
+                            val target = QueueEditPolicy.playNextTarget(
+                                index = liveIndex,
+                                currentIndex = active.currentMediaItemIndex,
+                                itemCount = active.mediaItemCount
+                            )
+                            if (target != null) active.moveMediaItem(liveIndex, target)
+                        }
+                    }
+                },
+                queueActionLayout()
             )
 
             itemRow.addView(
@@ -4433,9 +5849,16 @@ class MainActivity : Activity() {
                         active != null &&
                         active.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) &&
                         !active.shuffleModeEnabled &&
-                        index in 1 until active.mediaItemCount
+                        index in 0 until itemCount
                     ) {
-                        active.moveMediaItem(index, index - 1)
+                        val liveIndex = QueueEditPolicy.resolveIndex(
+                            (0 until active.mediaItemCount).map { active.getMediaItemAt(it).mediaId },
+                            mediaItem.mediaId,
+                            index
+                        )
+                        if (liveIndex != null && liveIndex > 0) {
+                            active.moveMediaItem(liveIndex, liveIndex - 1)
+                        }
                     }
                 },
                 queueActionLayout()
@@ -4452,10 +5875,16 @@ class MainActivity : Activity() {
                         active != null &&
                         active.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) &&
                         !active.shuffleModeEnabled &&
-                        index >= 0 &&
-                        index + 1 < active.mediaItemCount
+                        index in 0 until itemCount
                     ) {
-                        active.moveMediaItem(index, index + 1)
+                        val liveIndex = QueueEditPolicy.resolveIndex(
+                            (0 until active.mediaItemCount).map { active.getMediaItemAt(it).mediaId },
+                            mediaItem.mediaId,
+                            index
+                        )
+                        if (liveIndex != null && liveIndex < active.mediaItemCount - 1) {
+                            active.moveMediaItem(liveIndex, liveIndex + 1)
+                        }
                     }
                 },
                 queueActionLayout()
@@ -4471,9 +5900,14 @@ class MainActivity : Activity() {
                     if (
                         active != null &&
                         active.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) &&
-                        index in 0 until active.mediaItemCount
+                        index in 0 until itemCount
                     ) {
-                        active.removeMediaItem(index)
+                        val liveIndex = QueueEditPolicy.resolveIndex(
+                            (0 until active.mediaItemCount).map { active.getMediaItemAt(it).mediaId },
+                            mediaItem.mediaId,
+                            index
+                        )
+                        if (liveIndex != null) active.removeMediaItem(liveIndex)
                     }
                 },
                 queueActionLayout()
@@ -4568,8 +6002,10 @@ class MainActivity : Activity() {
         const val REQUEST_ADD_TO_QUEUE = 4102
         const val REQUEST_IMPORT_LIBRARY = 4103
         const val REQUEST_VOICE_SEARCH = 4104
+        const val REQUEST_IMPORT_LYRICS = 4105
         const val STATS_REFRESH_INTERVAL_MS = 1_000L
         const val MAX_ARTWORK_BYTES = 512 * 1024
         const val MAX_ARTWORK_DIMENSION = 512
+        const val MAX_APPLE_ALBUM_TRACKS_IN_DETAILS = 40
     }
 }

@@ -18,3 +18,5 @@ rootProject.name = "SpotifyRea"
 
 include(":app")
 include(":core:playback")
+include(":core:lyrics")
+include(":core:streaming")

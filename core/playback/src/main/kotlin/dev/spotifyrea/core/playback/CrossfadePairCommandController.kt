@@ -14,17 +14,19 @@ import androidx.media3.common.util.UnstableApi
  * The owner must create [CrossfadeExoPlayerPair] first, construct this controller on the pair's
  * application looper, and attach [CrossfadeExoPlayerPair.sessionPlayer] to MediaSession. Queue
  * preparation, standby mirroring, transition scheduling and promotion remain separate coordinator
- * responsibilities; until those are installed, this class never starts the standby player.
+ * responsibilities. This controller never starts the standby player itself.
  *
- * Closing this controller detaches its interceptor and abandons focus, but does not release [pair].
- * The service remains the single owner responsible for closing the pair after releasing MediaSession.
+ * Closing this controller abandons focus but deliberately leaves its closed interceptor installed
+ * until MediaSession is released, preventing commands from falling back to an unmanaged single
+ * player. The service remains the single owner responsible for closing [pair] after MediaSession.
  */
 @OptIn(UnstableApi::class)
 @UnstableApi
 class CrossfadePairCommandController(
     context: Context,
     private val pair: CrossfadeExoPlayerPair,
-    private val playerHandler: Handler = Handler(pair.activePlayer.applicationLooper)
+    private val playerHandler: Handler = Handler(pair.activePlayer.applicationLooper),
+    private val onStandbyInvalidated: () -> Unit = {}
 ) : CrossfadeSessionCommandInterceptor, AutoCloseable {
 
     private val audioFocusController = CrossfadeAudioFocusController(
@@ -36,7 +38,7 @@ class CrossfadePairCommandController(
     private var closed = false
     private var queueRevision = 0L
 
-    /** Monotonic generation for queue/traversal invalidation, owned by the future service coordinator. */
+    /** Monotonic generation for queue/traversal invalidation, owned by the service coordinator. */
     val currentQueueRevision: Long
         get() {
             checkPlayerLooper()
@@ -154,6 +156,7 @@ class CrossfadePairCommandController(
         pair.setGains(outgoing = 1f, incoming = 0f)
         pair.setOutgoingPauseAtEnd(false)
         pair.cancelIncoming()
+        onStandbyInvalidated()
     }
 
     private fun checkActiveAndPlayerLooper() {

@@ -12,6 +12,7 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.ShuffleOrder
@@ -24,23 +25,15 @@ import androidx.media3.exoplayer.source.ShuffleOrder
  * main looper by default). PlaybackService owns this engine and exposes the
  * Player interface to MediaSession for background playback.
  */
+@OptIn(UnstableApi::class)
 class Media3PlaybackEngine(context: Context) : AutoCloseable {
 
     @OptIn(UnstableApi::class)
-    private val player: ExoPlayer =
-        ExoPlayer.Builder(
-            context.applicationContext,
-            EqualizerRenderersFactory(context.applicationContext)
-        )
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .build(),
-                true
-            )
-            .setHandleAudioBecomingNoisy(true)
-            .build()
+    val crossfadePair: CrossfadeExoPlayerPair = CrossfadeExoPlayerPair(context.applicationContext)
+
+    /** Current concrete foreground player; it changes when the pair promotes its incoming source. */
+    private val player: ExoPlayer
+        get() = crossfadePair.activePlayer
 
     /**
      * Player interface used by MediaSession. The service remains the owner
@@ -49,7 +42,7 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
     val sessionPlayer: Player
         get() {
             checkActive()
-            return player
+            return crossfadePair.sessionPlayer
         }
 
     @UnstableApi
@@ -64,6 +57,24 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
                 .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
                 .setAudioProcessors(arrayOf(TenBandEqualizerProcessor()))
                 .build()
+        }
+    }
+
+    private val audioUnderrunTracker = AudioUnderrunTracker()
+
+    @OptIn(UnstableApi::class)
+    private val analyticsListener = object : AnalyticsListener {
+        override fun onAudioUnderrun(
+            eventTime: AnalyticsListener.EventTime,
+            bufferSize: Int,
+            bufferSizeMs: Long,
+            elapsedSinceLastFeedMs: Long
+        ) {
+            audioUnderrunTracker.record(
+                bufferSizeBytes = bufferSize,
+                bufferDurationMs = bufferSizeMs,
+                elapsedSinceLastFeedMs = elapsedSinceLastFeedMs
+            )
         }
     }
 
@@ -136,7 +147,9 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
     }
 
     init {
-        player.addListener(playerListener)
+        crossfadePair.sessionPlayer.addListener(playerListener)
+        crossfadePair.activePlayer.addAnalyticsListener(analyticsListener)
+        crossfadePair.standbyPlayer.addAnalyticsListener(analyticsListener)
     }
 
     fun setListener(newListener: PlaybackStateListener?) {
@@ -256,6 +269,7 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
     fun setSkipSilenceEnabled(enabled: Boolean) {
         checkActive()
         player.setSkipSilenceEnabled(enabled)
+        crossfadePair.standbyPlayer.setSkipSilenceEnabled(enabled)
     }
 
     @OptIn(UnstableApi::class)
@@ -271,6 +285,12 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
         return player.audioFormat
     }
 
+    /** Service-lifetime count and metadata for Media3 audio output underrun callbacks. */
+    fun audioUnderrunSnapshot(): AudioUnderrunTracker.Snapshot {
+        checkActive()
+        return audioUnderrunTracker.snapshot()
+    }
+
     fun stop() {
         checkActive()
         terminalFailure = null
@@ -283,8 +303,10 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
         if (released) return
 
         released = true
-        player.removeListener(playerListener)
-        player.release()
+        crossfadePair.sessionPlayer.removeListener(playerListener)
+        crossfadePair.activePlayer.removeAnalyticsListener(analyticsListener)
+        crossfadePair.standbyPlayer.removeAnalyticsListener(analyticsListener)
+        crossfadePair.close()
         listener = null
         state = PlaybackState.Idle
     }

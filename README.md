@@ -12,18 +12,20 @@ Spotify REA is an independent Android project built around a service-owned playe
 
 Do not use the older public preview release to validate the current source. The [installation and troubleshooting guide](docs/INSTALLING.md) explains the current hold and how to protect data in an already-installed test build.
 
-Normal pushes and pull requests run tests, assemble a debug APK, and upload a temporary Actions artifact. Updating the public preview release is a separate manual workflow-dispatch action that requires `publish_preview=true`; that action is intentionally not being triggered during ongoing development.
+Normal pushes and pull requests run unit tests, assemble both debug and release variants, and upload temporary Actions artifacts. The unsigned release APK is a build-validation artifact only; it is not installable as a production release until it is signed with the project's protected release key. Updating the public preview release is a separate manual workflow-dispatch action that requires `publish_preview=true`; that action is intentionally not being triggered during ongoing development.
 
 ## What is implemented
 
 - **Playback service:** Media3 ExoPlayer is owned by a `MediaSessionService`, so playback is not owned by the Activity.
 - **Local file playback:** choose one or multiple audio files through Android's system document picker.
-- **Queue controls:** previous/next, seek, shuffle, repeat, append without interrupting the current track, remove, and reorder.
+- **Queue controls:** previous/next, seek, shuffle, repeat, append, **Play Next**, remove, and reorder without interrupting the current track.
 - **Local library:** import and remember document references without copying the original audio files into the app.
 - **Saved playlists:** create, rename, edit, reorder, play, append, and save the current queue.
 - **Search and browsing:** search filenames and embedded tags, and browse by artist or album.
-- **Now Playing:** artwork, title, artist, album, progress, elapsed/total time, and playback controls.
+- **Now Playing:** artwork, title, artist, album, progress, elapsed/total time, playback controls, and user-imported synced LRC lyrics in inline and fullscreen views, with per-track timing adjustment and tap-to-seek.
 - **Session recovery:** save queue and playback position, and restore them when the service is recreated.
+- **External audio-effect handoff:** publish the active Android audio session to compatible effect controllers; diagnostics also displays the session ID and Media3 output-underrun signals. Device/vendor support still requires validation.
+- **Remote output:** not implemented; only a supported provider/SDK with explicit user authorization can be added. Spotify Connect's private backend protocol is not copied.
 
 ## What is not ready yet
 
@@ -40,7 +42,7 @@ These limits are tracked in the [roadmap](docs/roadmap.md) and [device-validatio
 Run from the repository root:
 
 ```bash
-./gradlew :core:playback:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug
+./gradlew :core:playback:testDebugUnitTest :core:lyrics:testDebugUnitTest :core:streaming:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug
 ```
 
 The debug APK is written to:
@@ -49,7 +51,7 @@ The debug APK is written to:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The [Android CI workflow](.github/workflows/android-ci.yml) runs unit tests and assembles a debug APK on pushes and pull requests. Each successful run uploads a temporary `spotify-rea-debug` Actions artifact. The public preview release is updated only by a separate manual dispatch with `publish_preview=true`, and remains on hold until explicitly approved.
+The [Android CI workflow](.github/workflows/android-ci.yml) runs unit tests and assembles both debug and release variants on pushes and pull requests. Each successful run uploads a temporary `spotify-rea-debug` artifact for device testing and a `spotify-rea-release-unsigned` artifact to verify release-variant compilation and packaging. The unsigned artifact is not a distributable release. Gradle supports optional environment-based production signing; see the [release process](docs/RELEASE_PROCESS.md). Installation testing of the signed artifact and owner approval are still required before publication. The public preview release is updated only by a separate manual dispatch with `publish_preview=true`, and remains on hold until explicitly approved.
 
 ## Project documentation
 
@@ -57,7 +59,11 @@ The [Android CI workflow](.github/workflows/android-ci.yml) runs unit tests and 
 
 - [Project continuity context](PROJECT_CONTEXT.md)
 - [Architecture and playback research](docs/architecture/)
+- [Audio output and external effect sessions](docs/architecture/audio-output.md)
 - [Research findings index](docs/research/findings-index.md)
+- [Spotify APK compiled UI layout analysis](docs/research/spotify-ui-layout-analysis.md)
+- [Local synced lyrics](docs/architecture/lyrics.md)
+- [Remote output and device handoff](docs/architecture/device-output.md)
 - [Installation and troubleshooting](docs/INSTALLING.md)
 - [Device validation checklist](docs/testing/device-validation.md)
 - [Roadmap](docs/roadmap.md)

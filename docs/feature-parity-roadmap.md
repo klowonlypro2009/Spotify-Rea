@@ -30,37 +30,40 @@
 - [x] 10-band equalizer with a PCM AudioProcessor, independent RBJ peaking filters, presets, editable bands/preamp, persisted state, and flat/off bit-preserving bypass (CI run #82 passed; physical-device audio validation pending).
 - [x] Read-only playback diagnostics ("Stats for nerds") with decoder-reported codec/container/rate/channels/bitrate, buffer ahead, seek/live state, processing options, and carefully labeled connected-output/mixer information (CI run #83 passed; device-specific output validation pending).
 - [x] Optional next-track playlist preloading using Media3 1.11.1 (off by default, persisted in Playback settings, three-second target, disabled for empty/single-item queues and Repeat One; uses the active queue/shuffle/repeat traversal; CI PR run #135 passed; device latency and resource validation remain pending). This reduces start gaps but is not crossfade.
-- [ ] Crossfade for local queues with overlap handling and audio-focus safety (design spike, pure `CrossfadePolicy` logic, and boundary tests are implemented; CI runs #123, #124 and #126 passed; PR #1 merged; dual-player audio integration and device validation remain pending).
+- [ ] Crossfade for local queues with overlap handling and audio-focus safety (design/policy tests, service-owned dual-player engine, synchronized standby queue, prepared-transition scheduler, fade-gain handoff, shared audio-focus bridge, persisted 3/5/8/10-second setting, and MediaSession integration are implemented; Android CI run #406 passed for implementation commit `8eb0231`; physical-device audible-transition, interruption, and queue-race checks remain pending).
 - [x] Smart shuffle: service-owned randomized cycle anchored at the current item, with every other queue entry visited once before wrap; Media3 forward/backward traversal and snapshot v2 restoration tests pass CI runs #116 and #120 (physical-device traversal/queue-edit validation pending).
-- [x] Queue drag-and-drop with guarded drop indexes and existing arrow controls retained (CI run #96 passed). Queue order and current index are written by the service playback snapshot on player events and restored through MediaSession resumption; snapshot round-trip and malformed-state tests cover ordering and validation. Manual device validation remains pending.
+- [x] Queue drag-and-drop, title selection, move-up/down, Play Next, and removal resolve captured rows against the live queue by media ID; guarded drop targets and shuffle restrictions prevent stale-index edits. Android CI run #280 passed; external-controller race/device validation remains pending. Queue order and current index are still persisted/restored through the service playback snapshot and MediaSession resumption.
+- [x] Queue row **Play Next** action places a selected track immediately after the current item, preserves the current playback item, and is disabled when shuffle is active. Android CI run #280 passed; physical-device validation remains pending.
 
 ### 2. Discovery and catalog metadata
 
 - [x] Catalog search independent of playable audio sources (MusicBrainz recordings, release groups and artists; CI run #86 passed).
 - [x] MusicBrainz JSON adapter with explicit User-Agent, one-request-per-second throttle, timeouts and bounded responses.
-- [ ] Additional metadata providers (iTunes, subject to current API terms).
+- [x] Apple iTunes Search API metadata provider for song, album and artist search, plus album tracklist lookup (metadata-only; bounded responses, timeouts, conservative request spacing, HTTPS store-link validation, and no artwork/preview reuse; Android CI run #418 passed on commit `81a6c13`; physical-device UX/network validation remains pending).
 - [x] Dedicated artist detail pages with MusicBrainz release-group discography (CI run #87 passed).
 - [x] Dedicated album detail pages with release-backed tracklists (CI run #87 passed).
 - [x] Recording detail pages with duration, ISRCs and associated release links (CI run #90 passed; manual device validation pending).
-- [ ] Catalog-to-local-file matching: read-only heuristic suggestions and explicit Play confirmation implemented (CI run #92 passed); persistent verified links, manual override and tag-write policy remain planned.
+- [x] Read-only catalog-to-local-file heuristic suggestions with confidence labels and explicit user-confirmed Play action (Android CI run #418 passed on commit `81a6c13`; no local-file mutation or automatic replacement).
+- [ ] Persistent verified catalog links, manual override and any tag-write policy; keep separate from read-only matching until designed and tested.
 - [ ] Search filters (local results now support All/Songs/Playlists scopes; rebased PR #2 CI run #132 passed on main commit `5a35124`; advanced catalog filters and physical-device UI/accessibility validation remain planned).
 - [x] Public catalog search pagination (MusicBrainz offset pages, guarded Load more and retry, automated page-boundary tests; CI run #88 passed; manual device validation pending).
 
 ### 3. Lyrics and song information
 
-- [ ] Timed line-synced lyrics for local tracks where metadata matching succeeds.
-- [ ] Word-by-word timing where a source explicitly supplies word timestamps.
-- [ ] Manual lyric offset and line/word display preference.
+- [x] User-imported local LRC lyrics: bounded parsing, private per-track storage, file metadata offsets, ±10-minute per-track manual calibration in 250 ms steps, inline and fullscreen readers, active-line scrolling/highlighting, and tap-to-seek. Filename lookup/import run off the UI thread and only temporary source-document access is used. Manual calibration passed CI #291 and fullscreen integration passed Android CI #300. Device timing/scroll/provider checks remain outstanding.
+- [ ] Provider-supplied timed lyrics and automatic metadata matching through an authorized lyrics source; no Spotify private API or lyrics scraping.
+- [ ] Word-by-word/syllable highlighting and per-character timing; the local LRC renderer currently highlights whole lines only.
+- [x] Per-track manual LRC sync offset in 250 ms steps, reset action, ±10-minute bound, and private persistence keyed by hashed local track URI; policy tests passed Android CI #291. Physical-device timing validation and line/word display preferences remain planned.
 - [ ] Translation and romanization through selected providers.
 - [ ] Song meaning/annotation links through a supported provider; no scraping that violates provider terms.
 
 ### 4. Live Radio
 
 - [ ] Optional Live Radio feature switch.
-- [ ] Radio Browser station search with HTTPS stream filtering.
-- [ ] Station details and logo attribution.
-- [ ] Favorites and recent stations stored locally.
-- [ ] Radio playback queue model distinct from finite local-file queues.
+- [x] Radio Browser station search with HTTPS stream filtering, bounded response parsing, duplicate-ID handling, validated station metadata, Search-page UI, retry/error states, and direct Media3 playback (Android CI run `51232158345` passed; physical-device/network validation remains).
+- [x] Station detail dialog showing available provider metadata and Radio Browser directory attribution; station logo display remains deferred until provider image rights/attribution are verified.
+- [x] Private on-device favorites and most-recent-first history with bounded storage, duplicate handling, automated persistence/codec tests, and Search/Favorites/Recent tabs with per-station favorite controls.
+- [x] Radio playback queue distinct from local-file queues: persistent bounded 50-station queue, add/remove/reorder/clear controls, sequential Media3 playback, and local-snapshot isolation (CI run for commit `11ffa81` passed; physical-device/network playback validation remains).
 
 ### 5. Authorized offline sources
 
@@ -106,8 +109,8 @@
 
 The sequence is dependency-driven: finish local player controls before building metadata catalog and lyrics providers; define provider contracts before offline downloads and extensions; validate MediaSession and Android Auto behavior before adding companion-device surfaces.
 
-1. **Local playback enhancements** — Sleep Timer is the first implemented item. Next: device validation, true crossfade prototype, and further queue/playback refinements. Optional next-track preloading is implemented separately and is not crossfade.
-2. **Catalog/discovery** — metadata providers and artist/album detail pages.
+1. **Local playback enhancements** — Sleep Timer and crossfade implementation are in place. Next: physical-device validation, true audible-transition checks, and further queue/playback refinements. Optional next-track preloading is implemented separately and is not crossfade.
+2. **Catalog/discovery** — MusicBrainz and Apple iTunes metadata search are implemented; continue with physical-device validation, catalog filters, and persistent verified local matches.
 3. **Lyrics** — track matching, synced display, offset, translation.
 4. **Live Radio** — independent station data model and streaming session.
 5. **Offline** — authorized download sources and encrypted local storage.

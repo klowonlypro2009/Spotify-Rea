@@ -62,6 +62,10 @@ This roadmap separates research closure from implementation. A phase is complete
 
 - [ ] Define media-source and data-source interfaces.
 - [ ] Add supported remote and local source support.
+- [x] Add Radio Browser station search with validated official HTTPS API endpoints, bounded JSON parsing, HTTPS stream URL filtering, stale-request protection, and direct Media3 playback (CI run `51232158345` passed; device/network playback validation remains).
+- [x] Add private on-device Radio Browser favorites/recent history, Search/Favorites/Recent UI tabs, per-station favorite controls, bounded station details, and directory attribution with automated persistence tests.
+- [x] Add a separate bounded Radio Browser queue with persistent ordering, add/remove/reorder/clear actions, sequential Media3 playback, and automated persistence/boundary tests (CI run for commit `11ffa81` passed; physical-device/network playback validation remains).
+- [x] Keep Radio Browser stream queues out of the local-file playback snapshot so live streams cannot be restored as missing local documents; the previously saved local queue snapshot is preserved when switching to radio.
 - [ ] Add bounded buffering/cache behavior only where justified.
 - [ ] Add endpoint selection/failover only for services and media the project is authorized to access.
 - [ ] Test range reads, cancellation, timeout, and cleanup.
@@ -120,3 +124,13 @@ See [feature-parity-roadmap.md](feature-parity-roadmap.md) for the complete capa
 
 - [x] First new feature: service-owned Sleep Timer with duration presets, cancel command, persistence across PlaybackService recreation, and pause without queue deletion.
 - [ ] Verify timer expiry and service recreation on a physical device.
+
+
+## Authorized remote audio streaming
+
+- [x] Add an in-app direct HTTPS stream entry point that plays authorized audio URLs through the existing service-owned Media3 player, with URL validation and remote-source metadata.
+- [x] Keep remote stream items out of the local-file playback snapshot so a server URL is not restored as a missing local document.
+- [ ] Add authenticated music-server catalog browsing (for example, a user-configured Subsonic-compatible/Navidrome server), credential storage, search, album/artist browsing, and server playlists.
+- [ ] Validate supported formats, redirects, seeking, buffering, reconnect behavior, and background playback against a real authorized server on physical devices.
+
+The APK reverse-engineering report is used as an architectural reference for service-owned playback, queue transitions, player state, and error handling. It does not provide a verified Spotify private audio-delivery protocol or reusable credentials.

@@ -40,6 +40,19 @@ Record the following before testing:
 - [ ] Confirm title, artist, and album remain centered, readable, and truncated safely for long metadata.
 - [ ] Confirm seek progress, elapsed/total time, and Playing/Buffering/Ready status remain legible while playback changes.
 - [ ] Confirm Play/Pause, Previous, Next, Shuffle, Repeat, and Stop controls have visible pressed/focus feedback and correct behavior.
+- [ ] Import a UTF-8 `.lrc` file for the selected local track and confirm the lyrics persist after Activity recreation and app restart.
+- [ ] Confirm tapping a displayed lyric line seeks to its adjusted timestamp and the highlighted line follows playback.
+- [ ] Open fullscreen lyrics and confirm the complete LRC line list appears without freezing for a large file.
+- [ ] Confirm the fullscreen list highlights the current line and scrolls only when the active line changes.
+- [ ] Tap a line in fullscreen and confirm playback seeks to the adjusted timestamp while preserving paused/playing state.
+- [ ] Close fullscreen lyrics and confirm Now Playing still shows the same track and offset; switch tracks while fullscreen is open and confirm the stale lyric view closes.
+- [ ] Rotate or recreate the Activity while fullscreen lyrics is open; confirm it dismisses safely without a crash.
+- [ ] Use the −250 ms and +250 ms lyric sync controls; confirm the displayed active line moves earlier/later relative to playback.
+- [ ] Use Reset and confirm the original LRC timing is restored.
+- [ ] Set different timing offsets for two tracks, switch between them, and confirm each offset is restored independently after app restart.
+- [ ] Test BOM, metadata tags, positive/negative offsets, out-of-order timestamps, repeated timestamps on one line, and Unicode lyrics.
+- [ ] Confirm malformed or over-limit files show an error without crashing; confirm another track's lyrics are never overwritten when playback changes during an import.
+
 - [ ] Confirm the queue and library panels appear below Now Playing and remain usable after scrolling.
 - [ ] Use TalkBack to verify the artwork description, seek control, and all transport controls have meaningful accessible labels.
 
@@ -79,6 +92,9 @@ Record the following before testing:
 - [ ] Confirm Android's media controls show embedded cover art where supported.
 - [ ] Background the Activity immediately after starting a track and confirm the service still enriches the system media metadata.
 - [ ] Pause and resume from the system media controls.
+- [ ] Use Bluetooth headset/car media buttons for Play/Pause, Next, and Previous; record behavior on A2DP and, where supported, LE Audio devices.
+- [ ] Connect and disconnect Bluetooth audio while playing; confirm Android/Media3 selects the expected route without REA forcing an output device.
+
 - [ ] Use the system media controls to skip to the next and previous queued items.
 - [ ] Swipe the activity away from Recents while playing. Record whether audio continues as expected.
 - [ ] Reopen the app and confirm it reconnects to the existing session.
@@ -119,6 +135,10 @@ Do not upload private audio files, account tokens, or personally identifying med
 - [ ] Tap a different queue row and confirm playback switches to that track.
 - [ ] Move a middle item up and down; confirm playback continues and the row order updates.
 - [ ] Confirm the first item cannot move up and the last item cannot move down.
+- [ ] Use **Play Next** on tracks before and after the current item; confirm the chosen track becomes the immediate next item and current playback is not interrupted.
+- [ ] Confirm Play Next and manual reorder controls are disabled while shuffle is active.
+- [ ] While the queue changes from another controller or a second app surface, tap a row or finish a drag; confirm the live track identity is used and no unrelated item is played, moved, or removed.
+
 - [ ] Remove an upcoming item and confirm the remaining queue order is correct.
 - [ ] Remove the current item and confirm Media3 advances or clears the queue consistently.
 - [ ] Remove the final item and confirm the queue panel shows the empty state.

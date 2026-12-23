@@ -14,7 +14,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ShuffleOrder
 
 /**
- * Exact playlist/configuration mirror for the standby player in a crossfade pair.
+ * Exact playlist/configuration mirror for the standby player in the service-owned crossfade pair.
  *
  * The source player's Timeline is walked in both directions with repeat disabled to recover the
  * complete underlying shuffle permutation. The resulting traversal is checked against the active

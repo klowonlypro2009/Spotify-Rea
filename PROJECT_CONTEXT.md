@@ -735,3 +735,142 @@ Sleep Timer permissions were tightened in the follow-up review commit: private t
 - Controller close clears standby and outgoing boundary state, abandons focus, and does not release the pair. Its closed interceptor deliberately remains installed until the MediaSession player is released, so a late Play command fails closed rather than falling back to single-player playback. Required teardown order: release MediaSession, close controller, then close pair.
 - Added Robolectric tests for delayed focus, focus transient loss/gain, play/pause, stop cleanup, seek cleanup, queue/traversal revision, parameter mirroring, volume/mute, and close ownership.
 - This is the command/focus bridge only: it does not synchronize/prepare queues, execute the transition machine, schedule ticks/seeks, promote players, or wire into `PlaybackService`. No audible crossfade or setting is enabled. CI validation is pending for the latest fail-closed teardown revision.
+
+## Spotify APK research integration — 2026-12-22
+
+The modified Spotify APK 9.2.8.2987 has a working static-analysis record at `docs/research/spotify-apk-9.2.8.2987-analysis.md`. It documents the package/resource inventory, verified startup call sites for third-party injection code, the promotional dialog and remote updater evidence, SpotXero/LSPatch metadata, and strict limits on what the static evidence proves.
+
+A clean-room streaming foundation was added in `:core:streaming`:
+- `StickyEndpointSelector` validates unique HTTPS endpoints and orders them by configured order until a successful endpoint is recorded.
+- The most recently successful endpoint is preferred on later requests, with remaining configured endpoints as fallbacks.
+- This is policy-only; it does not issue HTTP requests or implement a Media3 DataSource.
+- Unit tests cover order, sticky preference, reset, invalid IDs, duplicate IDs, and HTTPS validation.
+
+The module is included in Gradle settings and Android CI. Do not claim online streaming is implemented until a provider contract, authorized source, Media3 data-source integration, request cancellation/timeouts, status/range validation, and device tests exist. Never copy Spotify decompiled code, assets, tokens, private URLs, or subscription/DRM bypass logic.
+
+
+## Native audio and external effect-session bridge — 2026-12-22
+
+Static Smali inspection of the supplied Spotify 9.2.8.2987 specimen identified a Java AudioTrack output path, an Oboe renderer path, track/session listeners, underrun bookkeeping, and an AudioEffectsListener that opens/closes Android external audio-effect control sessions as playback starts/pauses and when an opened track is destroyed.
+
+The listener registration path is now traced through the supplied archives: the provider code constructs AudioEffectsListener, and the playback coordinator registers it with AudioRenderer. Both AudioTrackAdapterImpl and OboeRenderer implement the shared AudioTrackAdapter interface. The native driver also exposes a 512-frame normal start gate, Android underrun counter handling, 200 ms/1000 ms volume ducking ramps toward a 0.25 floor in 50 ms steps, and explicit flush/destroy callbacks. These are static observations, not device-performance measurements.
+
+A clean-room equivalent Android integration was added to the existing feature branch:
+
+- Added `AudioEffectSessionPolicy` in `:core:playback`. It emits OPEN/CLOSE actions only for a positive session ID while playback is active, closes the old session before replacing it, ignores duplicate events, and closes idempotently during teardown.
+- Added seven JUnit tests covering delayed ID arrival, pause/resume, session replacement, invalid IDs, idempotent teardown, and duplicate callbacks.
+- Wired `PlaybackService` to Media3 `Player.Listener.onAudioSessionIdChanged`, `onPlaybackStateChanged`, and `onPlayWhenReadyChanged`. The service opens the Android AudioEffect control session once a positive session ID is available and playback has been requested outside IDLE/ENDED states, so it stays open during buffering and can prepare before audio starts. Pause, stop, end, session replacement, and teardown close the appropriate session. OPEN includes music content type; broadcast exceptions are isolated from playback.
+- Added `docs/architecture/audio-output.md` to explain the boundary between external effect controllers and REA's own ten-band PCM equalizer.
+- Added the current positive audio-session ID to the playback-statistics bundle and exposed it as a row in the diagnostics panel so device validation can verify whether Media3 has supplied a session identifier.
+
+Current-turn commits:
+- Policy: `1e37ba8a7fb134d17b9a2b0b1f17a80d32c1a224`
+- Tests: `86d47f2127d964a79a6b1adcb4d5efb41d415d67`
+- Architecture note: `213d4b72ec61096d8bdba08a6837549b1ba25a8f`
+- PlaybackService wiring: `9e6f4326dd01e1b4c0a8f07574691edd2ec65d5a`
+
+A local Kotlin compilation/smoke run passed 12 assertions against the policy logic. This is not the Android Gradle test task, not a Media3 compile, and not a physical-device test. The complete Android build and broadcast reception remain unverified pending successful CI and device validation. The PR stays draft and unmerged.
+
+
+## Media3 output-underrun diagnostics — 2026-12-22
+
+Added clean-room output-health diagnostics based on Media3's public `AnalyticsListener.onAudioUnderrun` callback:
+
+- New `AudioUnderrunTracker` records event count and the latest buffer size, available buffer duration, and elapsed time since last feed. It is synchronized and returns immutable snapshots.
+- `Media3PlaybackEngine` registers/unregisters one analytics listener with its lifetime and exposes the tracker snapshot to the service.
+- `PlaybackService` adds those values to the existing playback stats response.
+- `MainActivity` displays them in a new **Audio output health** section.
+- Five unit tests cover empty state, multiple events, unavailable timing, invalid buffer size, and reset.
+
+Interpretation: this is a callback count since the current engine instance was created, not an audible-glitch count, underrun rate, or guarantee of clean playback. It does not tune buffers, alter routing, retry playback, or persist history.
+
+
+## Playback telemetry analysis — 2026-12-22
+
+A fresh pass through the Smali event adapter `p/mxy0` identified structured event conversion for initialization start/end, stall start/end, play/pause, seek start/end, playback beacon, profile change, and playback error. The associated protobuf schemas expose contextual media, session, playback, network, format, buffering, device-state, and error fields. The inspected adapter sends completed messages to a publisher abstraction (`p/gs20`); the final network destination and retention were not verified.
+
+The native Oboe stream logger's `onOboeStreamOpened` path creates a structured event with Android API level, selected Oboe API label, hardware sample rate/format, output device type/name, and optional USB vendor/product identifiers. These fields are privacy-relevant; schema construction does not prove that a particular event was uploaded.
+
+REA deliberately does not reproduce this telemetry publisher. Its new Media3 underrun snapshot remains in memory and is delivered only to the app's diagnostics panel; no media URL, playback ID, device name, or USB identifier is added to that path.
+
+
+## Spotify APK compiled UI layout analysis — 2026-12-22
+
+The previously supplied `Spotify_UI_Resources.zip` was reopened from the Library and its compiled binary AXML decoded for selected layouts. The new `docs/research/spotify-ui-layout-analysis.md` records the structures and limits. Key confirmed structures: `activity_now_playing_duo.xml` has two 50%-width-constrained panes; `now_playing_bar.xml` is a MotionLayout with artwork, an initially hidden 16:9 video surface, CarouselView, deferred view stubs and progress line; queue sheet/control layouts separate the scrolling queue, session modifiers and hidden edit-mode bar; Search and Home mix traditional Android Views with Compose. The inventory also contains many search entity rows and podcast/episode/profile/login/browser/checkout resources.
+
+REA currently uses programmatic Android Views: its full player is a vertical ScrollView with a vertical Now Playing panel and inline queue list; its mini-player is a compact one-row control with artwork, metadata, play/pause and queue. Candidate UI gaps are an adaptive two-pane player for wide windows, a dedicated queue sheet/edit mode, and richer mini-player transitions. These are recorded as candidates, not implemented claims. Filename counts do not prove feature reachability: 71 filenames containing `radio` include generic radio-button layouts; no `lyrics`-named layout was found, which does not prove lyrics are absent from Compose or dynamic UI.
+
+
+### Local synced lyrics integration
+
+- Added user-imported LRC support to Now Playing. The UI imports bounded `.lrc` text on a worker thread, stores it in private app storage keyed by local track URI, and highlights the current line from the Media3 playback position.
+- The `:core:lyrics` module is included in Gradle settings, linked into the app, and explicitly tested in Android CI. Parser tests include timestamp overflow rejection.
+- Lyrics are local-only; no online lyrics provider, network request, or upload is implemented. Storage and UI need physical-device validation.
+
+
+## Local synced lyrics milestone — 2026-12-22
+
+Static analysis confirmed a dedicated music lyrics fullscreen Activity, legacy and V3 timed-lyrics response models, line start/end times, finer sync-data timing, translations, language/RTL flags and provider metadata. Transcript/read-along models are separate and must not be conflated with music lyrics. Exact provider routes/authorization and live delivery behavior remain unverified.
+
+Spotify REA already had an in-progress inline lyrics panel and asynchronous import/render workflow. This branch now supplies the missing integration dependencies and contracts:
+- Added the :core:lyrics Android library module and app dependency, with its unit tests included in Android CI.
+- The existing MainActivity imports user-selected .lrc files in a background executor, stores validated contents privately per local media URI, and renders a five-line window centered on the currently timed line.
+- The lyrics parser handles metadata, fractional timestamps, multiple timestamp tags per source line, stable timestamp sorting, bounded offsets, invalid/oversized input and overflow-safe arithmetic.
+- The file picker now captures the active local-track URI before opening and associates the result with that exact track even if playback advances while the picker is visible.
+- Tests cover metadata, precision, multi-timestamp lines, sorting, offsets, invalid input, oversized data, overflow and timeline lookup.
+
+No provider API, scraped lyrics, copied response payloads, media URLs, or third-party telemetry are used. Whole-line synchronized highlighting is implemented; word/syllable highlighting, translations, automatic provider matching and physical-device timing checks remain outstanding. Full implementation notes are in docs/architecture/lyrics.md.
+
+
+## Queue and sleep-timer analysis — 2026-12-22
+
+Static Smali evidence shows the APK's timer command has three variants: Clear, Duration(durationSeconds), and EndOfTrack. Its player state model has None, Timestamp, and EndOfTrack. The Esperanto request encodes clear/duration/end-of-track as distinct oneof variants. This establishes model shapes, not exact preset values or timer enforcement/fade semantics.
+
+The APK also has separate queue command models:
+- AddToQueueCommand takes one ContextTrack.
+- PlayAsNextInQueueCommand takes a list of ContextTrack items.
+- SetQueueCommand carries queue revision, next tracks and previous tracks.
+QueueInteractionLayout exposes a callback fired at ACTION_DOWN before forwarding the touch event to CoordinatorLayout.
+
+Spotify REA already provides append, selection, reordering, removal, drag/drop and snapshot persistence; its duration and end-of-current-track sleep-timer modes plus cancellation are already implemented. A clean-room **Play next** action was added to the queue row. It resolves the selected row against the live Media3 queue by media ID and calculates the final destination immediately after the current item, including the correct index shift when moving an earlier item. It is disabled under shuffle to avoid implying deterministic next-item placement. Four new policy tests cover earlier/later moves, current/already-next no-ops, and invalid indexes.
+
+
+## Android system-control analysis — 2026-12-22
+
+The supplied Smali contains an app-specific MediaButtonReceiver that reads media-button KeyEvents, filters key-down/repeat events, and routes primary play/headset-hook events through the app idle/lock coordinator and an asynchronous background-start task. Other keycodes use a pause-intent decoupler. This is not proof of all remote/headset behaviors.
+
+The app-specific BluetoothConnectionStateReceiver accepts A2DP state changes and, on API 31+, LE Audio state changes; connected/disconnected states are fanned out to registered handlers. This does not prove automatic playback or forced output-route switching.
+
+AudioDeviceInfoFacade wraps Android AudioDeviceInfo ID, product name, type and (API 28+) address. Device names/addresses are privacy-relevant. AndroidX Media3 legacy media-button/session classes are dependency implementation, not automatically Spotify application logic.
+
+These findings are documented in research section 5.9. Spotify REA already has a MediaSessionService-backed player, MediaController, previous/next/play/pause commands and Android media-session state. Real lock-screen, Bluetooth remote, route and notification behavior still needs physical-device validation; do not infer success from static APK call paths.
+
+
+## Remote output / Spotify Connect / Cast / Android Auto analysis — 2026-12-22
+
+Static Smali shows an app-specific SpotifyMediaRouteProviderService with dependency injection, handler callback cleanup, service-plugin teardown and superclass lifecycle calls. CastOptionsProvider creates Google Cast configuration, with new and legacy output-switcher options; its additional-session-provider list is empty in the inspected method. ConnectMessages.StateResponse and its Device/OutputPeripheral models describe device connection, local playback, active/backend-sync flags, capabilities, device identity/presentation, group membership and output peripherals. ArtisanalCastGroupControlSnapshot and ArtisanalCastGroupControlMemberVolumeRequest describe group state and per-endpoint volume. AndroidAutoService extends an AndroidX Car App base and has dependency/idle-manager lifecycle setup. Connect-dialog/device-label layouts and device-category art are present.
+
+These findings establish subsystem components and schema shapes, not successful device discovery, connection, remote playback, exact endpoint authentication, or car-screen functionality. REA remains local Media3 playback. Remote device handoff and group playback are explicitly not implemented until a supported SDK/provider and authorized source are selected; no Spotify private protocol or credentials are used.
+
+
+### Per-track synced lyric calibration — 2026-12-22
+
+- Added pure `LyricsOffsetPolicy` with ±600,000 ms bounds, 250 ms UI steps, clamping, stable timestamp ordering, and saturating arithmetic. Unit tests cover positive/negative adjustment, zero clamping, stable ties, limits, and overflow.
+- Now Playing exposes −250 ms / +250 ms / Reset controls only after valid local LRC is available. Manual offset is layered on top of the LRC metadata offset; the stored source text is not modified.
+- Per-track offsets are stored in private SharedPreferences under a SHA-256-derived media-URI key. Switching tracks restores the corresponding offset. Malformed preference values safely default to zero.
+- Physical-device checks for perceived timing, persistence, small-screen layout, and rapid track switching are required before marking the UI validated.
+
+
+### Playback quality model analysis — 2026-12-22
+
+- Traced `BitrateLevel`, `BitrateStrategy`, and `PlaybackQuality` in the supplied Smali. The state model distinguishes current/target/highest quality, source strategy, HiFi status, file origin, sample rate, bit depth, hardware sample rate, resampling state, and restrictions.
+- Confirmed strategy values include backend-advised, best-matching, cached, offlined, and local-file modes. Enum labels do not provide numeric bitrate mappings or prove a given quality tier was played.
+- The `p/nki0` adapter consumes player quality and source context; `p/arg1` also checks the current tier. These are active consumption call paths, but exact UI strings and delivered kbps remain unverified.
+- Spotify REA continues to show actual Media3 decoder-reported format for local files rather than pretending to support Spotify streaming-quality tiers.
+
+
+### Fullscreen synced lyrics reader — 2026-12-22
+
+- Added a fullscreen reader opened from Now Playing when a valid local LRC is loaded. It is a recycled ListView, not a LinearLayout containing one TextView for every line, to keep long files bounded in view allocation.
+- The fullscreen surface uses the same parsed/manual-offset timeline as the inline renderer. It highlights the active line, scrolls when the active index changes, and seeks to an adjusted line timestamp when tapped without forcing playback to start.
+- The view closes on track change and Activity destruction; device testing is still required for rotation/recreation, TalkBack, large files, and timing responsiveness.

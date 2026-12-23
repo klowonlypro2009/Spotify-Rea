@@ -3,6 +3,8 @@ package dev.spotifyrea.app
 import android.net.Uri
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.media.audiofx.AudioEffect
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -16,14 +18,18 @@ import androidx.media3.session.SessionResult
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import dev.spotifyrea.core.playback.AudioEffectSessionPolicy
 import dev.spotifyrea.core.playback.Media3PlaybackEngine
+import dev.spotifyrea.core.playback.CrossfadeTransitionCoordinator
 import dev.spotifyrea.core.playback.SleepTimerPolicy
 import dev.spotifyrea.core.playback.PlaybackSpeedPolicy
 import dev.spotifyrea.core.playback.PlaybackQueueRestorePolicy
 import java.util.concurrent.Executors
 
+@OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var playbackEngine: Media3PlaybackEngine? = null
+    private var crossfadeCoordinator: CrossfadeTransitionCoordinator? = null
     private var mediaSession: MediaSession? = null
     private var metadataResolver: LocalTrackMetadataResolver? = null
     private lateinit var snapshotStore: PlaybackSnapshotStore
@@ -32,6 +38,8 @@ class PlaybackService : MediaSessionService() {
     private var pendingResumeSmartShuffle = false
     private var pendingResumeShuffleOrder: IntArray? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val audioEffectSessionPolicy = AudioEffectSessionPolicy()
+    private var currentAudioSessionId = 0
     private val sleepTimerPreferences by lazy {
         getSharedPreferences(SLEEP_TIMER_PREFERENCES, MODE_PRIVATE)
     }
@@ -61,6 +69,25 @@ class PlaybackService : MediaSessionService() {
             }
         }
     }
+    private val audioEffectSessionListener = object : Player.Listener {
+        @OptIn(UnstableApi::class)
+        override fun onAudioSessionIdChanged(audioSessionId: Int) {
+            currentAudioSessionId = audioSessionId.takeIf { it > 0 } ?: 0
+            publishAudioEffectSessionActions(
+                audioEffectSessionPolicy.onAudioSessionIdChanged(audioSessionId)
+            )
+            playbackEngine?.sessionPlayer?.let(::updateAudioEffectSessionPlaybackState)
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            playbackEngine?.sessionPlayer?.let(::updateAudioEffectSessionPlaybackState)
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            playbackEngine?.sessionPlayer?.let(::updateAudioEffectSessionPlaybackState)
+        }
+    }
+
     private val snapshotListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             if (pendingResumeSmartShuffle && player.mediaItemCount > 0) {
@@ -102,6 +129,7 @@ class PlaybackService : MediaSessionService() {
                 .add(SessionCommand(ACTION_SET_SLEEP_TIMER_END_OF_TRACK, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_SET_SKIP_SILENCE, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_SET_NEXT_ITEM_PRELOADING, Bundle.EMPTY))
+                .add(SessionCommand(ACTION_SET_CROSSFADE, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_SET_SMART_SHUFFLE, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_GET_PLAYBACK_STATS, Bundle.EMPTY))
                 .build()
@@ -166,6 +194,21 @@ class PlaybackService : MediaSessionService() {
                         SessionResult(
                             SessionResult.RESULT_SUCCESS,
                             Bundle().apply { putBoolean(EXTRA_NEXT_ITEM_PRELOADING_ENABLED, enabled) }
+                        )
+                    } else {
+                        SessionResult(SessionResult.RESULT_INFO_SKIPPED)
+                    }
+                }
+                ACTION_SET_CROSSFADE -> {
+                    val enabled = args.getBoolean(EXTRA_CROSSFADE_ENABLED, false)
+                    val durationMs = args.getLong(EXTRA_CROSSFADE_DURATION_MS, DEFAULT_CROSSFADE_DURATION_MS)
+                    if (setCrossfade(enabled, durationMs)) {
+                        SessionResult(
+                            SessionResult.RESULT_SUCCESS,
+                            Bundle().apply {
+                                putBoolean(EXTRA_CROSSFADE_ENABLED, enabled)
+                                putLong(EXTRA_CROSSFADE_DURATION_MS, durationMs)
+                            }
                         )
                     } else {
                         SessionResult(SessionResult.RESULT_INFO_SKIPPED)
@@ -244,6 +287,17 @@ class PlaybackService : MediaSessionService() {
         EqualizerSettingsStore.apply(applicationContext)
         val engine = Media3PlaybackEngine(applicationContext)
         playbackEngine = engine
+        crossfadeCoordinator = CrossfadeTransitionCoordinator(
+            context = applicationContext,
+            pair = engine.crossfadePair,
+            enabled = {
+                playbackPreferences.getBoolean(KEY_CROSSFADE_ENABLED, false) &&
+                    sleepTimerEndTrackMediaId == null
+            },
+            configuredDurationMs = {
+                playbackPreferences.getLong(KEY_CROSSFADE_DURATION_MS, DEFAULT_CROSSFADE_DURATION_MS)
+            }
+        ).also { it.start() }
         metadataResolver = LocalTrackMetadataResolver(applicationContext)
         val player = engine.sessionPlayer
         restorePlaybackSpeed(player)
@@ -251,6 +305,7 @@ class PlaybackService : MediaSessionService() {
         restoreNextItemPreloading(engine)
         player.addListener(metadataListener)
         player.addListener(snapshotListener)
+        player.addListener(audioEffectSessionListener)
         mediaSession = MediaSession.Builder(this, player).setCallback(sessionCallback).build()
         restoreSleepTimer()
         enrichActiveMediaItem(player.currentMediaItem)
@@ -259,10 +314,41 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
+    private fun updateAudioEffectSessionPlaybackState(player: Player) {
+        // Open during buffering once play is requested, so compatible effects are ready
+        // before audio starts. Keep the session open across brief buffering transitions.
+        val active = player.playWhenReady &&
+            player.playbackState != Player.STATE_IDLE &&
+            player.playbackState != Player.STATE_ENDED
+        publishAudioEffectSessionActions(
+            audioEffectSessionPolicy.onPlaybackActiveChanged(active)
+        )
+    }
+
+    private fun publishAudioEffectSessionActions(actions: List<AudioEffectSessionPolicy.Action>) {
+        actions.forEach { action ->
+            val opening = action.type == AudioEffectSessionPolicy.ActionType.OPEN
+            val intent = Intent(
+                if (opening) AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION
+                else AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION
+            )
+                .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
+                .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, action.audioSessionId)
+            if (opening) {
+                intent.putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+            }
+            // An optional system effect controller must never be able to interrupt playback.
+            runCatching { sendBroadcast(intent) }
+        }
+    }
+
     private fun buildPlaybackStats(): Bundle {
         val player = playbackEngine?.sessionPlayer
         val result = Bundle().apply { putBoolean(STATS_AVAILABLE, player != null) }
         if (player == null) return result
+        currentAudioSessionId.takeIf { it > 0 }?.let {
+            result.putInt(STATS_AUDIO_SESSION_ID, it)
+        }
 
         val uri = player.currentMediaItem?.localConfiguration?.uri
         result.putString(STATS_SOURCE, when (uri?.scheme) {
@@ -271,6 +357,19 @@ class PlaybackService : MediaSessionService() {
             null -> "No current media item"
             else -> "Media URI (${uri.scheme})"
         })
+
+        playbackEngine?.audioUnderrunSnapshot()?.let { underruns ->
+            result.putLong(STATS_AUDIO_UNDERRUN_COUNT, underruns.totalCount)
+            underruns.lastBufferSizeBytes?.let {
+                result.putInt(STATS_AUDIO_UNDERRUN_BUFFER_BYTES, it)
+            }
+            underruns.lastBufferDurationMs?.let {
+                result.putLong(STATS_AUDIO_UNDERRUN_BUFFER_MS, it)
+            }
+            underruns.lastElapsedSinceLastFeedMs?.let {
+                result.putLong(STATS_AUDIO_UNDERRUN_SINCE_FEED_MS, it)
+            }
+        }
 
         val format = runCatching { playbackEngine?.audioFormat() }.getOrNull()
         format?.let { audio ->
@@ -361,6 +460,19 @@ class PlaybackService : MediaSessionService() {
         }.getOrDefault(false)
     }
 
+    private fun setCrossfade(enabled: Boolean, durationMs: Long): Boolean {
+        if (durationMs !in 1_000L..10_000L) return false
+        val coordinator = crossfadeCoordinator ?: return false
+        return runCatching {
+            playbackPreferences.edit()
+                .putBoolean(KEY_CROSSFADE_ENABLED, enabled)
+                .putLong(KEY_CROSSFADE_DURATION_MS, durationMs)
+                .apply()
+            coordinator.onQueueChanged()
+            true
+        }.getOrDefault(false)
+    }
+
     private fun restorePlaybackSpeed(player: Player) {
         val saved = playbackPreferences.getFloat(KEY_PLAYBACK_SPEED, PlaybackSpeedPolicy.DEFAULT_SPEED)
         val speed = PlaybackSpeedPolicy.normalize(saved) ?: PlaybackSpeedPolicy.DEFAULT_SPEED
@@ -400,6 +512,7 @@ class PlaybackService : MediaSessionService() {
             .putString(KEY_SLEEP_TIMER_END_TRACK_ID, mediaId)
             .apply()
         scheduleSleepTimerEndTrackCheck()
+        crossfadeCoordinator?.onQueueChanged()
         return true
     }
 
@@ -412,6 +525,7 @@ class PlaybackService : MediaSessionService() {
             .remove(KEY_SLEEP_TIMER_DEADLINE)
             .remove(KEY_SLEEP_TIMER_END_TRACK_ID)
             .apply()
+        crossfadeCoordinator?.onQueueChanged()
     }
 
     private fun restoreSleepTimer() {
@@ -526,6 +640,16 @@ class PlaybackService : MediaSessionService() {
             hasObservedQueue = false
             return
         }
+        // Radio Browser streams are user-selected network sources, not local library
+        // documents. Never serialize them into the local-file playback snapshot; retain
+        // the previous local queue snapshot independently when switching to live radio.
+        if ((0 until player.mediaItemCount).any {
+                val mediaId = player.getMediaItemAt(it).mediaId
+                mediaId.startsWith("radio:") || mediaId.startsWith("remote:")
+            }) {
+            hasObservedQueue = false
+            return
+        }
         hasObservedQueue = true
         val uris = (0 until player.mediaItemCount).mapNotNull { player.getMediaItemAt(it).localConfiguration?.uri?.toString() }
         if (uris.isEmpty()) return
@@ -570,12 +694,23 @@ class PlaybackService : MediaSessionService() {
         persistPlaybackSnapshot()
         mainHandler.removeCallbacks(snapshotWriter)
         sleepTimerHandlerCleanup()
-        playbackEngine?.sessionPlayer?.removeListener(metadataListener)
-        playbackEngine?.sessionPlayer?.removeListener(snapshotListener)
+        playbackEngine?.sessionPlayer?.let { player ->
+            player.removeListener(metadataListener)
+            player.removeListener(snapshotListener)
+            player.removeListener(audioEffectSessionListener)
+        }
+        publishAudioEffectSessionActions(audioEffectSessionPolicy.close())
+        currentAudioSessionId = 0
         metadataExecutor.shutdownNow()
         pendingMediaIds.clear()
         resolvedMediaIds.clear()
         metadataResolver = null
+        // Stop coordinator callbacks and detach the pair command/focus bridge while both
+        // concrete ExoPlayers are still alive. MediaSession release delegates to the active
+        // player, so doing this in the opposite order would make coordinator cleanup touch a
+        // released ExoPlayer.
+        crossfadeCoordinator?.close()
+        crossfadeCoordinator = null
         mediaSession?.release()
         mediaSession = null
         playbackEngine?.close()
@@ -594,12 +729,20 @@ class PlaybackService : MediaSessionService() {
         const val EXTRA_SKIP_SILENCE_ENABLED = "skip_silence_enabled"
         const val ACTION_SET_NEXT_ITEM_PRELOADING = "dev.spotifyrea.action.SET_NEXT_ITEM_PRELOADING"
         const val EXTRA_NEXT_ITEM_PRELOADING_ENABLED = "next_item_preloading_enabled"
+        const val ACTION_SET_CROSSFADE = "dev.spotifyrea.action.SET_CROSSFADE"
+        const val EXTRA_CROSSFADE_ENABLED = "crossfade_enabled"
+        const val EXTRA_CROSSFADE_DURATION_MS = "crossfade_duration_ms"
         const val ACTION_SET_SMART_SHUFFLE = "dev.spotifyrea.action.SET_SMART_SHUFFLE"
         const val EXTRA_SMART_SHUFFLE_ENABLED = "smart_shuffle_enabled"
         const val EXTRA_SMART_SHUFFLE_ORDER = "smart_shuffle_order"
         const val ACTION_GET_PLAYBACK_STATS = "dev.spotifyrea.action.GET_PLAYBACK_STATS"
 
         private const val STATS_AVAILABLE = "stats_available"
+        private const val STATS_AUDIO_SESSION_ID = "stats_audio_session_id"
+        private const val STATS_AUDIO_UNDERRUN_COUNT = "stats_audio_underrun_count"
+        private const val STATS_AUDIO_UNDERRUN_BUFFER_BYTES = "stats_audio_underrun_buffer_bytes"
+        private const val STATS_AUDIO_UNDERRUN_BUFFER_MS = "stats_audio_underrun_buffer_ms"
+        private const val STATS_AUDIO_UNDERRUN_SINCE_FEED_MS = "stats_audio_underrun_since_feed_ms"
         private const val STATS_SOURCE = "stats_source"
         private const val STATS_MIME = "stats_mime"
         private const val STATS_CONTAINER = "stats_container"
@@ -631,5 +774,8 @@ class PlaybackService : MediaSessionService() {
         private const val KEY_PLAYBACK_SPEED = "playback_speed"
         private const val KEY_SKIP_SILENCE_ENABLED = "skip_silence_enabled"
         private const val KEY_NEXT_ITEM_PRELOADING_ENABLED = "next_item_preloading_enabled"
+        private const val KEY_CROSSFADE_ENABLED = "crossfade_enabled"
+        private const val KEY_CROSSFADE_DURATION_MS = "crossfade_duration_ms"
+        private const val DEFAULT_CROSSFADE_DURATION_MS = 5_000L
     }
 }

@@ -67,3 +67,16 @@ Use Media3's supported DataSource interfaces rather than rebuilding the playback
 ## 7. Boundaries of the evidence
 
 The exports confirm network-level CDN fallback inside the custom loader. They do **not** establish the full Media3 LoadErrorPolicy, retry count/delay after the custom loader exhausts its endpoints, or application-level automatic reload after a terminal player error. See [Error recovery](error-recovery.md).
+
+## 8. Implemented endpoint-ordering foundation
+
+Spotify REA now has a small, independently implemented policy in `:core:streaming`:
+
+- configured HTTPS endpoints are tried in their declared order until a caller records a successful endpoint;
+- the most recently successful endpoint is then preferred, with the remaining endpoints retained as sequential fallbacks;
+- failed attempts do not alter preference; only an accepted success does;
+- endpoint IDs must be unique and endpoints must be absolute HTTPS URIs.
+
+The policy deliberately does not perform network I/O. The future Media3 data-source adapter must own request timeouts, HTTP status/range validation, cancellation, retry limits, and transfer metrics. Unit tests cover initial order, sticky success, preference replacement, reset, unknown IDs, duplicate IDs, and rejection of non-HTTPS endpoints.
+
+This is a clean-room implementation of a general endpoint-selection pattern observed in the analyzed APK. It does not reuse Spotify code, private endpoints, or proprietary behavior.
