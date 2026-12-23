@@ -44,7 +44,7 @@ class CrossfadeTransitionCoordinator(
     init {
         require(tickIntervalMs in MIN_TICK_INTERVAL_MS..MAX_TICK_INTERVAL_MS)
         checkLooper()
-        commandController = CrossfadePairCommandController(context.applicationContext, pair)
+        commandController = CrossfadePairCommandController(\n            context = context.applicationContext,\n            pair = pair,\n            onStandbyInvalidated = ::invalidate\n        )
         attachPlayerListeners()
     }
 
