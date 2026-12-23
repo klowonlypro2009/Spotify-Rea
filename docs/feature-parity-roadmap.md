@@ -39,11 +39,12 @@
 
 - [x] Catalog search independent of playable audio sources (MusicBrainz recordings, release groups and artists; CI run #86 passed).
 - [x] MusicBrainz JSON adapter with explicit User-Agent, one-request-per-second throttle, timeouts and bounded responses.
-- [ ] Additional metadata providers (iTunes, subject to current API terms).
+- [x] Apple iTunes Search API metadata provider for song, album and artist search, plus album tracklist lookup (metadata-only; bounded responses, timeouts, conservative request spacing, HTTPS store-link validation, and no artwork/preview reuse; Android CI run #418 passed on commit `81a6c13`; physical-device UX/network validation remains pending).
 - [x] Dedicated artist detail pages with MusicBrainz release-group discography (CI run #87 passed).
 - [x] Dedicated album detail pages with release-backed tracklists (CI run #87 passed).
 - [x] Recording detail pages with duration, ISRCs and associated release links (CI run #90 passed; manual device validation pending).
-- [ ] Catalog-to-local-file matching: read-only heuristic suggestions and explicit Play confirmation implemented (CI run #92 passed); persistent verified links, manual override and tag-write policy remain planned.
+- [x] Read-only catalog-to-local-file heuristic suggestions with confidence labels and explicit user-confirmed Play action (Android CI run #418 passed on commit `81a6c13`; no local-file mutation or automatic replacement).
+- [ ] Persistent verified catalog links, manual override and any tag-write policy; keep separate from read-only matching until designed and tested.
 - [ ] Search filters (local results now support All/Songs/Playlists scopes; rebased PR #2 CI run #132 passed on main commit `5a35124`; advanced catalog filters and physical-device UI/accessibility validation remain planned).
 - [x] Public catalog search pagination (MusicBrainz offset pages, guarded Load more and retry, automated page-boundary tests; CI run #88 passed; manual device validation pending).
 
@@ -108,8 +109,8 @@
 
 The sequence is dependency-driven: finish local player controls before building metadata catalog and lyrics providers; define provider contracts before offline downloads and extensions; validate MediaSession and Android Auto behavior before adding companion-device surfaces.
 
-1. **Local playback enhancements** — Sleep Timer is the first implemented item. Next: device validation, true crossfade prototype, and further queue/playback refinements. Optional next-track preloading is implemented separately and is not crossfade.
-2. **Catalog/discovery** — metadata providers and artist/album detail pages.
+1. **Local playback enhancements** — Sleep Timer and crossfade implementation are in place. Next: physical-device validation, true audible-transition checks, and further queue/playback refinements. Optional next-track preloading is implemented separately and is not crossfade.
+2. **Catalog/discovery** — MusicBrainz and Apple iTunes metadata search are implemented; continue with physical-device validation, catalog filters, and persistent verified local matches.
 3. **Lyrics** — track matching, synced display, offset, translation.
 4. **Live Radio** — independent station data model and streaming session.
 5. **Offline** — authorized download sources and encrypted local storage.
