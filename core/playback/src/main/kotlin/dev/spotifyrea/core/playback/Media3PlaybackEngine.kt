@@ -25,6 +25,7 @@ import androidx.media3.exoplayer.source.ShuffleOrder
  * main looper by default). PlaybackService owns this engine and exposes the
  * Player interface to MediaSession for background playback.
  */
+@OptIn(UnstableApi::class)
 class Media3PlaybackEngine(context: Context) : AutoCloseable {
 
     @OptIn(UnstableApi::class)
