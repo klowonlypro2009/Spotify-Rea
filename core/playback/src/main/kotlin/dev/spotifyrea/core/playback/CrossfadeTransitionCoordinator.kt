@@ -123,7 +123,15 @@ class CrossfadeTransitionCoordinator(
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (closed) return
-                if (isPlaying) execute(machine.resume()) else execute(machine.pause())
+                if (isPlaying) {
+                    execute(machine.resume())
+                } else if (!pair.activePlayer.playWhenReady) {
+                    execute(machine.pause())
+                } else {
+                    // Buffering and pause-at-end can temporarily stop rendering without a user
+                    // pause. Keep the transition clock tied to actual position, not isPlaying.
+                    observePosition()
+                }
             }
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
@@ -232,6 +240,11 @@ class CrossfadeTransitionCoordinator(
             if (pair.standbyPlayer.playbackState == Player.STATE_READY) armPreparedTransition()
             return
         }
+        if (!active.playWhenReady) return
+        if (!active.isPlaying &&
+            phase != CrossfadeTransitionMachine.Phase.FADING &&
+            phase != CrossfadeTransitionMachine.Phase.SEEKING
+        ) return
         execute(machine.onPosition(active.currentPosition.coerceAtLeast(0L), queueRevision, currentId))
     }
 
