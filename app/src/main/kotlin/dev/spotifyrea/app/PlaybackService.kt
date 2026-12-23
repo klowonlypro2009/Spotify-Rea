@@ -695,10 +695,14 @@ class PlaybackService : MediaSessionService() {
         pendingMediaIds.clear()
         resolvedMediaIds.clear()
         metadataResolver = null
-        mediaSession?.release()
-        mediaSession = null
+        // Stop coordinator callbacks and detach the pair command/focus bridge while both
+        // concrete ExoPlayers are still alive. MediaSession release delegates to the active
+        // player, so doing this in the opposite order would make coordinator cleanup touch a
+        // released ExoPlayer.
         crossfadeCoordinator?.close()
         crossfadeCoordinator = null
+        mediaSession?.release()
+        mediaSession = null
         playbackEngine?.close()
         playbackEngine = null
         super.onDestroy()
