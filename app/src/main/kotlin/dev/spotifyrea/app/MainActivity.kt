@@ -1790,18 +1790,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(8), 0, dp(8))
-            contentDescription = "Open Apple Music store page for ${result.title}"
-            setOnClickListener {
-                try {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(result.storeUrl)))
-                } catch (_: ActivityNotFoundException) {
-                    Toast.makeText(
-                        this@MainActivity,
-                        "No browser or store app can open this Apple Music link.",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            }
+            contentDescription = "View Apple Music details for ${result.title}"
+            setOnClickListener { showAppleCatalogDetails(result) }
         }
         row.addView(TextView(this).apply {
             text = when (result.type) {
@@ -1869,6 +1859,39 @@ class MainActivity : Activity() {
         catalogSearchRows.addView(View(this).apply {
             setBackgroundColor(Color.rgb(40, 40, 40))
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+    }
+
+    private fun showAppleCatalogDetails(result: AppleMusicResult) {
+        val kind = when (result.type) {
+            AppleMusicEntityType.SONG -> "Song"
+            AppleMusicEntityType.ALBUM -> "Album"
+            AppleMusicEntityType.ARTIST -> "Artist"
+        }
+        val metadata = buildList {
+            add(kind)
+            result.artist?.let { add("Artist: $it") }
+            result.album?.takeIf { result.type == AppleMusicEntityType.SONG }?.let { add("Album: $it") }
+            result.durationMs?.let { add("Duration: ${formatTime(it)}") }
+            add("Apple catalog ID: ${result.id}")
+            add("")
+            add("Catalog information only. Audio is not streamed or downloaded by this result.")
+        }.joinToString("\n")
+        AlertDialog.Builder(this)
+            .setTitle(result.title)
+            .setMessage(metadata)
+            .setPositiveButton("Open Apple Music") { _, _ ->
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(result.storeUrl)))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(
+                        this,
+                        "No browser or store app can open this Apple Music link.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun showAppleLocalMatches(result: AppleMusicResult) {
