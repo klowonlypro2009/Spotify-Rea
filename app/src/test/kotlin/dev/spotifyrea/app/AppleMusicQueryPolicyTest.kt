@@ -36,4 +36,9 @@ class AppleMusicQueryPolicyTest {
     fun resultLimitIsBoundedForMobileSearchUi() {
         assertEquals(25, AppleMusicQueryPolicy.RESULT_LIMIT)
     }
+
+    @Test
+    fun albumTrackLookupHasASeparateBoundedPageSize() {
+        assertEquals(100, AppleMusicQueryPolicy.ALBUM_TRACK_LIMIT_FOR_TESTS)
+    }
 }
