@@ -71,6 +71,18 @@ class Media3PlaybackEngine(
         }
     }
 
+    private val diagnosticsFeature =
+        dev.spotifyrea.core.playback.spotxero.PlaybackDiagnosticsFeature(player)
+    private val activeFeatureHost = featureHost ?: dev.spotifyrea.core.playback.spotxero.PlaybackFeatureHost(
+        dev.spotifyrea.core.playback.spotxero.PlaybackFeatureResolver().apply {
+            register(diagnosticsFeature.id) { diagnosticsFeature }
+        },
+        listOf(diagnosticsFeature.id)
+    )
+
+    /** Returns process-local counters without retaining track metadata or URIs. */
+    fun diagnosticsSnapshot() = diagnosticsFeature.snapshot()
+
     private var listener: PlaybackStateListener? = null
     private var terminalFailure: PlaybackState.Failed? = null
     private var released = false
@@ -142,7 +154,7 @@ class Media3PlaybackEngine(
     init {
         player.addListener(playerListener)
         try {
-            featureHost?.start()
+            activeFeatureHost.start()
         } catch (failure: Throwable) {
             player.removeListener(playerListener)
             try {
@@ -412,7 +424,7 @@ class Media3PlaybackEngine(
 
         try {
             // Feature resources are stopped before the underlying player is released.
-            featureHost?.close()
+            activeFeatureHost.close()
         } catch (failure: Throwable) {
             firstFailure = failure
         }
