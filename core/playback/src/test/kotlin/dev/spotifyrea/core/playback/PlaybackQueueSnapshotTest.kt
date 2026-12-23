@@ -45,6 +45,28 @@ class PlaybackQueueSnapshotTest {
         assertEquals("track-a", snapshot.items.single().mediaId)
     }
 
+    @Test
+    fun exposedItemsCannotBeMutatedThroughMutableListCast() {
+        val snapshot = PlaybackQueueSnapshot(
+            items = listOf(
+                QueueItemSnapshot(0, "track-a", "First", null, null, true),
+                QueueItemSnapshot(1, "track-b", "Second", null, null, false)
+            ),
+            currentIndex = 0
+        )
+
+        try {
+            @Suppress("UNCHECKED_CAST")
+            (snapshot.items as MutableList<QueueItemSnapshot>).clear()
+            throw AssertionError("Snapshot items must reject mutation")
+        } catch (_: UnsupportedOperationException) {
+            // Expected: callers cannot mutate a captured queue snapshot.
+        }
+
+        assertEquals(2, snapshot.itemCount)
+        assertEquals("track-a", snapshot.items[0].mediaId)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsNonContiguousIndexes() {
         PlaybackQueueSnapshot(
