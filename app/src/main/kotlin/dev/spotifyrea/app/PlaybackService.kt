@@ -26,6 +26,7 @@ import dev.spotifyrea.core.playback.PlaybackSpeedPolicy
 import dev.spotifyrea.core.playback.PlaybackQueueRestorePolicy
 import java.util.concurrent.Executors
 
+@OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var playbackEngine: Media3PlaybackEngine? = null
     private var crossfadeCoordinator: CrossfadeTransitionCoordinator? = null
