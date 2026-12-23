@@ -20,6 +20,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dev.spotifyrea.core.playback.AudioEffectSessionPolicy
 import dev.spotifyrea.core.playback.Media3PlaybackEngine
+import dev.spotifyrea.core.playback.CrossfadeTransitionCoordinator
 import dev.spotifyrea.core.playback.SleepTimerPolicy
 import dev.spotifyrea.core.playback.PlaybackSpeedPolicy
 import dev.spotifyrea.core.playback.PlaybackQueueRestorePolicy
@@ -27,6 +28,7 @@ import java.util.concurrent.Executors
 
 class PlaybackService : MediaSessionService() {
     private var playbackEngine: Media3PlaybackEngine? = null
+    private var crossfadeCoordinator: CrossfadeTransitionCoordinator? = null
     private var mediaSession: MediaSession? = null
     private var metadataResolver: LocalTrackMetadataResolver? = null
     private lateinit var snapshotStore: PlaybackSnapshotStore
@@ -126,6 +128,7 @@ class PlaybackService : MediaSessionService() {
                 .add(SessionCommand(ACTION_SET_SLEEP_TIMER_END_OF_TRACK, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_SET_SKIP_SILENCE, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_SET_NEXT_ITEM_PRELOADING, Bundle.EMPTY))
+                .add(SessionCommand(ACTION_SET_CROSSFADE, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_SET_SMART_SHUFFLE, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_GET_PLAYBACK_STATS, Bundle.EMPTY))
                 .build()
@@ -190,6 +193,21 @@ class PlaybackService : MediaSessionService() {
                         SessionResult(
                             SessionResult.RESULT_SUCCESS,
                             Bundle().apply { putBoolean(EXTRA_NEXT_ITEM_PRELOADING_ENABLED, enabled) }
+                        )
+                    } else {
+                        SessionResult(SessionResult.RESULT_INFO_SKIPPED)
+                    }
+                }
+                ACTION_SET_CROSSFADE -> {
+                    val enabled = args.getBoolean(EXTRA_CROSSFADE_ENABLED, false)
+                    val durationMs = args.getLong(EXTRA_CROSSFADE_DURATION_MS, DEFAULT_CROSSFADE_DURATION_MS)
+                    if (setCrossfade(enabled, durationMs)) {
+                        SessionResult(
+                            SessionResult.RESULT_SUCCESS,
+                            Bundle().apply {
+                                putBoolean(EXTRA_CROSSFADE_ENABLED, enabled)
+                                putLong(EXTRA_CROSSFADE_DURATION_MS, durationMs)
+                            }
                         )
                     } else {
                         SessionResult(SessionResult.RESULT_INFO_SKIPPED)
@@ -268,6 +286,14 @@ class PlaybackService : MediaSessionService() {
         EqualizerSettingsStore.apply(applicationContext)
         val engine = Media3PlaybackEngine(applicationContext)
         playbackEngine = engine
+        crossfadeCoordinator = CrossfadeTransitionCoordinator(
+            context = applicationContext,
+            pair = engine.crossfadePair,
+            enabled = { playbackPreferences.getBoolean(KEY_CROSSFADE_ENABLED, false) },
+            configuredDurationMs = {
+                playbackPreferences.getLong(KEY_CROSSFADE_DURATION_MS, DEFAULT_CROSSFADE_DURATION_MS)
+            }
+        ).also { it.start() }
         metadataResolver = LocalTrackMetadataResolver(applicationContext)
         val player = engine.sessionPlayer
         restorePlaybackSpeed(player)
@@ -426,6 +452,19 @@ class PlaybackService : MediaSessionService() {
         return runCatching {
             engine.setNextItemPreloadingEnabled(enabled)
             playbackPreferences.edit().putBoolean(KEY_NEXT_ITEM_PRELOADING_ENABLED, enabled).apply()
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun setCrossfade(enabled: Boolean, durationMs: Long): Boolean {
+        if (durationMs !in 1_000L..10_000L) return false
+        val coordinator = crossfadeCoordinator ?: return false
+        return runCatching {
+            playbackPreferences.edit()
+                .putBoolean(KEY_CROSSFADE_ENABLED, enabled)
+                .putLong(KEY_CROSSFADE_DURATION_MS, durationMs)
+                .apply()
+            coordinator.onQueueChanged()
             true
         }.getOrDefault(false)
     }
@@ -652,6 +691,8 @@ class PlaybackService : MediaSessionService() {
         metadataResolver = null
         mediaSession?.release()
         mediaSession = null
+        crossfadeCoordinator?.close()
+        crossfadeCoordinator = null
         playbackEngine?.close()
         playbackEngine = null
         super.onDestroy()
@@ -668,6 +709,9 @@ class PlaybackService : MediaSessionService() {
         const val EXTRA_SKIP_SILENCE_ENABLED = "skip_silence_enabled"
         const val ACTION_SET_NEXT_ITEM_PRELOADING = "dev.spotifyrea.action.SET_NEXT_ITEM_PRELOADING"
         const val EXTRA_NEXT_ITEM_PRELOADING_ENABLED = "next_item_preloading_enabled"
+        const val ACTION_SET_CROSSFADE = "dev.spotifyrea.action.SET_CROSSFADE"
+        const val EXTRA_CROSSFADE_ENABLED = "crossfade_enabled"
+        const val EXTRA_CROSSFADE_DURATION_MS = "crossfade_duration_ms"
         const val ACTION_SET_SMART_SHUFFLE = "dev.spotifyrea.action.SET_SMART_SHUFFLE"
         const val EXTRA_SMART_SHUFFLE_ENABLED = "smart_shuffle_enabled"
         const val EXTRA_SMART_SHUFFLE_ORDER = "smart_shuffle_order"
@@ -710,5 +754,8 @@ class PlaybackService : MediaSessionService() {
         private const val KEY_PLAYBACK_SPEED = "playback_speed"
         private const val KEY_SKIP_SILENCE_ENABLED = "skip_silence_enabled"
         private const val KEY_NEXT_ITEM_PRELOADING_ENABLED = "next_item_preloading_enabled"
+        private const val KEY_CROSSFADE_ENABLED = "crossfade_enabled"
+        private const val KEY_CROSSFADE_DURATION_MS = "crossfade_duration_ms"
+        private const val DEFAULT_CROSSFADE_DURATION_MS = 5_000L
     }
 }
