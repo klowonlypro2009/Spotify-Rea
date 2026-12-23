@@ -130,6 +130,7 @@ class MainActivity : Activity() {
     private lateinit var catalogSearchRows: LinearLayout
     private lateinit var catalogTypeButton: TextView
     private lateinit var catalogSearchButton: Button
+    private lateinit var appleCatalogSearchButton: Button
     private var selectedCatalogType: MusicBrainzEntityType = MusicBrainzEntityType.RECORDING
     private var catalogRequestId = 0L
     private var catalogSearchQuery: String? = null
@@ -198,6 +199,7 @@ class MainActivity : Activity() {
         Thread(runnable, "catalog-local-match").apply { isDaemon = true }
     }
     private val musicBrainzCatalog by lazy { MusicBrainzCatalog() }
+    private val appleMusicCatalog by lazy { AppleMusicCatalog() }
     private val metadataResolver by lazy { LocalTrackMetadataResolver(applicationContext) }
     private val progressHandler = Handler(Looper.getMainLooper())
 
@@ -484,6 +486,8 @@ class MainActivity : Activity() {
                     catalogSearchRows.removeAllViews()
                     catalogSearchButton.isEnabled = true
                     catalogSearchButton.text = "Search public catalog"
+                    appleCatalogSearchButton.isEnabled = true
+                    appleCatalogSearchButton.text = "Search Apple Music catalog"
                     renderSearchResults()
                 }
                 override fun afterTextChanged(s: Editable?) = Unit
@@ -582,8 +586,19 @@ class MainActivity : Activity() {
             marginStart = dp(8)
         })
         catalogSearchPanel.addView(catalogActions)
+        appleCatalogSearchButton = Button(this).apply {
+            text = "Search Apple Music catalog"
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = roundedBackground(Color.rgb(48, 48, 48), dp(20))
+            setOnClickListener { searchAppleCatalog() }
+        }
+        catalogSearchPanel.addView(appleCatalogSearchButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(42)
+        ).apply { topMargin = dp(6) })
         catalogSearchPanel.addView(TextView(this).apply {
-            text = "MusicBrainz metadata only. Catalog results are not playable audio."
+            text = "MusicBrainz and Apple Music provide metadata only. Apple results open their store page; catalog results are not playable audio."
             textSize = 11f
             setTextColor(Color.rgb(145, 145, 145))
             setPadding(0, dp(7), 0, dp(4))
@@ -1706,6 +1721,142 @@ class MainActivity : Activity() {
         catalogNextOffset = 0
         catalogTotalCount = 0
         loadCatalogPage(offset = 0, clearResults = true)
+    }
+
+    private fun searchAppleCatalog() {
+        val query = AppleMusicQueryPolicy.normalize(searchInput.text?.toString().orEmpty())
+        if (query == null) {
+            Toast.makeText(this, "Enter at least 2 characters (maximum 120)", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val type = when (selectedCatalogType) {
+            MusicBrainzEntityType.RECORDING -> AppleMusicEntityType.SONG
+            MusicBrainzEntityType.RELEASE_GROUP -> AppleMusicEntityType.ALBUM
+            MusicBrainzEntityType.ARTIST -> AppleMusicEntityType.ARTIST
+        }
+        val requestId = ++catalogRequestId
+        catalogPageRequestInFlight = true
+        catalogSearchButton.isEnabled = false
+        appleCatalogSearchButton.isEnabled = false
+        appleCatalogSearchButton.text = "Searching Apple Music…"
+        catalogSearchRows.removeAllViews()
+
+        catalogExecutor.execute {
+            val result = runCatching { appleMusicCatalog.search(query, type) }
+            mainExecutor.execute {
+                if (isFinishing || isDestroyed || requestId != catalogRequestId) return@execute
+                catalogPageRequestInFlight = false
+                catalogSearchButton.isEnabled = true
+                appleCatalogSearchButton.isEnabled = true
+                appleCatalogSearchButton.text = "Search Apple Music catalog"
+                catalogSearchRows.removeAllViews()
+                result.onSuccess { page ->
+                    if (page.results.isEmpty()) {
+                        addCatalogPageStatus("No Apple Music matches found.", Color.rgb(160, 160, 160))
+                    } else {
+                        addCatalogPageStatus(
+                            "Showing ${page.results.size} of ${page.totalCount} Apple Music matches",
+                            Color.rgb(145, 145, 145)
+                        )
+                        page.results.forEach(::addAppleCatalogResultRow)
+                    }
+                }.onFailure { error ->
+                    addCatalogPageStatus(
+                        error.message ?: "Apple Music catalog search failed. Try again.",
+                        Color.rgb(220, 145, 145)
+                    )
+                    addAppleCatalogRetryButton()
+                }
+            }
+        }
+    }
+
+    private fun addAppleCatalogRetryButton() {
+        val button = Button(this).apply {
+            text = "Retry Apple Music search"
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = roundedBackground(Color.rgb(48, 48, 48), dp(20))
+            setOnClickListener { searchAppleCatalog() }
+        }
+        catalogSearchRows.addView(button, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(44)
+        ).apply { topMargin = dp(6) })
+    }
+
+    private fun addAppleCatalogResultRow(result: AppleMusicResult) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, dp(8))
+            contentDescription = "Open Apple Music store page for ${result.title}"
+            setOnClickListener {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(result.storeUrl)))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "No browser or store app can open this Apple Music link.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+        row.addView(TextView(this).apply {
+            text = when (result.type) {
+                AppleMusicEntityType.SONG -> "♫"
+                AppleMusicEntityType.ALBUM -> "▣"
+                AppleMusicEntityType.ARTIST -> "♙"
+            }
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(30, 215, 96))
+        }, LinearLayout.LayoutParams(dp(42), dp(48)))
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        details.addView(TextView(this).apply {
+            text = result.title
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        val subtitle = listOfNotNull(
+            result.artist,
+            result.album?.takeIf { result.type == AppleMusicEntityType.SONG }
+        ).distinct().joinToString(" · ")
+        if (subtitle.isNotBlank()) {
+            details.addView(TextView(this).apply {
+                text = subtitle
+                textSize = 11f
+                setTextColor(Color.rgb(175, 175, 175))
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+        }
+        val duration = result.durationMs?.let(::formatTime)
+        if (duration != null) {
+            details.addView(TextView(this).apply {
+                text = duration
+                textSize = 10f
+                setTextColor(Color.rgb(140, 140, 140))
+            })
+        }
+        row.addView(details, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(TextView(this).apply {
+            text = "↗"
+            textSize = 18f
+            setTextColor(Color.rgb(150, 150, 150))
+            contentDescription = "Open store page"
+        }, LinearLayout.LayoutParams(dp(30), dp(40)))
+        catalogSearchRows.addView(row)
+        catalogSearchRows.addView(View(this).apply {
+            setBackgroundColor(Color.rgb(40, 40, 40))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
     }
 
     private fun resetCatalogPaginationState() {
