@@ -63,6 +63,7 @@ import dev.spotifyrea.core.lyrics.LrcParser
 import dev.spotifyrea.core.lyrics.LyricTimeline
 import dev.spotifyrea.core.lyrics.LyricsOffsetPolicy
 import dev.spotifyrea.core.lyrics.ParsedLyrics
+import dev.spotifyrea.core.streaming.RadioBrowserStationPolicy
 import java.util.Locale
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
@@ -128,6 +129,10 @@ class MainActivity : Activity() {
     private lateinit var browseGridPanel: LinearLayout
     private lateinit var catalogSearchPanel: LinearLayout
     private lateinit var catalogSearchRows: LinearLayout
+    private lateinit var radioSearchPanel: LinearLayout
+    private lateinit var radioSearchButton: Button
+    private lateinit var radioSearchRows: LinearLayout
+    private var radioRequestId = 0L
     private lateinit var catalogTypeButton: TextView
     private lateinit var catalogSearchButton: Button
     private lateinit var appleCatalogSearchButton: Button
@@ -200,6 +205,7 @@ class MainActivity : Activity() {
     }
     private val musicBrainzCatalog by lazy { MusicBrainzCatalog() }
     private val appleMusicCatalog by lazy { AppleMusicCatalog() }
+    private val radioBrowserClient by lazy { RadioBrowserStationClient() }
     private val metadataResolver by lazy { LocalTrackMetadataResolver(applicationContext) }
     private val progressHandler = Handler(Looper.getMainLooper())
 
@@ -482,12 +488,16 @@ class MainActivity : Activity() {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                     catalogRequestId++
+                    radioRequestId++
                     resetCatalogPaginationState()
                     catalogSearchRows.removeAllViews()
                     catalogSearchButton.isEnabled = true
                     catalogSearchButton.text = "Search public catalog"
                     appleCatalogSearchButton.isEnabled = true
                     appleCatalogSearchButton.text = "Search Apple Music catalog"
+                    radioSearchRows.removeAllViews()
+                    radioSearchButton.isEnabled = true
+                    radioSearchButton.text = "Search radio stations"
                     renderSearchResults()
                 }
                 override fun afterTextChanged(s: Editable?) = Unit
@@ -606,6 +616,37 @@ class MainActivity : Activity() {
         catalogSearchRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         catalogSearchPanel.addView(catalogSearchRows)
         searchPageContent.addView(catalogSearchPanel)
+
+        radioSearchPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(0, dp(12), 0, dp(12))
+        }
+        radioSearchPanel.addView(sectionHeading("Radio stations").apply {
+            textSize = 19f
+            setPadding(0, dp(4), 0, dp(6))
+        })
+        radioSearchPanel.addView(TextView(this).apply {
+            text = "Search public Radio Browser listings. Only HTTPS stream links are accepted; station availability depends on the provider."
+            textSize = 11f
+            setTextColor(Color.rgb(145, 145, 145))
+            setPadding(0, 0, 0, dp(6))
+        })
+        radioSearchButton = Button(this).apply {
+            text = "Search radio stations"
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = roundedBackground(Color.rgb(48, 48, 48), dp(20))
+            setOnClickListener { searchRadioBrowser() }
+        }
+        radioSearchPanel.addView(radioSearchButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(42)
+        ))
+        radioSearchRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        radioSearchPanel.addView(radioSearchRows)
+        searchPageContent.addView(radioSearchPanel)
+
         searchPage = ScrollView(this).apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
@@ -1605,12 +1646,15 @@ class MainActivity : Activity() {
         browseGridPanel.visibility = if (query.isBlank()) View.VISIBLE else View.GONE
         searchResultsRows.visibility = if (query.isBlank()) View.GONE else View.VISIBLE
         catalogSearchPanel.visibility = if (query.isBlank()) View.GONE else View.VISIBLE
+        radioSearchPanel.visibility = if (query.isBlank()) View.GONE else View.VISIBLE
         if (query.isBlank()) {
             selectedLocalSearchFilter = LocalSearchFilter.ALL
             localSearchFilterRow.visibility = View.GONE
             localSearchFilterRow.removeAllViews()
             catalogRequestId++
+            radioRequestId++
             catalogSearchRows.removeAllViews()
+            radioSearchRows.removeAllViews()
             return
         }
 
@@ -1769,6 +1813,119 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    private fun searchRadioBrowser() {
+        val query = runCatching {
+            RadioBrowserStationPolicy.normalizeQuery(searchInput.text?.toString().orEmpty())
+        }.getOrElse {
+            Toast.makeText(this, "Enter at least 2 characters (maximum 80)", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val requestId = ++radioRequestId
+        radioSearchButton.isEnabled = false
+        radioSearchButton.text = "Searching stations…"
+        radioSearchRows.removeAllViews()
+        catalogExecutor.execute {
+            val result = runCatching { radioBrowserClient.search(query) }
+            mainExecutor.execute {
+                if (isFinishing || isDestroyed || requestId != radioRequestId) return@execute
+                radioSearchButton.isEnabled = true
+                radioSearchButton.text = "Search radio stations"
+                radioSearchRows.removeAllViews()
+                result.onSuccess { stations ->
+                    if (stations.isEmpty()) {
+                        addRadioSearchStatus("No HTTPS stations found. Try another search.")
+                    } else {
+                        addRadioSearchStatus("Found ${stations.size} stations")
+                        stations.forEach(::addRadioStationRow)
+                    }
+                }.onFailure { error ->
+                    addRadioSearchStatus(error.message ?: "Radio station search failed.")
+                    val retry = Button(this@MainActivity).apply {
+                        text = "Retry radio search"
+                        isAllCaps = false
+                        setOnClickListener { searchRadioBrowser() }
+                    }
+                    radioSearchRows.addView(retry)
+                }
+            }
+        }
+    }
+
+    private fun addRadioSearchStatus(message: String) {
+        radioSearchRows.addView(TextView(this).apply {
+            text = message
+            textSize = 12f
+            setTextColor(Color.rgb(155, 155, 155))
+            setPadding(0, dp(8), 0, dp(6))
+        })
+    }
+
+    private fun addRadioStationRow(station: RadioBrowserStation) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(9), 0, dp(9))
+        }
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        details.addView(TextView(this).apply {
+            text = station.name
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            maxLines = 2
+        })
+        val metadata = listOfNotNull(
+            station.country,
+            station.codec,
+            station.bitrateKbps?.let { "$it kbps" }
+        ).joinToString(" · ").ifBlank { station.tags.orEmpty() }
+        details.addView(TextView(this).apply {
+            text = metadata.ifBlank { "Radio Browser station" }
+            textSize = 11f
+            setTextColor(Color.rgb(150, 150, 150))
+            maxLines = 2
+        })
+        row.addView(details, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val play = Button(this).apply {
+            text = "Play"
+            textSize = 11f
+            isAllCaps = false
+            setOnClickListener { playRadioStation(station) }
+        }
+        row.addView(play, LinearLayout.LayoutParams(dp(76), dp(40)).apply {
+            marginStart = dp(8)
+        })
+        radioSearchRows.addView(row)
+        radioSearchRows.addView(View(this).apply {
+            setBackgroundColor(Color.rgb(42, 42, 42))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+    }
+
+    private fun playRadioStation(station: RadioBrowserStation) {
+        val controller = mediaController
+        if (controller == null) {
+            Toast.makeText(this, "Playback service is connecting. Try again shortly.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val item = MediaItem.Builder()
+            .setMediaId("radio:${station.id}")
+            .setUri(Uri.parse(station.streamUrl))
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(station.name)
+                    .setArtist("Radio Browser")
+                    .build()
+            )
+            .build()
+        controller.setMediaItem(item)
+        controller.prepare()
+        controller.play()
+        statusText.text = "Connecting to ${station.name}…"
+        showPage("home")
     }
 
     private fun addAppleCatalogRetryButton() {
