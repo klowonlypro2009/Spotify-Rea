@@ -122,6 +122,15 @@ class CrossfadeTransitionCoordinator(
                 if (!closed && playbackState == Player.STATE_READY) armPreparedTransition()
             }
 
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int
+            ) {
+                val request = pendingSeek ?: return
+                if (!closed && reason == Player.DISCONTINUITY_REASON_SEEK) completePendingSeek(request)
+            }
+
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 if (!closed) clearStandby()
             }
@@ -208,6 +217,25 @@ class CrossfadeTransitionCoordinator(
         execute(machine.onPosition(active.currentPosition.coerceAtLeast(0L), queueRevision, currentId))
     }
 
+    private fun completePendingSeek(command: CrossfadeTransitionMachine.Command.SeekIncoming) {
+        if (closed || pendingSeek != command) return
+        val active = pair.activePlayer
+        val incoming = pair.standbyPlayer
+        val activeId = active.currentMediaItem?.mediaId ?: return
+        val incomingId = incoming.currentMediaItem?.mediaId ?: return
+        val followUp = machine.onIncomingSeekCompleted(
+            transitionId = command.transitionId,
+            seekRequestId = command.seekRequestId,
+            mediaId = incomingId,
+            queueRevision = queueRevision,
+            currentMediaId = activeId,
+            incomingPositionMs = incoming.currentPosition.coerceAtLeast(0L),
+            activePositionMs = active.currentPosition.coerceAtLeast(0L)
+        )
+        pendingSeek = null
+        execute(followUp)
+    }
+
     private fun execute(commands: List<CrossfadeTransitionMachine.Command>) {
         for (command in commands) {
             if (closed) return
@@ -216,24 +244,6 @@ class CrossfadeTransitionCoordinator(
                 is CrossfadeTransitionMachine.Command.SeekIncoming -> {
                     pendingSeek = command
                     pair.standbyPlayer.seekTo(command.positionMs)
-                    handler.post {
-                        if (closed || pendingSeek != command) return@post
-                        val active = pair.activePlayer
-                        val incoming = pair.standbyPlayer
-                        val activeId = active.currentMediaItem?.mediaId ?: return@post
-                        val incomingId = incoming.currentMediaItem?.mediaId ?: return@post
-                        val followUp = machine.onIncomingSeekCompleted(
-                            transitionId = command.transitionId,
-                            seekRequestId = command.seekRequestId,
-                            mediaId = incomingId,
-                            queueRevision = queueRevision,
-                            currentMediaId = activeId,
-                            incomingPositionMs = incoming.currentPosition.coerceAtLeast(0L),
-                            activePositionMs = active.currentPosition.coerceAtLeast(0L)
-                        )
-                        pendingSeek = null
-                        execute(followUp)
-                    }
                 }
                 is CrossfadeTransitionMachine.Command.SetOutgoingPauseAtEnd ->
                     pair.setOutgoingPauseAtEnd(command.enabled)
