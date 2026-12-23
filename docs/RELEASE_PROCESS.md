@@ -34,7 +34,8 @@ Do not put passwords in source control, Gradle files, command-line arguments, is
 
 ## Required pre-publication checks
 
-1. Confirm Android CI is green for the exact commit to be released.
+1. **Resolve licensing and project identity.** The public repository currently has no root `LICENSE` file, so the owner must choose and add an appropriate license (or clearly document that the source is all-rights-reserved) before inviting public reuse. The current app/repository name includes “Spotify”; choose an original product name and remove confusing Spotify branding unless the owner has explicit authorization. A non-affiliation disclaimer alone does not grant trademark rights.
+2. Confirm Android CI is green for the exact commit to be released.
 2. Confirm the signed APK's package ID, version code/name, minimum SDK, and signing certificate.
 3. Install the signed APK on a physical device and complete the device-validation checklist.
 4. Test upgrade from the previous signed build, app data preservation, cold start, local file permissions, background playback, media controls, audio focus, Bluetooth routing, queue edits, lyrics, and error recovery.
