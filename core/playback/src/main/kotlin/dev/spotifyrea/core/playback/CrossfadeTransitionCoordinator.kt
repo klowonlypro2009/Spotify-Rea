@@ -29,6 +29,8 @@ class CrossfadeTransitionCoordinator(
     private var closed = false
     private var preparingRevision: Long? = null
     private var preparedMediaId: String? = null
+    private var ineligibleRevision: Long? = null
+    private var ineligibleNextMediaId: String? = null
     private var pendingSeek: CrossfadeTransitionMachine.Command.SeekIncoming? = null
     private var activeListener: Player.Listener? = null
     private var standbyListener: Player.Listener? = null
@@ -158,7 +160,11 @@ class CrossfadeTransitionCoordinator(
             }
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                if (!closed) clearStandby()
+                if (!closed) {
+                    ineligibleRevision = queueRevision
+                    ineligibleNextMediaId = preparedMediaId
+                    clearStandby()
+                }
             }
         }
         standbyListener = standbyEvents
@@ -189,8 +195,14 @@ class CrossfadeTransitionCoordinator(
             .takeIf { it in 0 until active.mediaItemCount }
             ?.let { active.getMediaItemAt(it).mediaId }
         val standby = pair.standbyPlayer
-        if (expectedNextId != null &&
-            preparingRevision == queueRevision &&
+        if (ineligibleRevision == queueRevision &&
+            ineligibleNextMediaId == expectedNextId
+        ) return
+        if (expectedNextId == null) {
+            if (standby.mediaItemCount > 0 || preparedMediaId != null) clearStandby()
+            return
+        }
+        if (preparingRevision == queueRevision &&
             preparedMediaId == expectedNextId &&
             standby.currentMediaItem?.mediaId == expectedNextId &&
             standby.playbackState != Player.STATE_IDLE
@@ -201,6 +213,8 @@ class CrossfadeTransitionCoordinator(
         ) ?: run {
             preparingRevision = null
             preparedMediaId = null
+            ineligibleRevision = queueRevision
+            ineligibleNextMediaId = expectedNextId
             return
         }
         preparingRevision = snapshot.queueRevision
@@ -238,7 +252,11 @@ class CrossfadeTransitionCoordinator(
             currentMediaId = currentId,
             nextMediaId = expectedId
         )
-        if (transitionId == null) clearStandby()
+        if (transitionId == null) {
+            ineligibleRevision = queueRevision
+            ineligibleNextMediaId = expectedId
+            clearStandby()
+        }
     }
 
     private fun observePosition() {
@@ -326,6 +344,8 @@ class CrossfadeTransitionCoordinator(
         preparingRevision = null
         preparedMediaId = null
         pendingSeek = null
+        ineligibleRevision = null
+        ineligibleNextMediaId = null
     }
 
     private fun clearStandby() {
