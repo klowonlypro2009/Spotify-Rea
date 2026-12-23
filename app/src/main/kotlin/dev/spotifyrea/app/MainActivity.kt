@@ -1846,6 +1846,18 @@ class MainActivity : Activity() {
                 setTextColor(Color.rgb(140, 140, 140))
             })
         }
+        if (result.type == AppleMusicEntityType.SONG) {
+            details.addView(TextView(this).apply {
+                text = "Find possible local match"
+                textSize = 11f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(80, 220, 130))
+                setPadding(0, dp(5), 0, 0)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { showAppleLocalMatches(result) }
+            })
+        }
         row.addView(details, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         row.addView(TextView(this).apply {
             text = "↗"
@@ -1857,6 +1869,100 @@ class MainActivity : Activity() {
         catalogSearchRows.addView(View(this).apply {
             setBackgroundColor(Color.rgb(40, 40, 40))
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+    }
+
+    private fun showAppleLocalMatches(result: AppleMusicResult) {
+        val matchRows = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        val scroll = ScrollView(this).apply { addView(matchRows) }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Possible local matches")
+            .setView(scroll)
+            .setNegativeButton("Close", null)
+            .create()
+        matchRows.addView(TextView(this).apply {
+            text = "Comparing title, artist and album. Suggestions are estimates and never modify your files."
+            textSize = 12f
+            setTextColor(Color.rgb(160, 160, 160))
+            setPadding(0, 0, 0, dp(10))
+        })
+        val progress = TextView(this).apply {
+            text = "Checking your local library…"
+            textSize = 12f
+            setTextColor(Color.rgb(180, 180, 180))
+        }
+        matchRows.addView(progress)
+        dialog.show()
+
+        catalogMatchExecutor.execute {
+            val loaded = runCatching {
+                val tracks = libraryStore.snapshot().tracks
+                tracks to AppleMusicLocalMatchPolicy.rank(tracks, result)
+            }
+            mainExecutor.execute {
+                if (isFinishing || isDestroyed || !dialog.isShowing) return@execute
+                matchRows.removeAllViews()
+                loaded.onSuccess { (tracks, matches) ->
+                    when {
+                        tracks.isEmpty() -> addCatalogLocalMatchMessage(
+                            matchRows,
+                            "Import local audio to see possible matches here."
+                        )
+                        matches.isEmpty() -> addCatalogLocalMatchMessage(
+                            matchRows,
+                            "No likely local matches were found. Your files have not been changed."
+                        )
+                        else -> matches.forEach { match ->
+                            val item = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(dp(4), dp(9), dp(4), dp(9))
+                                isClickable = true
+                                isFocusable = true
+                                contentDescription = "Possible match: ${match.track.displayTitle}, estimated score ${match.score} percent"
+                                setOnClickListener {
+                                    AlertDialog.Builder(this@MainActivity)
+                                        .setTitle(match.track.displayTitle)
+                                        .setMessage(
+                                            "Estimated match: ${match.score}/100 · ${match.confidence.label}. " +
+                                                "This is only a suggestion and does not change the file."
+                                        )
+                                        .setPositiveButton("Play local file") { _, _ ->
+                                            startQueue(listOf(Uri.parse(match.track.uri)))
+                                        }
+                                        .setNegativeButton("Cancel", null)
+                                        .show()
+                                }
+                            }
+                            item.addView(TextView(this).apply {
+                                text = match.track.displayTitle
+                                textSize = 13f
+                                typeface = Typeface.DEFAULT_BOLD
+                                setTextColor(Color.WHITE)
+                            })
+                            item.addView(TextView(this).apply {
+                                text = "${match.score}/100 · ${match.confidence.label}"
+                                textSize = 11f
+                                setTextColor(Color.rgb(80, 220, 130))
+                            })
+                            matchRows.addView(item)
+                            matchRows.addView(View(this).apply {
+                                setBackgroundColor(Color.rgb(42, 42, 42))
+                            }, LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.MATCH_PARENT, dp(1)
+                            ))
+                        }
+                    }
+                }.onFailure {
+                    addCatalogLocalMatchMessage(
+                        matchRows,
+                        "Local files could not be checked. Your library has not been changed.",
+                        Color.rgb(215, 145, 145)
+                    )
+                }
+            }
+        }
     }
 
     private fun resetCatalogPaginationState() {
