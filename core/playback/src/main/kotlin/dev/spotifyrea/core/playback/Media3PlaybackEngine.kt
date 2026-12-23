@@ -15,6 +15,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.ShuffleOrder
+import dev.spotifyrea.core.playback.spotxero.PlaybackFeatureHost
 
 /**
  * Small Media3 adapter for the first playback-core milestone.
@@ -24,7 +25,10 @@ import androidx.media3.exoplayer.source.ShuffleOrder
  * main looper by default). PlaybackService owns this engine and exposes the
  * Player interface to MediaSession for background playback.
  */
-class Media3PlaybackEngine(context: Context) : AutoCloseable {
+class Media3PlaybackEngine(
+    context: Context,
+    private val featureHost: PlaybackFeatureHost? = null
+) : AutoCloseable {
 
     @OptIn(UnstableApi::class)
     private val player: ExoPlayer =
@@ -137,6 +141,18 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
 
     init {
         player.addListener(playerListener)
+        try {
+            featureHost?.start()
+        } catch (failure: Throwable) {
+            player.removeListener(playerListener)
+            try {
+                player.release()
+            } catch (releaseFailure: Throwable) {
+                failure.addSuppressed(releaseFailure)
+            }
+            released = true
+            throw failure
+        }
     }
 
     fun setListener(newListener: PlaybackStateListener?) {
@@ -283,10 +299,30 @@ class Media3PlaybackEngine(context: Context) : AutoCloseable {
         if (released) return
 
         released = true
+        var firstFailure: Throwable? = null
+
+        try {
+            // Feature resources are stopped before the underlying player is released.
+            featureHost?.close()
+        } catch (failure: Throwable) {
+            firstFailure = failure
+        }
+
         player.removeListener(playerListener)
-        player.release()
+        try {
+            player.release()
+        } catch (releaseFailure: Throwable) {
+            val existing = firstFailure
+            if (existing == null) {
+                firstFailure = releaseFailure
+            } else {
+                existing.addSuppressed(releaseFailure)
+            }
+        }
+
         listener = null
         state = PlaybackState.Idle
+        firstFailure?.let { throw it }
     }
 
     private fun publishPlayerState() {
