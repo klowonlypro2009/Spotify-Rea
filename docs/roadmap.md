@@ -63,7 +63,7 @@ This roadmap separates research closure from implementation. A phase is complete
 - [ ] Define media-source and data-source interfaces.
 - [ ] Add supported remote and local source support.
 - [x] Add Radio Browser station search with validated official HTTPS API endpoints, bounded JSON parsing, HTTPS stream URL filtering, stale-request protection, and direct Media3 playback (CI run `51232158345` passed; device/network playback validation remains).
-- [x] Add private on-device Radio Browser favorites/recent history, bounded station details, and directory attribution with automated persistence tests; radio stations remain separate from local-file playlists and queues.
+- [x] Add private on-device Radio Browser favorites/recent history, Search/Favorites/Recent UI tabs, per-station favorite controls, bounded station details, and directory attribution with automated persistence tests; radio stations remain separate from local-file playlists and queues.
 - [ ] Add bounded buffering/cache behavior only where justified.
 - [ ] Add endpoint selection/failover only for services and media the project is authorized to access.
 - [ ] Test range reads, cancellation, timeout, and cleanup.

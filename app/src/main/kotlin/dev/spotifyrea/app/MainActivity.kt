@@ -133,6 +133,8 @@ class MainActivity : Activity() {
     private lateinit var radioSearchButton: Button
     private lateinit var radioSearchRows: LinearLayout
     private var radioRequestId = 0L
+    private var radioCollectionMode: String = "Search"
+    private val radioStationStore by lazy { RadioBrowserStationStore(applicationContext) }
     private lateinit var catalogTypeButton: TextView
     private lateinit var catalogSearchButton: Button
     private lateinit var appleCatalogSearchButton: Button
@@ -643,6 +645,44 @@ class MainActivity : Activity() {
         radioSearchPanel.addView(radioSearchButton, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(42)
         ))
+        val radioCollectionTabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(8), 0, dp(4))
+        }
+        listOf("Search", "Favorites", "Recent").forEach { mode ->
+            val tab = Button(this).apply {
+                text = mode
+                textSize = 11f
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                background = roundedBackground(
+                    if (radioCollectionMode == mode) Color.rgb(30, 110, 70) else Color.rgb(48, 48, 48),
+                    dp(18)
+                )
+                setOnClickListener {
+                    radioCollectionMode = mode
+                    radioCollectionTabs.childrenSequence().forEach { child ->
+                        (child as? Button)?.let {
+                            val selected = it.text.toString() == mode
+                            it.background = roundedBackground(
+                                if (selected) Color.rgb(30, 110, 70) else Color.rgb(48, 48, 48),
+                                dp(18)
+                            )
+                        }
+                    }
+                    if (mode == "Search") {
+                        radioSearchRows.removeAllViews()
+                        addRadioSearchStatus("Search for a station to browse Radio Browser.")
+                    } else {
+                        renderSavedRadioStations(mode)
+                    }
+                }
+            }
+            radioCollectionTabs.addView(tab, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+                marginEnd = dp(5)
+            })
+        }
+        radioSearchPanel.addView(radioCollectionTabs)
         radioSearchRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         radioSearchPanel.addView(radioSearchRows)
         searchPageContent.addView(radioSearchPanel)
@@ -1822,6 +1862,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Enter at least 2 characters (maximum 80)", Toast.LENGTH_SHORT).show()
             return
         }
+        radioCollectionMode = "Search"
         val requestId = ++radioRequestId
         radioSearchButton.isEnabled = false
         radioSearchButton.text = "Searching stations…"
@@ -1852,6 +1893,28 @@ class MainActivity : Activity() {
             }
         }
     }
+
+    private fun renderSavedRadioStations(mode: String) {
+        if (!::radioSearchRows.isInitialized) return
+        radioSearchRows.removeAllViews()
+        val stations = if (mode == "Favorites") {
+            radioStationStore.favoriteStations()
+        } else {
+            radioStationStore.recentStations()
+        }
+        if (stations.isEmpty()) {
+            addRadioSearchStatus(
+                if (mode == "Favorites") "No favorite stations yet. Tap ☆ on a station to save it."
+                else "No recently played radio stations yet."
+            )
+            return
+        }
+        addRadioSearchStatus(if (mode == "Favorites") "Saved favorites" else "Recently played")
+        stations.forEach(::addRadioStationRow)
+    }
+
+    private fun LinearLayout.childrenSequence(): Sequence<View> =
+        (0 until childCount).asSequence().map(::getChildAt)
 
     private fun addRadioSearchStatus(message: String) {
         radioSearchRows.addView(TextView(this).apply {
@@ -1890,14 +1953,33 @@ class MainActivity : Activity() {
             maxLines = 2
         })
         row.addView(details, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val favorite = Button(this).apply {
+            text = if (radioStationStore.isFavorite(station.id)) "★" else "☆"
+            textSize = 17f
+            isAllCaps = false
+            minWidth = dp(40)
+            setOnClickListener {
+                val saved = radioStationStore.toggleFavorite(station)
+                text = if (saved) "★" else "☆"
+                Toast.makeText(
+                    this@MainActivity,
+                    if (saved) "Added to radio favorites" else "Removed from radio favorites",
+                    Toast.LENGTH_SHORT
+                ).show()
+                if (radioCollectionMode == "Favorites") renderSavedRadioStations("Favorites")
+            }
+        }
+        row.addView(favorite, LinearLayout.LayoutParams(dp(42), dp(40)).apply {
+            marginStart = dp(4)
+        })
         val play = Button(this).apply {
             text = "Play"
             textSize = 11f
             isAllCaps = false
             setOnClickListener { playRadioStation(station) }
         }
-        row.addView(play, LinearLayout.LayoutParams(dp(76), dp(40)).apply {
-            marginStart = dp(8)
+        row.addView(play, LinearLayout.LayoutParams(dp(68), dp(40)).apply {
+            marginStart = dp(4)
         })
         radioSearchRows.addView(row)
         radioSearchRows.addView(View(this).apply {
@@ -1911,6 +1993,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Playback service is connecting. Try again shortly.", Toast.LENGTH_SHORT).show()
             return
         }
+        radioStationStore.recordRecent(station)
         val item = MediaItem.Builder()
             .setMediaId("radio:${station.id}")
             .setUri(Uri.parse(station.streamUrl))

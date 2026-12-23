@@ -62,7 +62,7 @@
 - [ ] Optional Live Radio feature switch.
 - [x] Radio Browser station search with HTTPS stream filtering, bounded response parsing, duplicate-ID handling, validated station metadata, Search-page UI, retry/error states, and direct Media3 playback (Android CI run `51232158345` passed; physical-device/network validation remains).
 - [x] Station detail dialog showing available provider metadata and Radio Browser directory attribution; station logo display remains deferred until provider image rights/attribution are verified.
-- [x] Private on-device favorites and most-recent-first history with bounded storage, duplicate handling, and automated persistence/codec tests.
+- [x] Private on-device favorites and most-recent-first history with bounded storage, duplicate handling, automated persistence/codec tests, and Search/Favorites/Recent tabs with per-station favorite controls.
 - [ ] Radio playback queue model distinct from finite local-file queues.
 
 ### 5. Authorized offline sources
