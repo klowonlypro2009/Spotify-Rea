@@ -96,7 +96,19 @@ For Spotify REA, keep the following concepts separate:
 
 Do not reproduce the analyzed class names, obfuscated identifiers, or implementation structure mechanically. Use idiomatic Kotlin interfaces and lifecycle-aware components.
 
-## 7. Open questions
+## 7. First-party feature lifecycle integration
+
+The playback module now has an explicit, opt-in feature host:
+
+- `PlaybackFeatureResolver` maps stable capability IDs to factories registered by this app. It does not scan classes, inspect bytecode, or hook another process.
+- `PlaybackFeatureHost` resolves the enabled capability list, fails fast if an enabled capability is unavailable, and initializes features in configured order.
+- The host shuts features down in reverse order. Initialization failure rolls back attempted features; shutdown attempts all feature cleanup callbacks.
+- `Media3PlaybackEngine` accepts an optional host. It starts the host during engine construction and closes it before releasing ExoPlayer. If feature startup fails, the player is released before the construction failure is rethrown.
+- The default engine constructor remains unchanged for callers that do not opt into feature modules.
+
+This is lifecycle plumbing only; it does not imply that any optional capability is implemented or enabled by default. Feature factories and their resources remain first-party Spotify REA code.
+
+## 8. Open questions
 
 - Exact sequencing and concurrency guarantees for all task types need a targeted re-check before implementation.
 - The complete semantics of the event-suppression counter need confirmation under overlapping loads.
