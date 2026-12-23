@@ -181,20 +181,31 @@ class CrossfadeTransitionCoordinator(
             phase != CrossfadeTransitionMachine.Phase.COMPLETED
         ) return
 
-        val snapshot = CrossfadeQueueSynchronizer.synchronize(
-            active, pair.standbyPlayer, queueRevision
-        ) ?: run {
-            clearStandby()
-            return
-        }
-        if (preparingRevision == snapshot.queueRevision &&
-            preparedMediaId == snapshot.nextMediaId &&
-            pair.standbyPlayer.playbackState != Player.STATE_IDLE
+        // Do not rebuild a standby playlist while it is already preparing. Re-synchronizing
+        // first would stop/clear the player on every 50 ms tick and could prevent STATE_READY
+        // from ever arriving.
+        val expectedNextIndex = active.nextMediaItemIndex
+        val expectedNextId = expectedNextIndex
+            .takeIf { it in 0 until active.mediaItemCount }
+            ?.let { active.getMediaItemAt(it).mediaId }
+        val standby = pair.standbyPlayer
+        if (expectedNextId != null &&
+            preparingRevision == queueRevision &&
+            preparedMediaId == expectedNextId &&
+            standby.currentMediaItem?.mediaId == expectedNextId &&
+            standby.playbackState != Player.STATE_IDLE
         ) return
 
+        val snapshot = CrossfadeQueueSynchronizer.synchronize(
+            active, standby, queueRevision
+        ) ?: run {
+            preparingRevision = null
+            preparedMediaId = null
+            return
+        }
         preparingRevision = snapshot.queueRevision
         preparedMediaId = snapshot.nextMediaId
-        pair.standbyPlayer.prepare()
+        standby.prepare()
     }
 
     private fun armPreparedTransition() {
