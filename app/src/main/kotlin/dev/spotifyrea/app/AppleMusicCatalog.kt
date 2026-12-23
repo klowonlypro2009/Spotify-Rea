@@ -41,6 +41,20 @@ internal class AppleMusicCatalog(
         )
     }
 
+    /** Returns the metadata-only track listing for an Apple album collection. */
+    fun lookupAlbumTracks(albumId: Long): List<AppleMusicResult> {
+        require(albumId > 0L) { "Album ID must be positive." }
+        val url = URL(
+            "$BASE_URL/lookup?id=$albumId&entity=song&country=$country&limit=$ALBUM_TRACK_LIMIT"
+        )
+        val root = fetchJson(url)
+        return parseResults(
+            root.optJSONArray("results"),
+            AppleMusicEntityType.SONG,
+            ALBUM_TRACK_LIMIT
+        )
+    }
+
     private fun fetchJson(url: URL): JSONObject {
         awaitRateLimit()
         val connection = (url.openConnection() as HttpURLConnection).apply {
@@ -89,10 +103,14 @@ internal class AppleMusicCatalog(
         return output.toString(StandardCharsets.UTF_8.name())
     }
 
-    private fun parseResults(array: JSONArray?, type: AppleMusicEntityType): List<AppleMusicResult> {
+    private fun parseResults(
+        array: JSONArray?,
+        type: AppleMusicEntityType,
+        resultLimit: Int = AppleMusicQueryPolicy.RESULT_LIMIT
+    ): List<AppleMusicResult> {
         if (array == null) return emptyList()
         val results = ArrayList<AppleMusicResult>()
-        for (index in 0 until minOf(array.length(), AppleMusicQueryPolicy.RESULT_LIMIT)) {
+        for (index in 0 until minOf(array.length(), resultLimit)) {
             val item = array.optJSONObject(index) ?: continue
             val id = item.optLong(type.idField, -1L).takeIf { it > 0L } ?: continue
             val title = when (type) {
@@ -130,6 +148,7 @@ internal class AppleMusicCatalog(
         const val BASE_URL = "https://itunes.apple.com"
         const val DEFAULT_COUNTRY = "ph"
         const val MAX_RESPONSE_BYTES = 1024 * 1024
+        const val ALBUM_TRACK_LIMIT = AppleMusicQueryPolicy.ALBUM_TRACK_LIMIT_FOR_TESTS
         const val USER_AGENT = "SpotifyREA/0.1.0 (https://github.com/klowonlypro2009/Spotify-Rea)"
         val APPLE_STORE_HOSTS = setOf("itunes.apple.com", "music.apple.com")
         val rateLock = Any()
@@ -162,6 +181,7 @@ internal object AppleMusicQueryPolicy {
     const val MIN_QUERY_LENGTH = 2
     const val MAX_QUERY_LENGTH = 120
     const val RESULT_LIMIT = 25
+    const val ALBUM_TRACK_LIMIT_FOR_TESTS = 100
     const val MIN_REQUEST_INTERVAL_MS = 3_100L
 
     fun normalize(query: String): String? {
