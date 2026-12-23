@@ -180,35 +180,28 @@ class MainActivity : Activity() {
     }
 
     private val playerListener = object : Player.Listener {
-        override fun onPlaybackStateChanged(playbackState: Int) {
-            mediaController?.let(::renderPlayerState)
-        }
-
-        override fun onIsPlayingChanged(isPlaying: Boolean) {
-            mediaController?.let(::renderPlayerState)
-        }
-
-        override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
-            mediaController?.let(::renderPlayerState)
-        }
-
-        override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
-            mediaController?.let(::renderPlayerState)
+        /**
+         * Media3 batches timeline, transition, command, repeat, shuffle, and
+         * playback-state changes into onEvents. Rendering once here keeps the
+         * queue controls and player chrome synchronized for both app actions
+         * and changes originating from system media controls.
+         */
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (mediaController === player) {
+                renderPlayerState(player)
+            }
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             loadTrackPresentation(mediaItem)
-            mediaController?.let(::renderPlayerState)
         }
 
         override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
             mediaController?.currentMediaItem?.let(::loadTrackPresentation)
-            mediaController?.let(::renderPlayerState)
         }
 
         override fun onPlayerError(error: PlaybackException) {
             playbackErrorMessage = error.message ?: "Unknown error"
-            mediaController?.let(::renderPlayerState)
         }
     }
 
