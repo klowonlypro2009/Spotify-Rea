@@ -115,6 +115,9 @@ The engine also exposes an app-facing queue API backed directly by Media3:
 - `removeQueueItem` validates the requested index before removal.
 - `moveQueueItem` uses `QueueEditPolicy` to reject invalid and no-op moves.
 - `queueSummary` returns a display-safe item count and current index through `QueueSummary`.
+- `queueSnapshot` returns immutable, ordered `QueueItemSnapshot` values with stable media IDs, display metadata, artwork URI strings, and a current-item flag; it does not expose mutable `MediaItem` instances.
+- `moveQueueItemUp` and `moveQueueItemDown` provide boundary-checked one-step reorder controls through `QueueEditPolicy`.
+- `PlaybackQueueSnapshot` enforces contiguous indexes and consistent current-item metadata, with a canonical empty snapshot.
 
 Queue edits are applied to the player rather than mirrored in a second mutable list, avoiding divergence between UI state and Media3's timeline.
 
