@@ -20,23 +20,30 @@ data class QueueItemSnapshot(
     }
 }
 
-/** Immutable queue view captured at one point in time. */
-data class PlaybackQueueSnapshot(
-    val items: List<QueueItemSnapshot>,
+/**
+ * Immutable queue view captured at one point in time.
+ *
+ * The constructor takes a defensive copy so a caller cannot mutate a snapshot
+ * later by retaining and changing the list supplied to it.
+ */
+class PlaybackQueueSnapshot(
+    items: List<QueueItemSnapshot>,
     val currentIndex: Int
 ) {
+    val items: List<QueueItemSnapshot> = items.toList()
+
     init {
-        require(items.indices.all { items[it].index == it }) {
+        require(this.items.indices.all { this.items[it].index == it }) {
             "Queue item indexes must be contiguous and ordered"
         }
         require(
-            if (items.isEmpty()) currentIndex == QueueSummary.INDEX_UNSET
-            else currentIndex == QueueSummary.INDEX_UNSET || currentIndex in items.indices
+            if (this.items.isEmpty()) currentIndex == QueueSummary.INDEX_UNSET
+            else currentIndex == QueueSummary.INDEX_UNSET || currentIndex in this.items.indices
         ) { "currentIndex must identify an item or be INDEX_UNSET" }
-        require(items.count { it.isCurrent } <= 1) {
+        require(this.items.count { it.isCurrent } <= 1) {
             "At most one queue item may be marked current"
         }
-        require(items.withIndex().all { (index, item) ->
+        require(this.items.withIndex().all { (index, item) ->
             item.isCurrent == (index == currentIndex)
         }) { "isCurrent flags must agree with currentIndex" }
     }
