@@ -168,9 +168,11 @@ class CrossfadeTransitionCoordinator(
     private fun refreshStandby() {
         checkActive()
         val active = pair.activePlayer
-        if (!enabled() || active.playbackState == Player.STATE_IDLE ||
-            active.playbackState == Player.STATE_ENDED
-        ) {
+        if (!enabled()) {
+            if (preparedMediaId != null || pair.standbyPlayer.mediaItemCount > 0) clearStandby()
+            return
+        }
+        if (active.playbackState == Player.STATE_IDLE || active.playbackState == Player.STATE_ENDED) {
             clearStandby()
             return
         }
@@ -230,6 +232,7 @@ class CrossfadeTransitionCoordinator(
 
     private fun observePosition() {
         if (closed) return
+        if (!enabled()) return
         val active = pair.activePlayer
         val currentId = active.currentMediaItem?.mediaId ?: return
         val phase = machine.snapshot.phase
