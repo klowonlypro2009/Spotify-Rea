@@ -31,6 +31,20 @@ class PlaybackQueueSnapshotTest {
         assertEquals("content://art/2", snapshot.items[1].artworkUri)
     }
 
+    @Test
+    fun snapshotDoesNotChangeWhenSourceListIsMutated() {
+        val source = mutableListOf(
+            QueueItemSnapshot(0, "track-a", "First", null, null, true)
+        )
+        val snapshot = PlaybackQueueSnapshot(source, currentIndex = 0)
+
+        source.clear()
+        source += QueueItemSnapshot(0, "track-b", "Replacement", null, null, true)
+
+        assertEquals(1, snapshot.itemCount)
+        assertEquals("track-a", snapshot.items.single().mediaId)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsNonContiguousIndexes() {
         PlaybackQueueSnapshot(
