@@ -88,10 +88,12 @@ class FeatureRegistry {
 
         try {
             orderedFeatures.forEach { feature ->
-                feature.initialize()
+                // Track the feature before invoking it so a partially failed
+                // initialization still receives its shutdown callback.
                 synchronized(lock) {
                     initializedFeatures.add(feature)
                 }
+                feature.initialize()
             }
             synchronized(lock) {
                 state = State.ACTIVE
