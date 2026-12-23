@@ -648,6 +648,10 @@ class MainActivity : Activity() {
             "Prepare the next queue item to reduce start delay. This is not crossfade.") {
             showNextItemPreloadingDialog()
         }
+        addSettingsRow(settingsContent, "Crossfade",
+            "Blend the end of one track into the beginning of the next.") {
+            showCrossfadeDialog()
+        }
         addSettingsRow(settingsContent, "Equalizer",
             "Adjust ten frequency bands, preamp and sound presets.") {
             showEqualizerDialog()
@@ -4020,6 +4024,53 @@ class MainActivity : Activity() {
                             !success -> "Could not change next-track preloading"
                             enabled -> "Next-track preloading enabled"
                             else -> "Next-track preloading disabled"
+                        }
+                        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+                    }
+                }, Executor { runnable -> runnable.run() })
+                dialog.dismiss()
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun showCrossfadeDialog() {
+        val controller = mediaController
+        if (controller == null) {
+            Toast.makeText(this, "Playback service is not connected yet", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val preferences = getSharedPreferences("playback_preferences", MODE_PRIVATE)
+        val enabled = preferences.getBoolean("crossfade_enabled", false)
+        val durationMs = preferences.getLong("crossfade_duration_ms", 5_000L)
+        val options = arrayOf("Off", "3 seconds", "5 seconds", "8 seconds", "10 seconds")
+        val durations = longArrayOf(0L, 3_000L, 5_000L, 8_000L, 10_000L)
+        val selected = if (!enabled) 0 else durations.indices.minByOrNull {
+            kotlin.math.abs(durations[it] - durationMs)
+        } ?: 2
+
+        AlertDialog.Builder(this)
+            .setTitle("Crossfade")
+            .setMessage("Overlaps consecutive local tracks with a smooth volume transition. It is skipped when track duration or queue traversal cannot be verified.")
+            .setSingleChoiceItems(options, selected) { dialog, which ->
+                val nextDuration = durations[which].takeIf { it > 0L } ?: 5_000L
+                val nextEnabled = which != 0
+                val command = SessionCommand(PlaybackService.ACTION_SET_CROSSFADE, Bundle.EMPTY)
+                val args = Bundle().apply {
+                    putBoolean(PlaybackService.EXTRA_CROSSFADE_ENABLED, nextEnabled)
+                    putLong(PlaybackService.EXTRA_CROSSFADE_DURATION_MS, nextDuration)
+                }
+                val future = controller.sendCustomCommand(command, args)
+                future.addListener({
+                    val success = runCatching {
+                        future.get().resultCode == androidx.media3.session.SessionResult.RESULT_SUCCESS
+                    }.getOrDefault(false)
+                    runOnUiThread {
+                        val message = when {
+                            !success -> "Could not change crossfade"
+                            !nextEnabled -> "Crossfade disabled"
+                            else -> "Crossfade enabled — ${nextDuration / 1_000L}s"
                         }
                         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
                     }
