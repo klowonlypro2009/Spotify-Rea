@@ -76,6 +76,24 @@ class CrossfadeTransitionCoordinator(
     private fun attachPlayerListeners() {
         val active = pair.activePlayer
         val activeEvents = object : Player.Listener {
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                if (closed) return
+                invalidate()
+                refreshStandby()
+            }
+
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+                if (closed) return
+                invalidate()
+                refreshStandby()
+            }
+
+            override fun onRepeatModeChanged(repeatMode: Int) {
+                if (closed) return
+                invalidate()
+                refreshStandby()
+            }
+
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
                 if (closed) return
                 invalidate()
