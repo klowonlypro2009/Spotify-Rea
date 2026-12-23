@@ -59,14 +59,16 @@ internal class RadioBrowserStationClient(
         }
     }
 
-    private fun parseStations(array: JSONArray): List<RadioBrowserStation> {
+    internal fun parseStations(array: JSONArray): List<RadioBrowserStation> {
         val stations = LinkedHashMap<String, RadioBrowserStation>()
         for (index in 0 until minOf(array.length(), RadioBrowserStationPolicy.MAX_LIMIT)) {
             val item = array.optJSONObject(index) ?: continue
-            val id = item.optString("stationuuid").takeIf(String::isNotBlank) ?: continue
-            val name = item.optString("name").trim().takeIf(String::isNotBlank) ?: continue
-            val stream = item.optString("url_resolved").takeIf(String::isNotBlank)
-                ?: item.optString("url").takeIf(String::isNotBlank)
+            // JSONObject.optString can stringify JSON null as the literal "null". Read only
+            // actual, nonblank strings so malformed provider records cannot become fake stations.
+            val id = item.nonBlankString("stationuuid") ?: continue
+            val name = item.nonBlankString("name") ?: continue
+            val stream = item.nonBlankString("url_resolved")
+                ?: item.nonBlankString("url")
                 ?: continue
             val streamUri = runCatching { URI(stream) }.getOrNull() ?: continue
             if (!RadioBrowserStationPolicy.isAllowedStreamUrl(streamUri)) continue
@@ -74,16 +76,19 @@ internal class RadioBrowserStationClient(
                 id = id,
                 name = name.take(160),
                 streamUrl = streamUri.toASCIIString(),
-                codec = item.optString("codec").takeIf(String::isNotBlank)?.take(32),
+                codec = item.nonBlankString("codec")?.take(32),
                 bitrateKbps = item.optInt("bitrate", 0).takeIf { it in 1..100_000 },
-                country = item.optString("country").takeIf(String::isNotBlank)?.take(80),
-                language = item.optString("language").takeIf(String::isNotBlank)?.take(80),
-                tags = item.optString("tags").takeIf(String::isNotBlank)?.take(160)
+                country = item.nonBlankString("country")?.take(80),
+                language = item.nonBlankString("language")?.take(80),
+                tags = item.nonBlankString("tags")?.take(160)
             )
             stations.putIfAbsent(id, station)
         }
         return stations.values.toList()
     }
+
+    private fun JSONObject.nonBlankString(name: String): String? =
+        (opt(name) as? String)?.trim()?.takeIf(String::isNotEmpty)
 
     private fun readBounded(input: java.io.InputStream): String {
         val output = ByteArrayOutputStream()
